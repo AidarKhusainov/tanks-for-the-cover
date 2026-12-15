@@ -1,0 +1,352 @@
+'use strict';
+
+const { BATTLE, ENEMIES } = require('../../content/vehicles.js');
+const { DEFENSES } = require('../../content/economy.js');
+const { applyDamage, fireWeapon, canReachTarget } = require('./weapons.js');
+const { angleDifference } = require('./vehicles.js');
+const { blockingObject } = require('./targets.js');
+const { stepMines, segmentDistance, mineReach } = require('./defenses.js');
+
+const spec = BATTLE.boss, vehicle = ENEMIES.boss;
+const distance = (a,b) => Math.hypot(a.x-b.x,a.y-b.y);
+const bearing = (a,b) => Math.atan2(b.y-a.y,b.x-a.x);
+const point = (a,angle,d) => ({x:a.x+Math.cos(angle)*d,y:a.y+Math.sin(angle)*d});
+
+function turn(actor,field,goal,step) {
+  const delta = angleDifference(actor[field],goal);
+  actor[field] += Math.max(-step,Math.min(step,delta));
+  return Math.abs(delta) <= step + 1e-8;
+}
+
+function gap(at,o) {
+  if (o.w) return Math.hypot(Math.max(0,Math.abs(at.x-o.x)-o.w/2),Math.max(0,Math.abs(at.y-o.y)-o.h/2));
+  return distance(at,o)-o.r;
+}
+
+// Clip the entire segment with the same swept circle used for navigation.
+// Sliding on a single axis would escape the telegraph at a corner.
+function sweep(run,boss,to,geometry,ignore=[]) {
+  const free = p => geometry.segmentFree(run,boss,boss,p,ignore);
+  if (free(to)) return {end:to};
+  let lo=0, hi=1;
+  const at = f => ({x:boss.x+(to.x-boss.x)*f,y:boss.y+(to.y-boss.y)*f});
+  for (let i=0;i<22;i++) {
+    const mid=(lo+hi)/2;
+    if (free(at(mid))) lo=mid; else hi=mid;
+  }
+  const end=at(lo), ahead=at(hi+.00001);
+  const w=run.world;
+  const hit=[w.player,w.base,...w.wrecks,...w.emplacements,...w.enemies].find(o=>
+    o!==boss && o.hp>0 && o.alive!==false && !ignore.includes(o.id) &&
+    gap(end,o)<=boss.r+.00002 && gap(ahead,o)<gap(end,o));
+  return {end,hit:hit||{kind:'wall'}};
+}
+
+function openingBlocker(run,boss,geometry) {
+  const {base,player}=run.world;
+  const {hit,end}=sweep(run,boss,base,geometry,[player.id]);
+  if (hit && ['barricade','wreck','point'].includes(hit.kind) && distance(boss,end)>=spec.runUp+.05)
+    return {hit,end};
+  return null;
+}
+
+function impactOnTank(boss,contact) {
+  const d=distance(boss.chargeStart||boss,contact);
+  return Math.floor(spec.tankDamage*Math.min(1,(d+1e-5)/spec.runUp));
+}
+
+function forecast(run,boss,geometry) {
+  const {player,mines}=run.world;
+  const current=sweep(run,boss,boss.chargeEnd,geometry);
+  const mined=end=>mines.some(m=>m.charges>0 && !m.occupants?.includes(boss.id) &&
+    segmentDistance(boss,end,m)<=mineReach(m,boss)+1e-8);
+  const tankFirst=current.hit===player && !mined(current.end);
+  const beyond=tankFirst?sweep(run,boss,boss.chargeEnd,geometry,[player.id]):current;
+  const tankDamage=tankFirst?impactOnTank(boss,current.end):spec.tankDamage;
+  const lethalTank=tankFirst && player.hp<=tankDamage;
+  const {end,hit}=lethalTank?beyond:current;
+  const full=point=>distance(boss.chargeStart,point)>=spec.runUp;
+  return {kind:mined(end)?'mine':hit?.kind||'lane-end', end, lethalTank, tankDamage,
+    baseBehind:tankFirst && beyond.hit===run.world.base && !mined(beyond.end) && full(beyond.end),
+    damage:full(end)?spec.structureDamage:0};
+}
+
+function pauseBoss(boss, reason, emit) {
+  boss.bossPhase='pause';
+  boss.phaseTime=spec.pauseSeconds+(DEFENSES[reason]?.extraPause||0);
+  boss.stopReason=reason;
+  boss.gunLock=null;
+  boss.driveSpeed=0;
+  emit('boss-pause',{enemyId:boss.id,x:boss.x,y:boss.y,seconds:boss.phaseTime,reason});
+}
+
+function drive(run,boss,destination,dt,geometry,emit,reverse=false) {
+  const from={x:boss.x,y:boss.y};
+  const {end,hit}=sweep(run,boss,destination,geometry);
+  Object.assign(boss,end);
+  const travel=distance(from,end)*(reverse?-1:1);
+  boss.trackDistance=(boss.trackDistance||0)+travel;
+  boss.driveSpeed=travel/dt;
+  if (stepMines(run,boss,from,geometry,emit)) {
+    if (boss.alive) pauseBoss(boss,'mine',emit);
+    return {interrupted:true};
+  }
+  return {hit};
+}
+
+function beginWarning(run,boss,end,intent,geometry,emit) {
+  const phaseTime=spec.warningSeconds-(boss.stage-1)*.15;
+  const a=bearing(boss,end);
+  Object.assign(boss,{bossPhase:'warning',phaseTime,intent,chargeStart:{x:boss.x,y:boss.y},
+    chargeEnd:end,chargeDirection:{x:Math.cos(a),y:Math.sin(a)},driveSpeed:0,chargeSpeed:0});
+  boss.threat=forecast(run,boss,geometry);
+  emit('boss-warning',{enemyId:boss.id,x:boss.x,y:boss.y,endX:end.x,endY:end.y,width:boss.r*2,seconds:phaseTime,intent});
+}
+
+function charge(run,boss,dt,geometry,emit) {
+  const end=boss.chargeEnd, d=distance(boss,end);
+  // Accelerate out of the wind-up, brake before the fixed endpoint.
+  const speed=Math.min(spec.chargeSpeed,(boss.chargeSpeed??spec.chargeSpeed)+dt*50,Math.sqrt(100*d));
+  boss.chargeSpeed=speed;
+  const to=d<=speed*dt?end:point(boss,bearing(boss,end),speed*dt);
+  const source={ownerId:boss.id,mountId:boss.id,weaponId:null,weaponType:'charge',side:'enemy'};
+  let result=drive(run,boss,to,dt,geometry,emit);
+  if (result.interrupted) return;
+  if (result.hit===run.world.player) {
+    applyDamage(run,result.hit,impactOnTank(boss,boss),source,geometry,emit);
+    if (result.hit.alive) return pauseBoss(boss,'player',emit);
+    result=drive(run,boss,to,dt,geometry,emit);
+    if (result.interrupted) return;
+  }
+  if (result.hit) {
+    const hit=result.hit;
+    if (distance(boss.chargeStart||boss,boss)>=spec.runUp && hit.kind!=='enemy')
+      applyDamage(run,hit,spec.structureDamage,source,geometry,emit);
+    pauseBoss(boss,hit.kind,emit);
+  } else if (to===end) pauseBoss(boss,'lane-end',emit);
+}
+
+// The turret marks a fixed point before firing. Moving across the sightline
+// after lock-on can make it miss. Recovery and charging interrupt a lock.
+function aimGun(run,boss,dt,geometry,emit) {
+  const {player,base}=run.world;
+  const disabled=['pause','charge'].includes(boss.bossPhase);
+  const visible=player.alive && canReachTarget(run,boss,player,geometry);
+  const siege=boss.siegeTarget && [base,...run.world.emplacements,...run.world.wrecks]
+    .find(o=>o.id===boss.siegeTarget && canReachTarget(run,boss,o,geometry));
+  const target=siege || (visible?player:null);
+  if (disabled) boss.gunLock=null;
+  const aim=boss.gunLock||target||base;
+  const aligned=turn(boss,'angle',bearing(boss,aim),vehicle.turretTurnRate*dt);
+  if (!aligned || disabled || boss.cooldown>0) return;
+  if (!boss.gunLock && target) {
+    // The newly acquired lock starts counting down on the next step.
+    // A charge would cancel a later shot, so never advertise it.
+    if (boss.bossPhase==='warning' && boss.phaseTime-dt+1e-8<spec.lockSeconds) return;
+    boss.gunLock={x:target.x,y:target.y,time:spec.lockSeconds,kind:target.kind};
+    emit('boss-aim',{enemyId:boss.id,targetId:target.id,x:target.x,y:target.y,seconds:spec.lockSeconds});
+  } else if (boss.gunLock) {
+    boss.gunLock.time-=dt;
+    if (boss.gunLock.time<=1e-8) {
+      fireWeapon(run,boss,boss.gunLock,geometry,emit);
+      boss.cooldown-=.35*(boss.stage-1);
+      boss.gunLock=null;
+    }
+  }
+}
+
+function retreat(run,boss,geometry) {
+  const {base}=run.world;
+  const away=bearing(base,boss);
+  const sign=boss.flank||1;
+  for (const length of [4.6,3,1.8]) {
+    for (const offset of [.72,-.72,.35,-.35,0,1.3,-1.3]) {
+      const end=point(boss,away+offset*sign,length);
+      if (geometry.segmentFree(run,boss,boss,end)) {
+        boss.flank=-sign;
+        return end;
+      }
+    }
+  }
+  return null;
+}
+
+function steer(run,boss,dt,geometry,emit) {
+  const reverse=boss.bossPhase==='maneuver';
+  const end=boss.waypoint;
+  if (!turn(boss,'bodyAngle',bearing(boss,end)+(reverse?Math.PI:0),spec.turnRate*dt)) return;
+  const d=distance(boss,end);
+  const travel=Math.min(d,vehicle.speed*(1+.15*(boss.stage-1))*dt);
+  const result=drive(run,boss,point(boss,bearing(boss,end),travel),dt,geometry,emit,reverse);
+  if (result.interrupted) { boss.waypoint=null; return; }
+  if (travel===d || result.hit) {
+    boss.waypoint=null;
+    boss.bossPhase='move';
+    if (result.hit) boss.stopReason=result.hit.kind;
+  }
+}
+
+// Opening probe, crossfire, then a committed run at HQ. Never retreat on
+// every corner: a clear route must still make progress on either map.
+function plan(run,boss,geometry,emit) {
+  const {base,player}=run.world;
+  const close=gap(boss,base)-boss.r<spec.runUp+.1;
+  if (close && (boss.intent==='corner' || boss.siegeTarget) && canReachTarget(run,boss,base,geometry)) {
+    // At a bend there may be no straight run-up even after reversing.
+    // Stay exposed and fire normal, interceptable shells into the opening.
+    boss.siegeTarget=base.id;
+    boss.retry=.45;
+    return;
+  }
+  const reset=close || (boss.stopReason && ['advance','hunt','flank'].includes(boss.intent) && boss.entryLane==='north' && distance(boss,base)<6) || ['base','barricade','wreck','point','player','wall','enemy'].includes(boss.stopReason);
+  boss.stopReason=null;
+  if (reset) {
+    const end=retreat(run,boss,geometry);
+    if (end) {
+      boss.bossPhase='maneuver';boss.waypoint=end;
+      return;
+    }
+  }
+  // A direct blockade at the gate can absorb the probe instead of
+  // funneling the boss through a narrow gap straight to HQ.
+  if (boss.openingTarget) {
+    const target=[...run.world.emplacements,...run.world.wrecks].find(o=>o.id===boss.openingTarget);
+    boss.openingTarget=null;
+    if (target) {
+      boss.probed=true;
+      boss.crossfire=true;
+      return beginWarning(run,boss,{x:target.x,y:target.y},'breach',geometry,emit);
+    }
+  }
+  let goal=base, path=geometry.path(run,boss,base);
+  if (!path) {
+    goal=blockingObject(run,boss,base,geometry)||base;
+    if (goal!==base) path=geometry.path(run,boss,goal);
+  }
+  const points=(path||[]).filter(p=>distance(boss,p)>.02);
+  const next=points[0], corner=points.length>1;
+  if (corner && distance(boss,next)<spec.minimumLane) {
+    boss.waypoint=next;
+    return;
+  }
+  // With no space for a run-up the gun can still break a blockade.
+  if (!path || gap(boss,goal)-boss.r<spec.runUp) {
+    const blocker=blockingObject(run,boss,base,geometry);
+    const target=[goal,blocker].find(o=>o && canReachTarget(run,boss,o,geometry));
+    if (target) boss.siegeTarget=target.id;
+    else if (next) boss.waypoint=next;
+    else boss.stopReason='wall';
+    boss.retry=.45;
+    return;
+  }
+  boss.siegeTarget=null;
+  const initial=boss.entryLane==='north' && !boss.probed;
+  let target=corner?next:goal, intent=corner?'corner':'ram';
+  // A clear path to an exposed edge need not be clear to the centre.
+  if (!corner && next && sweep(run,boss,goal,geometry,[player.id]).hit?.id!==goal.id) {
+    target=point(boss,bearing(boss,next),distance(boss,next)+.2);
+  }
+  let length=spec.chargeLength;
+  const hunt=boss.entryLane==='north' && boss.stage===2 && !boss.hunted &&
+    player.alive && distance(boss,player)>2.5 && distance(boss,player)<8 &&
+    geometry.visible(run,boss,player) && sweep(run,boss,player,geometry).hit===player;
+  if (initial) {
+    boss.probed=true;
+    length=4;
+    intent='advance';
+    boss.crossfire=true;
+    if (sweep(run,boss,point(boss,bearing(boss,target),length),geometry,[player.id]).hit===base) {
+      boss.waypoint=retreat(run,boss,geometry);
+      if (boss.waypoint) { boss.bossPhase='maneuver'; return; }
+    }
+  } else if (hunt) {
+    target=player;intent='hunt';boss.hunted=true;
+  } else if (boss.crossfire && goal===base && distance(boss,base)<10) {
+    boss.crossfire=false;
+    const side=boss.x<=base.x?1:-1;
+    // A barricade may close the whole side street. In that case attack
+    // the obstruction on the way across instead of repeating the same ram.
+    let breach=null;
+    for (const [dx,dy] of [[4,-3],[3,-5],[-5,-3],[0,-6],[-4,-1],[5,0],[2,-7],[4,-7]]) {
+      const flank={x:base.x+dx*side,y:base.y+dy};
+      if (distance(boss,flank)<2.5 || distance(boss,flank)>spec.chargeLength) continue;
+      const {hit,end}=sweep(run,boss,flank,geometry,[player.id]);
+      if (!hit) {target=flank;intent='flank';break;}
+      if (!breach && ['barricade','wreck','point'].includes(hit.kind) && distance(boss,end)>=spec.runUp) breach=flank;
+    }
+    if (intent!=='flank' && breach) { target=breach;intent='breach'; }
+  }
+  if (intent==='ram') {
+    // Don't end a capped rush a few pixels short, retreat and repeat.
+    // Close the excess at cruising speed before committing to this lane.
+    const {hit,end}=sweep(run,boss,target,geometry,[player.id]);
+    const d=distance(boss,end);
+    if (hit && d>length-.1 && d<length+spec.runUp+.2) {
+      boss.waypoint=point(boss,bearing(boss,target),d-length+.25);
+      return;
+    }
+    if (goal===base && boss.entryLane==='north') boss.crossfire=true;
+  }
+  const end=point(boss,bearing(boss,target),Math.min(length,distance(boss,target)));
+  beginWarning(run,boss,end,intent,geometry,emit);
+}
+
+function advanceBoss(run,boss,dt,geometry,emit) {
+  const stage=boss.hp<=boss.maxHp/3?3:boss.hp<=boss.maxHp*2/3?2:1;
+  if (boss.stage!==stage) {
+    boss.stage=stage;
+    emit('boss-stage',{enemyId:boss.id,stage,hp:boss.hp});
+  }
+  boss.driveSpeed=0;
+  if (!boss.bossPhase) {
+    boss.bossPhase='move';
+    if (boss.entryLane) {
+      const block=boss.entryLane==='north' && openingBlocker(run,boss,geometry);
+      if (block) boss.openingTarget=block.hit.id;
+      const length=block?Math.min(1.1,distance(boss,block.end)-spec.runUp-.04):1.1;
+      const end=point(boss,boss.bodyAngle,length);
+      if (geometry.segmentFree(run,boss,boss,end)) boss.waypoint=end;
+    }
+  }
+  aimGun(run,boss,dt,geometry,emit);
+  if (boss.bossPhase==='charge') {
+    charge(run,boss,dt,geometry,emit);
+    if (boss.bossPhase==='charge') boss.threat=forecast(run,boss,geometry);
+    return;
+  }
+  if (boss.bossPhase==='pause') {
+    boss.phaseTime=Math.max(0,boss.phaseTime-dt);
+    if (!boss.phaseTime) boss.bossPhase='move';
+    return;
+  }
+  if (boss.bossPhase==='warning') {
+    const aligned=turn(boss,'bodyAngle',bearing(boss,boss.chargeEnd),spec.turnRate*dt);
+    boss.phaseTime=Math.max(0,boss.phaseTime-dt);
+    boss.threat=forecast(run,boss,geometry);
+    if (!boss.phaseTime && aligned) {
+      boss.bossPhase='charge';boss.gunLock=null;
+      emit('boss-charge',{enemyId:boss.id,x:boss.x,y:boss.y,endX:boss.chargeEnd.x,endY:boss.chargeEnd.y,width:boss.r*2,intent:boss.intent});
+    }
+    return;
+  }
+  if (boss.retry>0) {boss.retry-=dt;return;}
+  if (!boss.waypoint) plan(run,boss,geometry,emit);
+  if (boss.waypoint) steer(run,boss,dt,geometry,emit);
+}
+
+function stepBoss(run,boss,dt,geometry,emit) {
+  advanceBoss(run,boss,dt,geometry,emit);
+  const lock=boss.gunLock;
+  if (!lock) return;
+  // The barrel tracks a fixed point during the wind-up. The shell can
+  // continue past that point if the player leaves the line of fire.
+  const goal=point(boss,bearing(boss,lock),vehicle.range);
+  const player=run.world.player;
+  const hit=geometry.raycast(run,boss,goal);
+  lock.intercept=hit?.object===player;
+  const beyond=lock.intercept?geometry.raycast(run,boss,goal,{excludeIds:[player.id]}):hit;
+  lock.behind=beyond?.kind;
+  lock.end=point(boss,bearing(boss,lock),vehicle.range*(beyond?.t??1));
+}
+
+module.exports={stepBoss,pauseBoss,openingBlocker};

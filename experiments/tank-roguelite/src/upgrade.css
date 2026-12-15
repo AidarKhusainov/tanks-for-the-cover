@@ -1,0 +1,96 @@
+/* The upgrade dock replaces preparation controls. Keep the same board aspect ratio. */
+.app-shell:has(.upgrade-dock){--bottom:max(98px,10dvh);--field:max(340px,calc(100dvh - var(--top) - var(--bottom) - 24px))}
+.upgrade-dock{justify-content:center;gap:14px;line-height:1.22}
+.upgrade-dock small,.upgrade-hint small,.upgrade-confirm small{display:block;color:#cedff3;font-size:13px;margin-top:4px}
+.upgrade-lead strong{font-size:17px;color:var(--gold)}
+.upgrade-options,.upgrade-reserve,.upgrade-confirm{display:flex;align-items:stretch;gap:10px}
+.upgrade-options{flex:1;max-width:680px}
+.upgrade-option,.upgrade-reserve button{padding:9px 13px;border-radius:11px;min-height:72px;background:#21354e}
+.upgrade-option{text-align:left;justify-content:flex-start;flex:1;gap:12px}
+.upgrade-option strong{font-size:16px}
+.upgrade-option .icon{color:var(--blue);width:35px;height:35px;padding:7px;background:#11243b;border-radius:50%}
+.upgrade-option[aria-pressed=true]{border-color:#ffe097;background:#363d4a;box-shadow:inset 0 0 0 1px var(--gold)}
+.upgrade-option[aria-pressed=true] .icon{color:var(--gold);background:#574936}
+.upgrade-reserve:empty{display:none}
+.upgrade-reserve{padding-left:12px;border-left:1px solid #536480;gap:6px}
+.upgrade-reserve button{flex-direction:column;gap:3px;padding:6px 9px}
+.upgrade-reserve .icon{color:#d39cff}
+.upgrade-reserve small{font-size:12px;margin:2px 0 0}
+.upgrade-reserve button[aria-pressed=true]{border-color:var(--green);background:#1c4451;color:#a6fce0}
+.upgrade-links{display:grid}
+.upgrade-links button{font-size:13px}
+.board-frame:has(.upgrade-map:not([hidden])) :is(.notice,.phase,.board-caption){display:none}
+.upgrade-map,.upgrade-shadow,.upgrade-range{position:absolute;inset:0;border-radius:inherit;pointer-events:none}
+.upgrade-map{z-index:7;pointer-events:auto}
+.upgrade-marks{position:absolute;inset:0;overflow:hidden;border-radius:inherit}
+.upgrade-shadow{background:#071d3654;mask-composite:intersect}
+.upgrade-range{width:100%;height:100%;stroke:#7affcd;stroke-width:.075;stroke-linejoin:round;fill:#17efaa42;filter:drop-shadow(0 1px 1px #073e31);mask-composite:intersect}
+.upgrade-range polygon+polygon{fill:#12385647;stroke:#fff;stroke-dasharray:.13 .12;stroke-width:.056}
+.upgrade-hint,.upgrade-confirm,.upgrade-mark span{position:absolute;background:#11243aFA;border:1px solid #6983a1;color:#f5f8ff;
+  border-radius:9px;font-size:14px;line-height:1.25;font-weight:650;box-shadow:0 3px 9px #0e22394d}
+.upgrade-hint,.upgrade-confirm{padding:9px 13px;max-width:calc(100% - 12px);width:max-content}
+.upgrade-hint{text-align:center;pointer-events:none}
+.upgrade-hint .icon{width:17px;height:17px;color:var(--gold);margin-right:7px}
+.upgrade-confirm{align-items:center;gap:15px;z-index:2;padding:10px 12px;box-shadow:0 5px 16px #0e223961;border-radius:12px}
+.upgrade-confirm small{color:#8ffbd1;font-weight:650}
+.upgrade-confirm small+small{font-size:12px;color:#c5d3e1;font-weight:400}
+.upgrade-confirm button{flex-shrink:0}
+.upgrade-confirm.compact{width:232px;flex-wrap:wrap;justify-content:space-between;gap:8px}
+.upgrade-confirm.compact>div{flex-basis:100%}
+.upgrade-map .upgrade-mark,.upgrade-map button.upgrade-mark:is(:hover:enabled,:active:enabled){
+  position:absolute;border:0;border-radius:50%;box-shadow:none;padding:0;min-height:0;
+  background:transparent;transform:none;--ring:#fff29a}
+.upgrade-mark::before{content:'';position:absolute;inset:0;border-radius:50%;border:2px solid var(--ring);
+  box-shadow:0 0 0 2px #4c422aab,0 0 12px #fff381ab}
+.upgrade-mark span{display:flex;gap:5px;align-items:center;white-space:nowrap;font-size:13px;
+  padding:4px 8px;border-radius:6px;border-color:var(--ring)}
+.upgrade-mark span .icon{color:var(--ring);width:15px;height:15px}
+.upgrade-map :is(.upgrade-mark[aria-pressed=true],div.upgrade-mark,button.upgrade-mark:hover:enabled,button.upgrade-mark:focus-visible){--ring:#7effc6}
+.upgrade-map .upgrade-mark[aria-pressed=true]::before,.upgrade-map div.upgrade-mark::before{
+  border-width:3px;box-shadow:0 0 0 2px #11453b,0 0 0 6px #60ffd144}
+.upgrade-mark[aria-pressed=true] span{color:#a1ffdb}
+.upgrade-map .upgrade-mark:disabled{--ring:#c4cbd0;opacity:.76}
+.upgrade-map .upgrade-mark:disabled::before{border-style:dashed;box-shadow:none}
+.upgrade-map :focus-visible,.upgrade-dock :focus-visible{outline:3px solid #99d9ff;outline-offset:3px}
+.upgrade-map .upgrade-mark:focus-visible span{outline:2px solid #99d9ff}
+@media(max-width:1140px){
+  .upgrade-lead{display:none}.upgrade-dock{gap:9px}
+  .upgrade-options{gap:8px}.upgrade-option{padding:9px;gap:7px}
+  .upgrade-option strong{font-size:14px}.upgrade-option small{font-size:12px}
+}
+@media(max-width:970px){
+  .upgrade-dock{padding-inline:9px}.upgrade-option .icon{display:none}
+  .upgrade-links button{font-size:12px}.upgrade-reserve{padding-left:7px}
+  .upgrade-reserve button{font-size:12px;padding:5px}
+  .upgrade-mark span{font-size:11px;padding:4px 6px}
+}
+@media(max-width:760px){
+  .app-shell:has(.upgrade-dock){--bottom:158px;--field:max(270px,calc(100dvh - var(--top) - var(--bottom) - 24px))}
+  .upgrade-dock{flex-wrap:wrap;gap:5px 14px;padding:9px}
+  .upgrade-links{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
+  .upgrade-reserve{padding:0;border:0;flex-wrap:wrap;justify-content:center}
+  .upgrade-reserve button{min-height:43px;flex-direction:row}
+  .upgrade-options{flex:1 0 100%;max-width:none}
+  .upgrade-mark span{font-size:10px;gap:2px;padding:3px 4px}
+  .upgrade-hint,.upgrade-confirm,.upgrade-confirm button{font-size:12px}
+  .upgrade-hint,.upgrade-confirm{padding:7px 9px;gap:8px}
+  .upgrade-confirm button{padding:4px}
+  .upgrade-confirm.compact{width:187px}
+  .upgrade-confirm small,.upgrade-hint small{font-size:11px}
+}
+@media(min-width:570px) and (max-width:760px){
+  .app-shell:has(.upgrade-dock){--bottom:100px}
+  .upgrade-dock{flex-wrap:nowrap;gap:7px;padding:6px}
+  .upgrade-options{flex:1;gap:6px}
+  .upgrade-option{padding:6px;min-width:0}
+  .upgrade-reserve{flex-wrap:nowrap}
+  .upgrade-reserve button{flex-direction:column}
+  .upgrade-links{display:grid;gap:0}
+}
+@media(max-width:480px){
+  .upgrade-confirm .icon,.upgrade-mark .icon{display:none}
+  .upgrade-hint{padding:5px}
+  .upgrade-reserve button{padding-inline:9px}
+  .upgrade-option{padding:6px;min-width:0}
+  .upgrade-option strong{overflow-wrap:anywhere}
+}

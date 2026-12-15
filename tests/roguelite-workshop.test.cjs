@@ -1,0 +1,141 @@
+const test=require('node:test'); const assert=require('node:assert/strict');
+const {makeRun,wreck,geometry}=require('./roguelite-c-fixtures.cjs');
+const {createWeapon}=require('../experiments/tank-roguelite/src/domain/run/equipment.js');
+const {command,undo,canStart}=require('../experiments/tank-roguelite/src/domain/run/workshop.js');
+test('preview and refused purchases leave the complete state untouched',()=>{
+  const run=makeRun(); run.world.wrecks.push(wreck('w','medium')); const before=JSON.stringify(run);
+  const preview=command(run,{type:'build',kind:'barricade',wreckId:'w'},geometry,{preview:true});
+  assert.equal(preview.ok,false); assert.equal(JSON.stringify(run),before);
+  run.scrap=10; const rich=JSON.stringify(run);
+  const valid=command(run,{type:'build',kind:'barricade',wreckId:'w'},geometry,{preview:true});
+  assert.equal(valid.ok,true); assert.equal(JSON.stringify(run),rich); assert.equal(valid.state.world.wrecks.length,0);
+});
+test('generic gun exchange carries instance upgrades and never leaves the tank empty',()=>{
+  const run=makeRun(); const gun=createWeapon(run,'prototype',{kind:'reserve'}); gun.upgrades=['range'];
+  assert.equal(command(run,{type:'swap',weaponId:gun.id,target:{kind:'tank'}},geometry).ok,true);
+  assert.equal(run.world.player.weaponId,gun.id); assert.deepEqual(gun.upgrades,['range']);
+  assert.equal(run.weapons['r:starter'].location.kind,'reserve');
+  const before=JSON.stringify(run);
+  assert.equal(command(run,{type:'scrap-weapon',weaponId:gun.id},geometry).ok,false);
+  assert.equal(JSON.stringify(run),before);
+});
+test('free connection can mount on base without wreck and dismantling consumes the investment',()=>{
+  const run=makeRun(); run.freeConnections=1;
+  const gun=createWeapon(run,'flame',{kind:'reserve'});
+  assert.equal(command(run,{type:'swap',weaponId:gun.id,target:{kind:'base'}},geometry).ok,true);
+  assert.equal(run.freeConnections,0); assert.equal(run.scrap,0); assert.equal(run.world.base.weaponId,gun.id);
+  assert.equal(command(run,{type:'dismantle',pointId:'base'},geometry).ok,true);
+  assert.equal(run.world.base.weaponId,null); assert.equal(gun.location.kind,'reserve');
+  assert.equal(command(run,{type:'swap',weaponId:gun.id,target:{kind:'base'}},geometry).ok,false);
+});
+test('overflow requires a decision and sequential undo restores chassis, position, HP, power and repair',()=>{
+  const run=makeRun(); run.scrap=20; run.freeConnections=1; run.repairAvailable=30; run.world.base.hp=100;
+  const a=createWeapon(run,'flame',{kind:'reserve'}), b=createWeapon(run,'tesla',{kind:'reserve'});
+  run.world.wrecks=[wreck()]; command(run,{type:'build',kind:'point',wreckId:'w',weaponId:a.id},geometry);
+  createWeapon(run,'prototype',{kind:'reserve'});
+  assert.equal(command(run,{type:'dismantle',pointId:run.world.emplacements[0].id},geometry).ok,true);
+  assert.equal(canStart(run).ok,false);
+  assert.equal(command(run,{type:'scrap-weapon',weaponId:b.id},geometry).ok,true);
+  assert.equal(command(run,{type:'repair',amount:15},geometry).ok,true);
+  assert.equal(run.world.base.hp,115); assert.equal(run.repairAvailable,15);
+  undo(run); assert.equal(run.world.base.hp,100);
+  undo(run); assert.ok(run.weapons[b.id]);
+  undo(run); assert.equal(run.world.emplacements.length,1); assert.equal(run.freeConnections,0);
+  assert.equal(run.world.emplacements[0].weaponId,a.id); assert.equal(run.world.player.x,3);
+});
+test('construction rejects the last exit and a third powered point before charging',()=>{
+  const run=makeRun(); run.scrap=20; run.world.wrecks=[wreck()];
+  const gun=createWeapon(run,'flame',{kind:'reserve'}); const before=JSON.stringify(run);
+  const blocked=command(run,{type:'build',kind:'point',wreckId:'w',weaponId:gun.id},{canBuild:()=>false});
+  assert.equal(blocked.ok,false); assert.equal(JSON.stringify(run),before);
+  run.world.emplacements=['a','b'].map(id=>({id,kind:'point',side:'player',x:2,y:2,r:.65,hp:6,maxHp:6,cooldown:0,upgrades:[]}));
+  assert.equal(command(run,{type:'build',kind:'point',wreckId:'w',weaponId:gun.id},geometry).ok,false);
+});
+test('workshop is preparation-only and cannot spend pending guns',()=>{
+  const run=makeRun(); const gun=createWeapon(run,'flame',{kind:'reserve'}); run.pendingWeapons=[gun.id];
+  assert.equal(command(run,{type:'swap',weaponId:gun.id,target:{kind:'tank'}},geometry).ok,false);
+  run.pendingWeapons=[]; run.phase='battle';
+  assert.equal(command(run,{type:'swap',weaponId:gun.id,target:{kind:'tank'}},geometry).ok,false);
+});
+test('two scrap repairs ten headquarters HP and refuses an eleventh HP atomically',()=>{
+  const run=makeRun();run.scrap=2;run.repairAvailable=20;run.world.base.hp=100;
+  const before=JSON.stringify(run);
+  assert.equal(command(run,{type:'repair',amount:11},geometry).ok,false);
+  assert.equal(JSON.stringify(run),before);
+  const result=command(run,{type:'repair',amount:10},geometry);
+  assert.equal(result.ok,true);assert.equal(result.cost,2);assert.equal(run.scrap,0);assert.equal(run.world.base.hp,110);
+});
+test('constructed defenses survive ordinary attacks and retain finite mine charges',()=>{
+  const run=makeRun();run.scrap=10;run.freeConnections=1;
+  const gun=createWeapon(run,'flame',{kind:'reserve'});
+  run.world.wrecks=[wreck('h'),wreck('bar','medium'),wreck('mine','medium')];
+  command(run,{type:'build',kind:'point',wreckId:'h',weaponId:gun.id},geometry);
+  command(run,{type:'build',kind:'barricade',wreckId:'bar'},geometry);
+  command(run,{type:'build',kind:'mine',wreckId:'mine'},geometry);
+  assert.equal(run.world.emplacements[0].hp,100);assert.equal(run.world.emplacements[1].hp,190);
+  assert.equal(run.world.mines[0].damage,70);assert.equal(run.world.mines[0].charges,3);
+  assert.equal(run.world.mines[0].r,.85);
+});
+test('one-time HQ plating keeps past damage and repair credit, including on undo',()=>{
+  const run=makeRun(),armor={type:'fortify',pointId:'base'};
+  run.world.base.hp=110; run.repairAvailable=40; run.scrap=9;
+  assert.equal(command(run,armor,geometry).reason,'insufficient-scrap');
+  run.scrap=20;
+  const preview=command(run,armor,geometry,{preview:true});
+  assert.equal(preview.state.world.base.hp,155); assert.equal(run.world.base.hp,110);
+  const paid=command(run,armor,geometry);
+  assert.equal(paid.cost,10); assert.equal(run.scrap,10);
+  assert.deepEqual(paid.events[0].action,armor);
+  assert.equal(run.world.base.hp,155); assert.equal(run.world.base.maxHp,215);
+  assert.equal(run.repairAvailable,40);
+  assert.equal(command(run,armor,geometry).reason,'already-fortified');
+  assert.equal(run.scrap,10); assert.equal(run.history.length,1);
+  undo(run);
+  assert.equal(run.world.base.hp,110); assert.equal(run.world.base.maxHp,170);
+  assert.equal(run.scrap,20); assert.equal(run.repairAvailable,40);
+});
+test('fortification stacks consistently with the barricade upgrade in either order',()=>{
+  const {chooseUpgrade}=require('../experiments/tank-roguelite/src/domain/run/upgrades.js');
+  for(const upgradeFirst of [true,false]){
+    const run=makeRun(); run.scrap=20; run.world.wrecks=[wreck('b','medium')];
+    run.upgradeOffers=[{id:'barricade'}];
+    const upgrade=()=>assert.ok(chooseUpgrade(run,'barricade').ok);
+    if(upgradeFirst)upgrade();
+    command(run,{type:'build',kind:'barricade',wreckId:'b'},geometry);
+    const pointId=run.world.emplacements[0].id;
+    const fortify={type:'fortify',pointId};
+    assert.equal(command(run,fortify,geometry).cost,6);
+    if(!upgradeFirst)upgrade();
+    assert.equal(run.world.emplacements[0].hp,420);
+    assert.equal(run.world.emplacements[0].maxHp,420);
+    assert.equal(command(run,fortify,geometry).reason,'already-fortified');
+    assert.equal(command(run,{type:'skip-carriers',pointId,enabled:true},geometry).ok,false);
+    undo(run);
+    assert.equal(run.world.emplacements[0].hp,285);
+    assert.equal(run.scrap,18);
+  }
+});
+test('each automatic gun can ignore carriers independently across swaps, removal and undo',()=>{
+  const run=makeRun(); run.scrap=20; run.world.wrecks=[wreck()];
+  const pointGun=createWeapon(run,'tesla',{kind:'reserve'}),baseGun=createWeapon(run,'flame',{kind:'reserve'});
+  const mode=(pointId,enabled)=>command(run,{type:'skip-carriers',pointId,enabled},geometry);
+  assert.equal(mode('base',true).ok,false);
+  assert.ok(command(run,{type:'build',kind:'point',wreckId:'w',weaponId:pointGun.id},geometry).ok);
+  const pointId=run.world.emplacements[0].id;
+  assert.equal(command(run,{type:'fortify',pointId},geometry).cost,6);
+  assert.equal(run.world.emplacements[0].hp,190);
+  assert.ok(command(run,{type:'swap',weaponId:baseGun.id,target:{kind:'base'}},geometry).ok);
+  assert.equal(mode(pointId,'yes').ok,false);
+  assert.ok(mode(pointId,true).ok);
+  assert.ok(command(run,{type:'swap',weaponId:pointGun.id,target:{kind:'base'}},geometry).ok);
+  assert.equal(run.world.emplacements[0].skipCarriers,true);
+  assert.ok(!run.world.base.skipCarriers);
+  assert.ok(mode('base',true).ok);
+  assert.ok(mode(pointId,false).ok);
+  assert.equal(run.world.emplacements[0].skipCarriers,false);
+  assert.equal(run.world.base.skipCarriers,true);
+  assert.ok(command(run,{type:'dismantle',pointId:'base'},geometry).ok);
+  assert.ok(!run.world.base.skipCarriers);
+  undo(run);assert.equal(run.world.base.skipCarriers,true);
+  assert.equal(run.scrap,6);
+});

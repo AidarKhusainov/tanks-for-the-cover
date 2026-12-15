@@ -1,0 +1,154 @@
+'use strict';
+const {directionLabel,weaponLabel}=require('./model.js');
+const {BATTLE,ENEMIES}=require('../content/vehicles.js');
+function breachWarnings(view){
+  if(view.run.phase!=='battle')return [];
+  const world=view.run.world,objects=[...world.wrecks,...world.emplacements];
+  return world.enemies.filter(enemy=>enemy.type==='heavy'&&enemy.breach&&enemy.breach.time>0).flatMap(enemy=>{
+    const target=objects.find(object=>object.id===enemy.breach.targetId&&object.hp>0);
+    if(!target)return [];
+    return [{enemyId:enemy.id,x:enemy.x,y:enemy.y,targetId:target.id,targetX:target.x,targetY:target.y,targetRadius:target.r,seconds:enemy.breach.time,progress:Math.max(0,Math.min(1,1-enemy.breach.time/BATTLE.breachWarningSeconds))}];
+  });
+}
+function gunSignal(lock,{base,player},holdingLane) {
+  if(!lock)return '';
+  const damage=ENEMIES.boss.damage;
+  if(lock.behind==='base'){
+    const risk=base.hp<=damage?'Штаб падёт':'Штаб под огнём';
+    if(lock.intercept)return risk+' без прикрытия. '+(player.hp>damage?'Танк примет '+damage+' урона.':'Танк погибнет от выстрела на '+damage+' HP.');
+    return risk+' · выстрел на '+damage+' HP.'+
+      (player.alive?(player.hp>damage?' Перекройте пунктир.':'Перехват ценой танка.'):'');
+  }
+  if(lock.intercept)return holdingLane?'Башня целится в вас · ещё '+damage+' урона.':'Башня целится в вас. Сойдите с пунктира.';
+  if(lock.behind==='point')return 'Башня целится в огневую точку.';
+  return 'Башня выстрелит по пунктиру.';
+}
+function bossSignal(boss,world){
+  const tankDamage=boss.threat?.tankDamage??BATTLE.boss.tankDamage;
+  const {player,base}=world;
+  const sec=t=>Math.max(0,t||0).toFixed(1).replace('.',',')+' с';
+  if(boss.bossPhase==='pause')return 'Сверхтяж уязвим · Урон орудий ×2 ещё '+sec(boss.phaseTime);
+  const gun=gunSignal(boss.gunLock,world,boss.bossPhase==='warning');
+  if(!['warning','charge'].includes(boss.bossPhase))
+    return gun||'Бейте в корму. Лоб гасит 60% урона, борта — 50%.';
+  const t=boss.threat||{};
+  const prefix='НАТИСК'+(boss.bossPhase==='warning'?' · '+sec(boss.phaseTime):'')+' · ';
+  const loss=t.lethalTank?'Танк погибнет, рывок продолжится. ':'';
+  let action;
+  if(t.kind==='player'){
+    action=tankDamage?'Перехват · −'+tankDamage+' HP. Останется '+Math.ceil(player.hp-tankDamage)+' HP без обстрела.':'Перехват без разгона · танк не получит урон от тарана.';
+    if(t.baseBehind && base.hp<=BATTLE.boss.structureDamage)action+=' Без перехвата штаб падёт.';
+  }
+  else if(t.kind==='mine')action='Мина на пути остановит рывок. Бейте после подрыва.';
+  else if(t.kind==='base' && t.damage){
+    const danger=base.hp<=t.damage;
+    action=danger?'Штаб падёт от удара ('+t.damage+').':'Штаб получит '+t.damage+' урона.';
+    if(!t.lethalTank && player.alive && player.hp>tankDamage)
+      action+=' Перехват на полосе стоит до '+tankDamage+' HP. Нужно выжить.';
+    else if(!t.lethalTank)action+=player.alive?' После разгона танк с '+tankDamage+' HP или меньше погибнет.':'Танк ещё не вернулся.';
+  }else if(['point','barricade','wreck','base'].includes(t.kind)){
+    const name={point:'Огневая точка',barricade:'Баррикада',wreck:'Остов',base:'Штаб'}[t.kind];
+    action=name+' на пути · '+(t.damage?'удар на '+t.damage+' HP.':'не хватит разгона для удара.');
+  }else if(['wall','enemy'].includes(t.kind))action='Путь перекрыт. Готовьтесь стрелять после остановки.';
+  else action='Манёвр. Освободите полосу и бейте сбоку.';
+  return prefix+loss+action+(gun?' '+gun:'');
+}
+function drawChargeLanes(ctx,view){
+  for(const b of view.run.world.enemies){
+    if(b.type!=='boss')continue;
+    ctx.save();
+    if(b.chargeEnd&&['warning','charge'].includes(b.bossPhase)){
+      const a=b.chargeStart,z=b.chargeEnd,angle=Math.atan2(z.y-a.y,z.x-a.x);
+      const length=Math.hypot(z.x-a.x,z.y-a.y);
+      ctx.save();ctx.translate(a.x,a.y);ctx.rotate(angle);
+      ctx.lineCap='round';ctx.lineWidth=b.r*2;ctx.strokeStyle='#e12225a3';
+      ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(length,0);ctx.stroke();
+      ctx.strokeStyle='#fff0bb';ctx.lineWidth=.065;
+      ctx.beginPath();ctx.arc(length,0,b.r,-Math.PI/2,Math.PI/2);ctx.stroke();
+      for(const sign of [-1,1]){
+        ctx.beginPath();ctx.moveTo(0,b.r*sign);ctx.lineTo(length,b.r*sign);ctx.stroke();
+      }
+      for(let x=.95;x<length;x+=.82){
+        ctx.beginPath();ctx.moveTo(x-.23,-.24);ctx.lineTo(x,0);ctx.lineTo(x-.23,.24);ctx.stroke();
+      }
+      ctx.restore();
+    }
+    if(b.gunLock){
+      const lock=b.gunLock;
+      ctx.setLineDash([.15,.12]);ctx.strokeStyle='#571a21';ctx.lineWidth=.12;
+      ctx.beginPath();ctx.moveTo(b.x,b.y);ctx.lineTo(lock.end.x,lock.end.y);ctx.stroke();
+      ctx.lineWidth=.055;ctx.strokeStyle='#ffcb6e';ctx.stroke();ctx.setLineDash([]);
+      ctx.beginPath();ctx.arc(lock.end.x,lock.end.y,.38,0,Math.PI*2);ctx.strokeStyle='#b72922';ctx.lineWidth=.09;ctx.stroke();
+    }
+    ctx.restore();
+  }
+}
+function signalText(view){
+  const run=view.run,world=run.world,signals=[];
+  if(world.player.respawn>0)signals.push(`Возвращение танка через ${world.player.respawn.toFixed(1)} с`);
+  for(const enemy of world.enemies){
+    if(enemy.carrier){
+      const tip=enemy.weaponType==='flame'&&run.weapons[world.player.weaponId]?.type==='flame'
+        ?'Дайте тяжу выйти и обойдите сбоку. Его башня медленная.'
+        :'Дайте ему выйти из ворот, чтобы получить и корпус.';
+      signals.push(`Носитель · ${weaponLabel(enemy.weaponType)}. ${tip}`);
+    }
+    if(enemy.type==='boss')signals.unshift(bossSignal(enemy,world));
+    if(enemy.stuckTime>3)signals.push('Группа расчищает проход — её маршрут подсвечен.');
+  }
+  for(const warning of breachWarnings(view))signals.push(`ПРОЛОМ через ${warning.seconds.toFixed(1).replace('.',',')} с: тяж ударит по отмеченной преграде.`);
+  if(run.phase==='battle'&&[2,6].includes(run.wave)&&view.futureAttack){const lanes=[...new Set(view.futureAttack.groups.map(group=>group.lane))].map(directionLabel);signals.push(`Разведка · следующая волна ${view.futureAttack.wave} — ${lanes.join(', ')}. Золотой путь — следующая атака. Голубой — текущая.`);}
+  return signals;
+}
+function drawArrow(ctx,from,to,color,width=.055){
+  const angle=Math.atan2(to.y-from.y,to.x-from.x),size=.28;
+  ctx.strokeStyle=color;ctx.fillStyle=color;ctx.lineWidth=width;ctx.beginPath();ctx.moveTo(from.x,from.y);ctx.lineTo(to.x,to.y);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(to.x,to.y);ctx.lineTo(to.x-size*Math.cos(angle-.5),to.y-size*Math.sin(angle-.5));ctx.lineTo(to.x-size*Math.cos(angle+.5),to.y-size*Math.sin(angle+.5));ctx.closePath();ctx.fill();
+}
+function drawPaths(ctx,paths,{color,dash,offset=0}){
+  ctx.save();
+  const current=color==='#91bbbe',future=color==='#ffdb78';
+  if(current||future){ctx.lineCap='butt';ctx.lineDashOffset=offset;}
+  for(const path of paths||[]){
+    const points=path.points||[];
+    if(points.length<2)continue;
+    const ink=current?'#11668d':future?'#98610c':'#ac3828';
+    ctx.beginPath();ctx.moveTo(points[0].x,points[0].y);
+    for(const point of points.slice(1))ctx.lineTo(point.x,point.y);
+    ctx.setLineDash(dash);ctx.lineWidth=.155;ctx.strokeStyle=ink;ctx.stroke();
+    ctx.lineWidth=.068;ctx.strokeStyle=current?'#7ceaff':future?'#ffdb57':'#ffb281';ctx.stroke();ctx.setLineDash([]);
+    for(let i=1;i<points.length;i++){
+      const a=points[i-1],b=points[i],d=Math.hypot(a.x-b.x,a.y-b.y);
+      if(d<.4)continue;
+      drawArrow(ctx,{x:b.x+(a.x-b.x)*.28/d,y:b.y+(a.y-b.y)*.28/d},b,ink,.12);
+    }
+  }
+  ctx.restore();
+}
+function drawBattleSignals(ctx,view){
+  const world=view.run.world;
+  for(const warning of breachWarnings(view)){
+    const target={x:warning.targetX,y:warning.targetY},radius=warning.targetRadius+.27;
+    ctx.save();ctx.strokeStyle='#ffae73';ctx.lineWidth=.07;ctx.setLineDash([.1,.1]);ctx.beginPath();ctx.arc(target.x,target.y,radius,0,Math.PI*2);ctx.stroke();ctx.setLineDash([]);
+    drawArrow(ctx,warning,target,'#ffb86e',.08);ctx.strokeStyle='#ffe29a';ctx.lineWidth=.13;ctx.beginPath();ctx.arc(target.x,target.y,radius+.12,-Math.PI/2,-Math.PI/2+Math.PI*2*warning.progress);ctx.stroke();
+    ctx.fillStyle='#ffdf9a';ctx.font='bold .28px sans-serif';ctx.textAlign='center';ctx.fillText(`ПРОЛОМ ${warning.seconds.toFixed(1).replace('.',',')} с`,target.x,target.y-radius-.28);ctx.restore();
+  }
+  for(const enemy of world.enemies){
+    if(enemy.carrier){ctx.save();ctx.strokeStyle='#ffd978';ctx.fillStyle='#ffd978';ctx.lineWidth=.055;const r=enemy.r+.22;ctx.beginPath();for(let i=0;i<6;i++){const a=i*Math.PI/3-Math.PI/2;const x=enemy.x+Math.cos(a)*r,y=enemy.y+Math.sin(a)*r;if(i)ctx.lineTo(x,y);else ctx.moveTo(x,y);}ctx.closePath();ctx.stroke();ctx.font='bold .35px sans-serif';ctx.textAlign='center';ctx.fillText(enemy.weaponType==='flame'?'▲':'ϟ',enemy.x,enemy.y-r-.14);ctx.restore();}
+    if(enemy.type==='boss'&&enemy.bossPhase==='pause'){
+      const {x,y,r}=enemy;
+      ctx.save();
+      ctx.lineWidth=.09;
+      ctx.strokeStyle='#0c332e';
+      ctx.beginPath();ctx.arc(x,y,r+.16,0,Math.PI*2);ctx.stroke();
+      ctx.strokeStyle='#71ffca';ctx.lineWidth=.055;
+      ctx.stroke();
+      ctx.fillStyle='#0c332e';ctx.fillRect(x+r-.13,y-.31,.96,.62);
+      ctx.fillStyle='#a5ffdc';ctx.font='bold .43px sans-serif';ctx.textAlign='center';
+      ctx.fillText('×2',x+r+.35,y+.14);ctx.restore();
+    }
+    if(enemy.stuckTime>3){ctx.strokeStyle='#ffdd75';ctx.lineWidth=.06;ctx.setLineDash([.1,.1]);ctx.strokeRect(enemy.x-enemy.r-.2,enemy.y-enemy.r-.2,enemy.r*2+.4,enemy.r*2+.4);ctx.setLineDash([]);}
+  }
+
+}
+module.exports={drawChargeLanes,breachWarnings,signalText,drawPaths,drawArrow,drawBattleSignals};

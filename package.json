@@ -7,7 +7,9 @@
     "test": "node --test tests/*.test.cjs",
     "build:3d": "node experiments/warm-town-3d/build.cjs",
     "test:3d": "node --test tests/warm-town-3d.test.cjs",
-    "test:3d:browser": "node experiments/warm-town-3d/tools/browser.cjs"
+    "test:3d:browser": "node experiments/warm-town-3d/tools/browser.cjs",
+    "build:roguelite": "node experiments/tank-roguelite/build.cjs",
+    "verify:roguelite": "node tools/roguelite-scenes.cjs"
   },
   "engines": {
     "node": ">=20"

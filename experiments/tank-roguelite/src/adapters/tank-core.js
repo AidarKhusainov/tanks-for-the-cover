@@ -1,0 +1,54 @@
+'use strict';
+const {openingBlocker}=require('../domain/battle/boss.js');
+const {ENEMIES}=require('../content/vehicles.js');
+const {directBreachTarget}=require('../domain/battle/targets.js');
+const contains=(rect,x,y)=>x>=rect.x&&x<=rect.x+rect.w&&y>=rect.y&&y<=rect.y+rect.h;
+function createGeometry(core,arena){
+ if(typeof core?.Geometry!=='function')throw new Error('В ядре отсутствует Geometry API');
+ const config={W:arena.width,H:arena.height,WALLS:arena.walls,BASE_RECT:{x:arena.base.x-arena.base.w/2,y:arena.base.y-arena.base.h/2,w:arena.base.w,h:arena.base.h}};
+ const spatial=new core.Geometry(config);
+ const colliders=run=>[run.world.base,run.world.player,...run.world.enemies,...run.world.wrecks,...run.world.emplacements].filter(x=>x&&x.hp>0&&x.alive!==false);
+ const obstacles=(run,{ignoreWrecks=false,ignoreActors=false}={})=>colliders(run).filter(o=>o.id!=='base'&&(!ignoreWrecks||o.kind!=='wreck')&&(!ignoreActors||!['enemy','player'].includes(o.kind)));
+ const api={arena,
+  spawn(lane){const gate=arena.gates[lane];if(!gate)throw new Error('Неизвестные ворота: '+lane);return{x:gate.x,y:gate.y};},
+  inGate(x,y){return Object.values(arena.gates).some(g=>contains({x:g.x-g.w/2,y:g.y-g.h/2,w:g.w,h:g.h},x,y));},
+  surfaceAt(x,y){return arena.rough.some(r=>contains(r,x,y))?'rough':'road';},
+  positionFree(run,actor,x,y,options={}){return spatial.positionFree(x,y,actor.r,obstacles(run,options),[actor.id]);},
+  segmentFree(run,actor,from,to,excludeIds=[]){return spatial.segmentFree(from,to,actor.r,obstacles(run),[actor.id,...excludeIds]);},
+  move(run,actor,dx,dy){return spatial.move(actor,dx,dy,obstacles(run));},
+  path(run,actor,target,options={}){return spatial.path(actor,target,obstacles(run,{ignoreActors:true,...options}));},
+  raycast(run,from,to,{excludeIds=[]}={}){return spatial.raycast(from,to,colliders(run),[from.id,...excludeIds].filter(Boolean));},
+  visible(run,from,to,{excludeIds=[]}={}){const hit=api.raycast(run,from,to,{excludeIds:[...excludeIds,to.id].filter(Boolean)});return !hit;},
+  returnPosition(run){
+   const actor=run.world.player,preferred=arena.playerStart;
+   if(api.positionFree(run,actor,preferred.x,preferred.y))return{...preferred};
+   const n=arena.niche;
+   for(let y=n.y+actor.r;y<n.y+n.h-actor.r;y+=.4)for(let x=n.x+actor.r;x<n.x+n.w-actor.r;x+=.4)if(api.positionFree(run,actor,x,y))return{x,y};
+   return null;
+  },
+  canBuild(run,proposal){
+   const copy=JSON.parse(JSON.stringify(run));
+   copy.world.wrecks=[]; // These can always be cleared with any starting weapon.
+   copy.world.emplacements=copy.world.emplacements.filter(p=>p.id!==proposal.wreckId);
+   if(proposal.kind!=='mine')copy.world.emplacements.push({id:'proposal',kind:proposal.kind,x:proposal.x,y:proposal.y,r:proposal.r??.45,hp:1,side:'player'});
+   const actor={id:'exit-probe',r:.45,...arena.playerStart};
+   return [{x:14,y:12.5},{x:10,y:12.5},{x:18,y:12.5}].some(target=>api.path(copy,actor,target));
+  },
+  previewPaths(run,plan){return plan.groups.map(group=>{const type=group.types[0].split(':')[0];const actor={id:'preview',kind:'enemy',type,r:ENEMIES[type].r,...api.spawn(group.lane)};const target=type==='boss'?openingBlocker(run,actor,api)?.hit:directBreachTarget(run,actor,run.world.base,api);let points=api.path(run,actor,target||run.world.base);const clear=!!points;if(!points)points=api.path(run,actor,run.world.base,{ignoreWrecks:true});return{lane:group.lane,type,points:points||[],targetId:target?.id??null,decision:target?'breach':clear?'advance':points?'clear-wreck':'blocked'};});}
+ };
+ return api;
+}
+function createSimulation(core,arena){
+ const geometry=createGeometry(core,arena);
+ const {stepBattle}=require('../domain/battle/simulation.js');
+ return{geometry,
+  step(run,dt,input,emit){
+   if(run.paused||run.phase==='result'||!Number.isFinite(dt)||dt<=0)return{outcome:null};
+   let remaining=dt,outcome=null;
+   while(remaining>1e-8&&!outcome){const step=Math.min(1/60,remaining);const result=stepBattle(run,step,input,geometry,emit||(()=>{}));outcome=result?.outcome??null;remaining-=step;}
+   return{outcome};
+  },
+  forecast(run,dt,input){const copy=JSON.parse(JSON.stringify(run));const events=[];const result=this.step(copy,dt,input,(type,detail)=>events.push({type,...detail}));return{state:copy,events,...result};}
+ };
+}
+module.exports={createGeometry,createSimulation};

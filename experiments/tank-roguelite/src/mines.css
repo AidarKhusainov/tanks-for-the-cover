@@ -1,0 +1,13 @@
+/* Keep small-screen buttons away from the adjacent object's centre. */
+[data-role=targets] button.spot:is(:enabled,:hover:enabled,:active:enabled){min-width:min(26px,4.4%);min-height:min(26px,6.2%)}
+/* Mine range/focus rings are painted on the ground, below all vehicles. */
+button.spot.mine:is(:hover:enabled,:focus-visible,[aria-expanded=true]),
+button.spot.wreck.mine-preview[aria-expanded=true]{box-shadow:none;z-index:auto}
+button.spot.mine-preview i{visibility:hidden}
+@media(max-height:680px),(max-width:760px){
+  .mine-menu .popup-content{padding:10px}
+  .mine-menu h3{font-size:16px;margin-bottom:6px}
+  .mine-menu p,.mine-menu button:not(.close){font-size:13px}
+  .mine-menu .stack{margin-top:7px;gap:4px}
+  .mine-menu button:not(.close){padding:4px 6px;min-height:32px}
+}

@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 
-const source = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+const source = fs.readFileSync(path.join(__dirname, '..', 'classic.html'), 'utf8');
 const scripts = [...source.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g)].map(match => match[1]);
 assert.equal(scripts.length, 3, 'Expected scenario data, game simulation and browser UI scripts');
 

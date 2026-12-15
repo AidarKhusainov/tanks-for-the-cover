@@ -68,7 +68,7 @@ if (require.main === module) {
     process.stderr.write('Usage: node tools/playtest-scene.cjs placement|death /path/to/new-scene.html [magnetic|city]\n');
     process.exitCode = 1;
   } else {
-    const html = readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+    const html = readFileSync(path.join(__dirname, '..', 'classic.html'), 'utf8');
     const sceneHtml = renderSceneHtml(html, scene, mapId);
     writeFileSync(output, sceneHtml, { flag: 'wx' });
   }
