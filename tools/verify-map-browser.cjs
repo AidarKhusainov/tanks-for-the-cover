@@ -12,7 +12,7 @@ const {setTimeout: wait} = require('node:timers/promises');
 // Real Chrome input, HTTP download and isolated offline verification of both maps.
 const [htmlArgument, outputArgument, preparationRoot, extra] = process.argv.slice(2);
 if (!htmlArgument || !outputArgument || extra !== undefined) {
-  console.error('Usage: node tools/verify-map-browser.cjs <index.html> <new output directory> [campaigns-root]');
+  console.error('Usage: node tools/verify-map-browser.cjs <classic.html> <new output directory> [campaigns-root]');
   process.exit(1);
 }
 const html = path.resolve(htmlArgument);
@@ -21,7 +21,7 @@ const buildBytes = fs.readFileSync(html);
 if (fs.existsSync(output)) throw new Error('Choose a new output directory');
 fs.mkdirSync(output, {recursive: true});
 const server = require('node:http').createServer((request, response) => {
-  if(request.url !== '/index.html') { response.writeHead(404); response.end(); return; }
+  if(!['/classic.html', '/index.html'].includes(request.url)) { response.writeHead(404); response.end(); return; }
   response.setHeader('Content-Type', 'text/html; charset=utf-8'); response.end(buildBytes);
 });
 const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'tanks-two-maps-browser-'));
@@ -212,7 +212,7 @@ async function checkFixtures() {
   ({sessionId}=await cdp('Target.attachToTarget',{targetId:pageTarget.targetId,flatten:true}));
   for(const domain of ['Page','Runtime','Network','Log'])await page(domain+'.enable');
   await cdp('Browser.setDownloadBehavior',{behavior:'allow',downloadPath:output,eventsEnabled:true});
-  await page('Page.navigate',{url:`http://127.0.0.1:${server.address().port}/index.html`});
+  await page('Page.navigate',{url:`http://127.0.0.1:${server.address().port}/classic.html`});
   await eventually(()=>evaluate(`document.querySelector('#map-dialog')?.open &&
     ['magnetic','city'].every(id => document.querySelector('button[data-map-id="'+id+'"] canvas'))`));
   await screenshot('picker');

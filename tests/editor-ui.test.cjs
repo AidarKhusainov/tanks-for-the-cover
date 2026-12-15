@@ -173,7 +173,7 @@ test('a narrow firing slit is a route warning and does not prohibit testing a pl
 });
 
 test('a game-imported map returns to its own editor snapshot, while saved editor launches can resume newer work', () => {
-  const gameSource = fs.readFileSync(path.join(__dirname, '../index.html'), 'utf8');
+  const gameSource = fs.readFileSync(path.join(__dirname, '../classic.html'), 'utf8');
   const functions = ['updateEditorLinks', 'loadEditorText'].map(name => {
     const match = gameSource.match(new RegExp('  function ' + name + '\\([^]*?\\n  \\}'));
     assert.ok(match, `real ${name} is available`);
@@ -182,7 +182,7 @@ test('a game-imported map returns to its own editor snapshot, while saved editor
   const links = { editor: {}, 'map-editor': {} };
   const context = vm.createContext({
     createEditorMap: require('./load-core.cjs').createEditorMap,
-    location: {hash:'',pathname:'/index.html',search:''}, history:{replaceState(){}},
+    location: {hash:'',pathname:'/classic.html',search:''}, history:{replaceState(){}},
     el: id => links[id] ?? {}, editorConfig:null, resumeEditor:false,
     game:{config:{}}, setupMapChoices(){}, links
   });
@@ -200,7 +200,7 @@ test('a game-imported map returns to its own editor snapshot, while saved editor
 });
 
 test('a rejected geometry snapshot can be sent back for editing even without storage', () => {
-  const gameSource = fs.readFileSync(path.join(__dirname, '../index.html'), 'utf8');
+  const gameSource = fs.readFileSync(path.join(__dirname, '../classic.html'), 'utf8');
   const declaration = gameSource.match(/  function showEditorError\([^]*?\n  \}/);
   assert.ok(declaration, 'map rejection provides a repair link');
   const elements = {'map-message':{},'map-fix':{hidden:true}};
@@ -233,7 +233,7 @@ test('editing an imported or repaired snapshot survives reload, including storag
 });
 
 test('corrupt or unsupported files never advertise a repair link that opens an unrelated draft', () => {
-  const gameSource=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8');
+  const gameSource=fs.readFileSync(path.join(__dirname,'../classic.html'),'utf8');
   const declaration=gameSource.match(/  function showEditorError\([^]*?\n  \}/);
   const elements={'map-message':{},'map-fix':{hidden:true}};
   const context=vm.createContext({el:id=>elements[id],encodeURIComponent,readEditorDraft:require('./load-core.cjs').readEditorDraft});

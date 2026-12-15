@@ -1,0 +1,191 @@
+'use strict';
+const {superheavy}=require('./superheavy.js');
+const INK='#142333',BLUE=['#16408a','#2167d8','#43a4ff','#92e8ff'],RED=['#842d3a','#ce3b36','#ff6248','#ffc570'];
+const circle=(c,x,y,r,fill,stroke,width=.05)=>{
+  c.beginPath();c.arc(x,y,r,0,Math.PI*2);
+  if(fill){c.fillStyle=fill;c.fill();}
+  if(stroke){c.lineWidth=width;c.strokeStyle=stroke;c.stroke();}
+};
+function block(c,x,y,w,h,color){c.fillStyle=color;c.fillRect(x,y,w,h);}
+function badge(c,x,y,text,bg,fg='#fff',size=.4){
+  c.save();c.textAlign='center';c.font=`900 ${size}px Arial,sans-serif`;
+  const w=c.measureText(text).width+.44,h=size+.24;
+  block(c,x-w/2,y-h/2+.07,w,h,'#1223334a');
+  block(c,x-w/2,y-h/2,w,h,bg);
+  c.fillStyle=fg;c.fillText(text,x,y+size*.35);c.restore();
+}
+function health(c,o,width,y=o.y-o.r-.22){
+  if(o.hp>=o.maxHp||!o.hp)return;
+  block(c,o.x-width/2-.04,y-.04,width+.08,.22,INK);
+  block(c,o.x-width/2,y,width*o.hp/o.maxHp,.14,o.side==='enemy'?'#ff6656':'#65efad');
+}
+function turret(c,actor,type,angle,time,scale=1){
+  const colors=actor.side==='enemy'?RED:BLUE,flash=time-(actor.lastFiredAt??-1)<.1;
+  c.save();c.translate(actor.x,actor.y);c.rotate(angle);c.scale(scale,scale);
+  const x=flash?.67:.76;
+  block(c,.12,-.115,x-.04,.23,INK);block(c,.19,-.058,x-.12,.108,'#b4c9d4');
+  block(c,.22,-.058,x-.12,.035,'#ffffff');
+  block(c,x-.12,-.148,.22,.295,INK);
+  block(c,x-.085,-.1,.135,.2,type==='flame'?'#ff892c':type==='tesla'?'#ce83ff':'#8cabbb');
+  if(type==='flame')block(c,.33,-.105,.18,.21,'#ffd250');
+  if(type==='tesla')for(const i of [0,.16])block(c,.31+i,-.14,.085,.28,'#984edd');
+  circle(c,0,0,.315,INK);circle(c,0,0,.26,colors[0]);circle(c,0,-.04,.235,colors[2]);
+  circle(c,-.04,-.035,.13,colors[1]);block(c,-.12,-.13,.14,.065,colors[3]);
+  if(flash&&type==='cannon'){
+    circle(c,x+.29,0,.29,'#ffb2298c');circle(c,x+.26,0,.15,'#fff6b8');
+  }
+  c.restore();
+}
+function tank(c,o,run){
+  if(!o.alive||o.hp<=0)return;
+  if(o.type==='boss')return superheavy(c,o,run.world.time);
+  const player=o.kind==='player',heavy=o.type==='heavy',light=o.type==='light';
+  const colors=player?BLUE:RED,s=light?.88:heavy?1.16:1;
+  const wheeled=player&&run.vehicle==='wheels';
+  c.save();c.translate(o.x,o.y);c.scale(s,s);
+  circle(c,.045,.095,.64,'#15262555');
+  if(player)circle(c,0,0,.69,'#348cdd32','#edffff',.065);
+  c.rotate(o.bodyAngle||0);
+  for(const d of [-1,1]){
+    const y=d*.36-.145;
+    if(wheeled){
+      for(const x of [-.47,.15]){
+        block(c,x,y,.33,.31,INK);block(c,x+.05,y+.04,.2,.11,'#627683');
+      }
+    }else{
+      block(c,-.56,y,1.1,.295,INK);
+      for(let j=0;j<6;j++){
+        const x=-.505+j*.17;
+        block(c,x,y+.05,.115,.188,heavy?'#69717e':'#647488');
+        block(c,x,y+.04,.115,.05,'#b5bfc2');
+      }
+    }
+  }
+  block(c,-.55,-.33,1.08,.66,INK);block(c,-.48,-.29,.94,.58,colors[0]);
+  block(c,-.43,-.29,.86,.51,colors[1]);block(c,-.43,-.29,.86,.065,colors[3]);
+  block(c,.29,-.245,.15,.49,colors[2]);
+  for(let i=0;i<3;i++)block(c,-.45,-.18+i*.143,.12,.068,INK);
+  for(const d of [-1,1]){
+    if(heavy)block(c,-.34,d*.35-.065,.73,.13,colors[2]);
+    block(c,.41,d*.23-.05,.12,.1,'#fff4b7');
+  }
+  c.restore();
+  turret(c,o,player?run.weapons[o.weaponId]?.type:o.weaponType,o.angle||0,run.world.time,s);
+  if(light&&o.pressure)badge(c,o.x,o.y-1.11,'!','#a52b23','#fff5a8',.36);
+  if(o.intent==='dodge')badge(c,o.x,o.y+.91,'»',INK,'#ffe899');
+  health(c,o,1.15*s,o.y-.78*s);
+}
+function headquarters(c,o,run){
+  c.save();c.translate(o.x,o.y);c.scale(1/16,1/16);
+  const rect=(...args)=>block(c,...args);
+  rect(-14,-10,33,30,'#384a4280');rect(-16,-16,32,32,INK);rect(-15,-14,30,29,'#758899');
+  rect(-14,-13,28,26,'#dcdac3');rect(-11,5,22,10,'#7f909f');
+  for(const x of [-15,10]){
+    rect(x,-15,5,30,'#9babb0');rect(x,-15,5,25,'#f1e4c4');
+    for(const y of [-12,7])rect(x+1,y,3,3,'#566779');
+  }
+  rect(-13,-16,26,23,'#172d55');rect(-12,-15,24,20,'#2355aa');
+  for(let i=0;i<6;i++){rect(i*4-12,-15,3,10,'#509df0');rect(i*4-12,-5,3,9,'#2d70d4');}
+  rect(-12,-7,24,2,'#90daff');rect(-12,-5,24,1,'#234377');
+  rect(-7,8,14,8,INK);rect(-6,9,12,6,'#465872');rect(-6,9,12,1,'#89a4b9');
+  for(const x of [-10,8])rect(x,9,2,4,'#ffdb68');
+  if(!o.weaponId){
+    rect(-4,-10,8,9,INK);rect(-3,-9,6,7,'#f0f9ff');rect(-1,-9,2,7,'#63b2ff');
+  }
+  rect(-11,-28,2,17,'#24344b');rect(-11,-29,2,2,'#ffe592');
+  const flap=Math.sin(run.world.time*3);
+  for(let i=0;i<13;i++){
+    const y=-28+Math.round(flap*Math.sin(i/3));
+    rect(-9+i,y,1,7,'#16478d');rect(-9+i,y,1,5,'#349afb');rect(-9+i,y,1,1,'#a8e7ff');
+  }
+  c.restore();
+  if(o.weaponId)turret(c,o,run.weapons[o.weaponId]?.type,o.angle||0,run.world.time,1.33);
+  health(c,o,2,o.y+1.12);
+}
+// One transparent 32×32 tile per remaining charge count.
+const mineTiles=new Map();
+function paintMine(c,charges){
+  const rect=(...args)=>block(c,...args);
+  function patch(x,y,w,h,tone){
+    rect(x+2,y,w-4,h,tone);rect(x,y+2,2,h-4,tone);rect(x+w-2,y+2,2,h-4,tone);
+  }
+  for(const [x,y] of [[-12,-4],[-7,6],[9,1],[-4,-11],[8,8],[4,-9],[1,11],[-12,0],[10,-6]]){
+    rect(x,y+1,2,1,'#67412777');rect(x,y,2,1,'#ffe092a8');
+  }
+  const positions=[[0,5],[-6,-5],[6,-4]];
+  positions.forEach(([x,y],i)=>{
+    c.save();c.translate(x,y);
+    patch(-5,-2,11,8,'#623d2190');rect(-3,6,6,1,'#ffe8ac96');
+    if(i<charges){
+      patch(-5,-4,10,9,'#292d29');patch(-4,-4,8,7,'#66705d');
+      rect(-3,-4,6,1,'#deeab7');rect(-4,-2,1,3,'#9baf83');
+      rect(-3,2,6,1,'#393f32');rect(-2,-3,4,5,'#473128');
+      rect(-2,-2,4,3,'#ea6c28');rect(-1,-2,2,1,'#ffec8a');rect(-1,-1,2,1,'#ffc035');
+      rect(-4,1,1,1,'#ffe45a');rect(3,1,1,1,'#ffe45a');
+    }else{
+      patch(-4,-2,8,5,'#462d2191');rect(-2,-1,4,2,'#4935289e');
+    }
+    c.restore();
+  });
+  for(const d of [-1,1]){
+    c.save();c.translate(11*d,d===1?6:-9);c.scale(d,1);
+    rect(0,-1,2,7,'#654929');rect(0,-2,5,4,'#423921');rect(0,-2,3,3,'#ffbc37');rect(3,-1,2,1,'#ffd653');
+    c.restore();
+  }
+}
+function minefields(c,world,ghost){
+  const doc=c.canvas?.ownerDocument;
+  for(const m of world.mines){
+    c.save();
+    if(ghost===m)c.globalAlpha=.86;
+    if(doc){
+      if(!mineTiles.has(m.charges)){
+        const tile=doc.createElement('canvas');
+        tile.width=tile.height=32;
+        const brush=tile.getContext('2d');
+        brush.translate(16,16);paintMine(brush,m.charges);
+        mineTiles.set(m.charges,tile);
+      }
+      c.imageSmoothingEnabled=false;c.drawImage(mineTiles.get(m.charges),m.x-1,m.y-1,2,2);
+    }else{
+      c.translate(m.x,m.y);c.scale(1/16,1/16);paintMine(c,m.charges);
+    }
+    c.restore();
+  }
+  for(const fx of world.effects){
+    if(fx.kind!=='mine')continue;
+    const t=1-fx.ttl/.3,r=.28+t*1.04;
+    c.save();c.translate(fx.x,fx.y);c.globalAlpha=Math.min(1,fx.ttl*6);
+    circle(c,0,0,r,'#ff7b2244','#ff9c34',.14-.1*t);
+    for(let i=0;i<10;i++){
+      c.rotate(Math.PI/5);
+      block(c,r,0,.24,.1,'#ffdb69');block(c,r+.16,0,.12,.08,'#fff6b8');
+    }
+    c.restore();
+  }
+}
+function defenses(c,run,ghost){
+  const world=run.world;
+  for(const wreck of world.wrecks){
+    c.save();c.translate(wreck.x,wreck.y);c.rotate(.22);
+    c.scale(wreck.r/.45,wreck.r/.45);
+    block(c,-.5,-.4,1,.85,'#302d32');block(c,-.46,-.31,.92,.6,'#7d6151');
+    block(c,-.39,-.29,.65,.3,'#b48a60');circle(c,0,0,.26,'#4e4143','#d6ae72');
+    block(c,-.13,-.04,.26,.08,'#efaa50');c.restore();health(c,wreck,wreck.r*2);
+  }
+  for(const p of world.emplacements){
+    c.save();if(ghost===p)c.globalAlpha=.72;
+    if(p.kind==='barricade'){
+      const x=p.x-p.r,y=p.y-p.r*.75;
+      block(c,x,y,p.r*2,p.r*1.5,INK);
+      for(let j=0;j<3;j++)block(c,x+.04,y+.05+p.r*j*.45,p.r*2-.08,p.r*.35,'#c28754');
+      for(const d of [-1,1])block(c,p.x+d*p.r*.6-.05,y,.1,p.r*1.5,'#edc879');
+    }else{
+      circle(c,p.x,p.y,p.r+.1,INK);circle(c,p.x,p.y,p.r,'#5596bb','#c1efff',.065);
+      turret(c,p,run.weapons[p.weaponId]?.type,p.angle||0,world.time);
+    }
+    if(ghost!==p)health(c,p,1);
+    c.restore();
+  }
+}
+module.exports={circle,block,badge,tank,headquarters,minefields,defenses};

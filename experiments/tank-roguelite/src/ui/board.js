@@ -1,0 +1,197 @@
+'use strict';
+const {viewport}=require('./input.js');
+const {ENEMIES}=require('../content/vehicles.js');
+const {mineReach}=require('../domain/battle/defenses.js');
+const {drawPaths,drawBattleSignals,drawArrow,drawChargeLanes}=require('./signals.js');
+const {pathLayers,visibleSectors,breachMarker}=require('./model.js');
+const {terrain,buildings}=require('./terrain.js');
+const {circle,block,badge,tank,headquarters,minefields,defenses}=require('./sprites.js');
+
+function gates(c,view){
+  const {arena,run}=view;
+  for(const [lane,g] of Object.entries(arena.gates)){
+    const active=run.phase!=='result'&&(view.attack?.groups||[]).some(a=>a.lane===lane);
+    const color=active?'#ba382c':'#384e49';
+    c.save();c.translate(g.x,g.y);
+    c.rotate({west:0,east:Math.PI,north:Math.PI/2}[lane]);
+    block(c,-1,-1.5,2,3,active?'#ed642529':'#392f2314');
+    c.strokeStyle=active?'#b44734':'#52493966';c.lineWidth=.055;c.setLineDash([.18,.15]);
+    c.strokeRect(-1,-1.5,2,3);c.setLineDash([]);
+    for(const dy of [-1.6,1.3]){
+      block(c,-1,dy,2,.32,'#303843');
+      for(let j=0;j<4;j++)block(c,-.91+j*.5,dy+.04,.24,.22,active?'#ffbd50':'#a29a81');
+    }
+    for(const dx of [-.65,-.16]){
+      c.beginPath();c.moveTo(dx,-.38);c.lineTo(dx+.36,0);c.lineTo(dx,.38);
+      c.lineWidth=.17;c.strokeStyle=active?'#fff5d5':'#e6d3aa';c.stroke();
+      c.lineWidth=.105;c.strokeStyle=color;c.stroke();
+    }
+    c.restore();
+    if(run.phase!=='battle'||active){
+      badge(c,g.x,lane==='north'?3.26:g.y-2.1,{west:'ЗАПАД',north:'СЕВЕР',east:'ВОСТОК'}[lane],color,'#fff7e2',.36);
+    }
+  }
+}
+function drawEffects(c,world){
+  for(const shot of world.projectiles){
+    const enemy=shot.source.side==='enemy',color=enemy?'#f34327':'#2eafff';
+    c.beginPath();c.moveTo(shot.x,shot.y);c.lineTo(shot.x-(shot.dx||0)*.62,shot.y-(shot.dy||0)*.62);
+    c.lineWidth=.15;c.strokeStyle=color+'9e';c.stroke();
+    circle(c,shot.x,shot.y,.125,enemy?'#ffe87e':'#f1ffff',color,.08);
+  }
+  for(const fx of world.effects){
+    if(fx.kind==='mine')continue;
+    c.save();c.globalAlpha=Math.min(1,fx.ttl*6);c.translate(fx.x,fx.y);
+    if(fx.kind==='flame'){
+      c.rotate(fx.angle);
+      for(let i=0;i<17;i++){
+        const a=fx.coneAngle*(i/16-.5),r=fx.range*(.75+Math.sin(i*3+fx.ttl*34)*.15);
+        for(const [scale,color] of [[1,'#ff54257a'],[.72,'#ffb229bf'],[.46,'#fff691']]){
+          c.beginPath();c.moveTo(.4,0);c.lineTo(Math.cos(a)*r*scale,Math.sin(a)*r*scale);
+          c.strokeStyle=color;c.lineWidth=.4;c.stroke();
+        }
+      }
+    }else if(fx.kind==='tesla'){
+      const dx=fx.endX-fx.x,dy=fx.endY-fx.y;
+      c.beginPath();c.moveTo(0,0);
+      for(let i=1;i<9;i++)c.lineTo(dx*i/9+Math.sin(i*7+fx.ttl*50)*.18,dy*i/9+Math.cos(i*9)*.18);
+      c.lineTo(dx,dy);c.lineWidth=.19;c.strokeStyle='#944fff';c.stroke();c.lineWidth=.07;c.strokeStyle='#fafaff';c.stroke();
+    }else{
+      const r=.22+(.16-fx.ttl)*3;
+      circle(c,0,0,r*.66,'#ff7839ad','#ffdf57');
+      for(let j=0;j<8;j++){c.rotate(Math.PI/4);block(c,r,0,.18,.09,'#fffbe1');}
+    }
+    c.restore();
+  }
+}
+function mineRanges(c,mine){
+  const normal=mineReach(mine,ENEMIES.medium),boss=mineReach(mine,ENEMIES.boss);
+  c.save();
+  circle(c,mine.x,mine.y,normal,'#64fcde24','#00483d',.12);
+  circle(c,mine.x,mine.y,normal,null,'#8effe4',.055);
+  c.setLineDash([.18,.12]);
+  circle(c,mine.x,mine.y,boss,null,'#693a12',.13);
+  circle(c,mine.x,mine.y,boss,null,'#ffdb78',.06);
+  c.restore();
+}
+function drawWorld(c,run,guided=false,ghost,{arena,selectedId,pickingUpgrade}={}){
+  const world=run.world;
+  const mine=ghost?.kind==='mine'?ghost:world.mines.find(m=>m.id===selectedId);
+  if(mine)mineRanges(c,mine);
+  minefields(c,world,ghost);
+  if(arena)buildings(c,arena);
+  defenses(c,run,ghost);headquarters(c,world.base,run);
+  for(const o of [world.base,...world.emplacements]){
+    if(o.fortified){
+      const x=o.x+(o.r||1)*.78,y=o.y+(o.r||1)*.72;
+      circle(c,x,y,.21,'#114452','#9bf5cd',.045);
+      block(c,x-.11,y-.038,.22,.076,'#b0ffdd');
+      block(c,x-.038,y-.11,.076,.22,'#b0ffdd');
+    }
+    if(!pickingUpgrade&&o.skipCarriers&&o.weaponId){
+      const dy=o.kind==='base'?1.66:1;
+      badge(c,o.x,o.y+dy,'Без носителей','#18304b','#ffdd87',.37);
+    }
+  }
+  for(const enemy of world.enemies){
+    if(enemy.kind==='target'&&enemy.alive){
+      circle(c,enemy.x,enemy.y,.51,'#f75143','#551d22',.065);
+      circle(c,enemy.x,enemy.y,.33,'#fff9e2');circle(c,enemy.x,enemy.y,.165,'#e53630');
+      if(!guided)badge(c,enemy.x+1.76,enemy.y,'Мишень','#962d26');
+    }else if(enemy.kind!=='target')tank(c,enemy,run);
+  }
+  tank(c,world.player,run);
+  if(run.phase==='deployment'&&!guided){
+    const p=world.player;
+    badge(c,world.base.x+2.18,world.base.y,'Штаб','#153e83');
+    if(!run.firstMovement)badge(c,p.x,p.y+1.12,'ВЫ','#1352a6');
+  }
+  drawEffects(c,world);
+}
+function drawSectors(c,sectors){
+  for(const sector of sectors||[]){
+    if(!sector.points.length)continue;
+    c.save();c.fillStyle='#22ebbd30';c.strokeStyle='#126761b0';c.lineWidth=.055;
+    c.beginPath();c.moveTo(sector.points[0].x,sector.points[0].y);
+    for(const point of sector.points.slice(1))c.lineTo(point.x,point.y);
+    c.closePath();c.fill();c.stroke();c.restore();
+  }
+}
+function drawAim(c,view){
+  if(!view.aim)return;
+  const {aim,run}=view,p=run.world.player;
+  const color=['enemy','target'].includes(aim.kind)?'#ffef64':'#ffffff';
+  c.save();
+  if(aim.cone){
+    c.beginPath();c.moveTo(p.x,p.y);
+    for(const point of aim.cone)c.lineTo(point.x,point.y);
+    c.closePath();c.fillStyle='#ffe08140';c.strokeStyle=color;c.lineWidth=.04;c.fill();c.stroke();
+  }
+  c.beginPath();c.moveTo(p.x,p.y);c.lineTo(aim.x,aim.y);c.setLineDash([.09,.19]);
+  c.strokeStyle='#1f2c3880';c.lineWidth=.09;c.stroke();
+  c.strokeStyle=color;c.lineWidth=.045;c.stroke();c.setLineDash([]);
+  circle(c,aim.x,aim.y,.12,color,'#233348',.04);
+  if(aim.ready<1){
+    c.beginPath();c.arc(p.x,p.y,.74,-Math.PI/2,Math.PI*(Math.max(0,aim.ready)*2-.5));
+    c.lineWidth=.08;c.strokeStyle='#3fbaff';c.stroke();
+  }
+  c.restore();
+}
+function drawBoard(canvas,view,{preview,command,selectedId,selectedWeapon,guided}={}){
+  const rect=canvas.getBoundingClientRect(),ratio=canvas.ownerDocument.defaultView.devicePixelRatio||1;
+  if(!rect.width||!rect.height)return;
+  const width=Math.round(rect.width*ratio),height=Math.round(rect.height*ratio);
+  if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height;}
+  const c=canvas.getContext('2d'),fit=viewport(width,height,view.arena);
+  c.setTransform(fit.scale,0,0,fit.scale,fit.x,fit.y);c.lineCap='round';c.lineJoin='round';
+  terrain(c,view.arena);
+  const run=view.run,world=run.world,proposal=preview?.ok?preview:null;
+  const sectors=visibleSectors(view,proposal);
+  drawSectors(c,command?.target?.kind==='tank'?sectors:sectors.filter(s=>s.id!=='player'));
+  for(const layer of pathLayers({...view,paths:proposal?.paths||view.paths}))drawPaths(c,layer.paths,layer);
+  gates(c,view);drawAim(c,view);
+  const proposedWorld=proposal?.state?.world;
+  const ghost=proposedWorld&&command?.type==='build'?
+    (command.kind==='mine'?proposedWorld.mines:proposedWorld.emplacements).at(-1):null;
+  // Removal has no effect on pathing. Keep the inspected field and its
+  // distances visible until the command is confirmed.
+  const removingMine=command?.type==='dismantle'&&world.mines.some(m=>m.id===command.pointId);
+  const scene=removingMine?run:proposal?.state||run;
+  drawChargeLanes(c,view);
+  drawWorld(c,scene,guided,ghost,{arena:view.arena,selectedId,pickingUpgrade:view.pickingUpgrade});
+  drawBattleSignals(c,view);
+  if(run.phase==='prep'){
+    if(proposal&&command?.type==='build'&&command.kind!=='mine'){
+      const body=world.wrecks.find(o=>o.id===command.wreckId);
+      if(body){
+        c.save();c.setLineDash([.16,.11]);
+        circle(c,body.x,body.y,body.r+.14,'#57fcdb44','#00483d',.09);
+        c.restore();
+      }
+    }
+    const before=[world.player,world.base,...world.emplacements,...world.wrecks];
+    const old=before.find(o=>o.weaponId===selectedWeapon&&selectedWeapon);
+    const selected=ghost?.kind==='mine'?null:before.find(o=>o.id===selectedId);
+    for(const o of new Set([selected,old]))if(o)circle(c,o.x,o.y,(o.r||1.3)+.21,null,'#fff8a9',.095);
+    if(proposal?.state&&selectedWeapon){
+      const after=proposal.state.world;
+      const to=[after.player,after.base,...after.emplacements].find(o=>o.weaponId===selectedWeapon);
+      if(to&&to.id!==old?.id){
+        if(old)drawArrow(c,old,to,'#135a9d',.1);
+        circle(c,to.x,to.y,(to.r||1.3)+.32,null,'#00ffe2',.12);
+      }
+    }
+  }
+  const breach=breachMarker(view);
+  if(breach){
+    drawArrow(c,breach,{x:breach.targetX,y:breach.targetY},'#b13325',.1);
+    circle(c,breach.x,breach.y,.55,'#d945439c','#fff0ac');
+    badge(c,breach.x,breach.y-.78,breach.label,'#9b291d');
+  }
+  if(run.paused){
+    block(c,0,0,view.arena.width,view.arena.height,'#0b142575');
+    badge(c,view.arena.width/2,view.arena.height/2,'ПАУЗА','#101d32','#ffda7c',.85);
+  }
+}
+function renderArena(c,arena){terrain(c,arena);buildings(c,arena);}
+module.exports={drawBoard,renderArena,drawWorld};
