@@ -47,7 +47,7 @@ function createDiagnosticScene(sceneId,{core}={}){
   const trophy=(type,wave)=>createWeapon(run,type,{kind:'reserve'},{runId:run.id,wave,enemyId:'playtest:carrier-'+wave});
   const tesla=trophy('tesla',4),flame=trophy('flame',2);
   trophy('flame',6);
-  for(const [id,type,x,y] of [['point','heavy',12,5],['mine','medium',14,6],['spare','medium',10,10.5]]){
+  for(const [id,type,x,y] of [['point','heavy',13,6],['mine','medium',15,7],['spare','medium',11,11.5]]){
    const hp=type==='heavy'?75:45;
    run.world.wrecks.push({id,kind:'wreck',type,x,y,r:.45,hp,maxHp:hp,expiresAfterWave:8});
   }
@@ -60,7 +60,7 @@ function createDiagnosticScene(sceneId,{core}={}){
   offerUpgrades(run,upgradeOrder(run),geometry);
  }else if(scene.kind!=='open-hangar'){
   run.phase='prep';run.wave=6;run.scrap=13;run.repairAvailable=35;run.world.base.hp=100;
-  const foundation={id:'playtest:foundation',kind:'wreck',type:'heavy',x:7,y:6.8,r:.45,hp:75,maxHp:75,expiresAfterWave:8};
+  const foundation={id:'playtest:foundation',kind:'wreck',type:'heavy',x:8,y:7.8,r:.45,hp:75,maxHp:75,expiresAfterWave:8};
   run.world.wrecks.push(foundation);
   const gun=createWeapon(run,'flame',{kind:'reserve'},{runId:run.id,wave:2,enemyId:'playtest:first-carrier'});
   const built=command(run,{type:'build',kind:'point',wreckId:foundation.id,weaponId:gun.id},geometry);

@@ -253,7 +253,7 @@ for(const mode of ['run','training','diagnostic'])test(`Canvas integrates deploy
     assert.ok(commands.some(command=>command[0]==='fillRect'));
     if(phase==='result'){
       assert.ok(commands.some(command=>command[0]==='fillText'&&command[1]==='Прорыв'));
-      assert.ok(commands.some(command=>command[0]==='lineTo'&&command[1]===14&&command[2]===10));
+      assert.ok(commands.some(command=>command[0]==='lineTo'&&command[1]===view.arena.base.x&&command[2]===view.arena.base.y));
       view.result={outcome:'won',breach:null};const won=canvasRecorder();
       assert.doesNotThrow(()=>drawBoard(won.canvas,view,options));
       assert.ok(!won.commands.some(command=>command[0]==='fillText'&&command[1]==='Прорыв'));

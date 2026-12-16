@@ -78,14 +78,14 @@ test('a tall field menu keeps a separate band for previews above or below the se
 });
 test('practice reports a hit, clears the target and preserves the option to start', () => {
   const s = createHeadlessSession();
-  s.step(.22,{fire:true,aimX:14,aimY:12.3});
+  s.step(.22,{fire:true,aimX:15,aimY:13.3});
   assert.equal(s.run.world.enemies.length,0);
   assert.match(renderOnboarding(s.view()),/Попадание/);
   assert.equal(s.action('start-wave').ok,true);
 });
 test('a practice shot cannot spill over into the first attack', () => {
   const s = createHeadlessSession();
-  s.step(.02,{fire:true,aimX:14,aimY:12.3});
+  s.step(.02,{fire:true,aimX:15,aimY:13.3});
   assert.equal(s.run.world.projectiles.length,1);
   s.action('start-wave');
   assert.equal(s.run.world.projectiles.length,0);
@@ -147,7 +147,7 @@ test('second wave names the actual entrance separately from the later warning', 
 });
 test('a structure just outside the gate leaves a path for the wider boss', () => {
   const s=createHeadlessSession(),r=s.run;r.wave=8;
-  r.world.emplacements.push({id:'gate-wall',kind:'barricade',side:'player',hp:100,r:.45,x:14,y:2.6});
+  r.world.emplacements.push({id:'gate-wall',kind:'barricade',side:'player',hp:100,r:.45,x:r.world.base.x,y:2.6});
   assert.ok(s.action('start-wave').ok);
   for(let i=0;i<20;i++)s.step(.25);
   assert.ok(s.drainEvents().some(e=>e.type==='enemy-spawned'&&e.enemyType==='boss'));
@@ -155,11 +155,11 @@ test('a structure just outside the gate leaves a path for the wider boss', () =>
 test('flame uses a cone and center distance, not cannon edge targeting', () => {
   const s=createHeadlessSession(), r=s.run, p=r.world.player;
   r.weapons[p.weaponId].type='flame';
-  r.world.enemies[0].y=11.5;
+  r.world.enemies[0].y=p.y-4;
   assert.ok(s.view().aim.cone.length>=3);
   assert.notEqual(s.view().aim.kind,'target');
   s.step(.05,{fire:true});assert.equal(r.world.enemies[0].hp,24);
-  r.world.enemies[0].y=12.3;
+  r.world.enemies[0].y=p.y-3.2;
   assert.equal(s.view().aim.kind,'target');
 });
 test('a later choice reports the selected upgrade, not a pre-existing one', () => {
@@ -175,12 +175,12 @@ test('the wave-four obstacle never traps a player parked on its intended spot', 
   for(const arenaId of ['fork','courtyard']){
     const s=createHeadlessSession({arenaId}),r=s.run;r.wave=4;r.choices[4]='tesla';
     const p=r.world.player;
-    Object.assign(p,{x:14,y:5.8});
+    Object.assign(p,{x:r.world.base.x,y:r.world.base.y-4.2});
     assert.ok(s.action('start-wave').ok);
     assert.ok(s.simulation.geometry.positionFree(r,p,p.x,p.y));
     assert.ok(r.world.wrecks.length>0);
     s.step(.22,{x:1});
-    assert.ok(p.x>14);
+    assert.ok(p.x>r.world.base.x);
   }
 });
 test('each object shows its own actions, with no tabbed workshop',()=>{

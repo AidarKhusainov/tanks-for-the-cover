@@ -323,7 +323,7 @@ function preparationScene(name,arenaId) {
   const session=diagnosticSession({arenaId}),run=session.run,profileBefore=JSON.stringify(session.profile),commands=[],variants=[];
   run.phase='prep';run.wave=6;run.scrap=13;run.repairAvailable=35;run.world.base.hp=100;
   run.world.enemies=[];
-  run.world.wrecks=[{id:'diagnostic:used-foundation',kind:'wreck',type:'heavy',x:7,y:6.8,r:.45,hp:75,maxHp:75,expiresAfterWave:8}];
+  run.world.wrecks=[{id:'diagnostic:used-foundation',kind:'wreck',type:'heavy',x:run.world.base.x-7,y:run.world.base.y-3.2,r:.45,hp:75,maxHp:75,expiresAfterWave:8}];
   const mounted=createWeapon(run,'flame',{kind:'reserve'},{runId:run.id,wave:2,enemyId:'diagnostic:first-carrier'});
   session.action('workshop',{command:{type:'build',kind:'point',wreckId:'diagnostic:used-foundation',weaponId:mounted.id}});
   run.world.emplacements[0].hp=42;
@@ -357,10 +357,11 @@ function preparationScene(name,arenaId) {
 function runDiagnostic(name,{arenaId='fork',weaponType='cannon'}={}) {
   if(name==='difficult-preparation'||name==='second-scout')return preparationScene(name,arenaId);
   const session=diagnosticSession({arenaId,weaponType}),run=session.run,events=[],setup={};
+  const {west,north}=session.simulation.geometry.arena.gates;
   run.world.enemies=[];run.world.queue=[];run.world.effects=[];run.world.projectiles=[];
   if(name==='carrier-gate'||name==='destroyed-chassis') {
     run.wave=2;run.phase='battle';
-    const target=name==='carrier-gate'?{x:1.5,y:9.5}:{x:6,y:6};
+    const target=name==='carrier-gate'?session.simulation.geometry.spawn('west'):{x:west.x+4.5,y:west.y-3.5};
     Object.assign(run.world.player,{x:target.x,y:target.y-3,angle:Math.PI/2});
     run.world.enemies=[enemyFixture({...target})];
     if(name==='destroyed-chassis') run.world.queue=[{at:100,lane:'east',type:'light',weaponType:'cannon',carrier:false,id:'diagnostic:later-enemy'}];
@@ -368,17 +369,17 @@ function runDiagnostic(name,{arenaId='fork',weaponType='cannon'}={}) {
     for(let i=0;i<30;i++){session.step(STEP,{fire:true,aimX:target.x,aimY:target.y});events.push(...session.drainEvents());}
   } else if(name==='first-point') {
     run.wave=3;run.phase='prep';run.freeConnections=1;
-    run.world.wrecks=[{id:'diagnostic:foundation',kind:'wreck',type:'heavy',x:3,y:6.8,r:.45,hp:75,maxHp:75,expiresAfterWave:5}];
+    run.world.wrecks=[{id:'diagnostic:foundation',kind:'wreck',type:'heavy',x:west.x+1.5,y:west.y-2.7,r:.45,hp:75,maxHp:75,expiresAfterWave:5}];
     const gun=createWeapon(run,'flame',{kind:'reserve'},{runId:run.id,wave:2,enemyId:'diagnostic:carrier'});
     const result=session.action('workshop',{command:{type:'build',kind:'point',wreckId:'diagnostic:foundation',weaponId:gun.id}});
     setup.built=result.ok;setup.installedWeaponId=gun.id;
-    run.phase='battle';run.world.enemies=[enemyFixture({id:'diagnostic:point-target',carrier:false,type:'medium',weaponType:'cannon',x:2,y:7,hp:65,maxHp:65})];
+    run.phase='battle';run.world.enemies=[enemyFixture({id:'diagnostic:point-target',carrier:false,type:'medium',weaponType:'cannon',x:west.x+.5,y:west.y-2.5,hp:65,maxHp:65})];
     for(let i=0;i<50&&!run.result;i++){session.step(STEP,{});events.push(...session.drainEvents());}
   } else if(name==='boss') {
     run.wave=8;run.phase='prep';run.scrap=4;
-    run.world.wrecks=[4.8,7.2].map((y,i)=>({id:`diagnostic:barrier:${i}`,kind:'wreck',type:'medium',x:14,y,r:.45,hp:45,maxHp:45,expiresAfterWave:9}));
+    run.world.wrecks=[4.8,7.2].map((y,i)=>({id:`diagnostic:barrier:${i}`,kind:'wreck',type:'medium',x:north.x,y,r:.45,hp:45,maxHp:45,expiresAfterWave:9}));
     for(const body of [...run.world.wrecks])session.action('workshop',{command:{type:'build',kind:'barricade',wreckId:body.id}});
-    const playerStart=weaponType==='tesla'?{x:12,y:7}:{x:16,y:3};
+    const playerStart=weaponType==='tesla'?{x:north.x-2,y:7}:{x:north.x+2,y:3};
     Object.assign(run.world.player,{...playerStart,angle:-Math.PI*3/4});
     run.phase='battle';run.world.queue=[{at:.1,lane:'north',type:'boss',weaponType:'cannon',carrier:false,id:'diagnostic:boss'}];
     setup.barricades=run.world.emplacements.length;setup.barricadeHp=run.world.emplacements[0]?.hp;setup.bossHp=require('../experiments/tank-roguelite/src/content/vehicles.js').ENEMIES.boss.maxHp;setup.playerStart=playerStart;

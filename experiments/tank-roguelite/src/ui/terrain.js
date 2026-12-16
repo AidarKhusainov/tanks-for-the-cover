@@ -106,11 +106,12 @@ const terrain=cachedLayer((c,arena)=>{
       }
     }
   }
+  const entrances=Object.values(arena.gates);
   for(let i=0;i<300;i++){
     const edge=i%4,offset=3+random()*10;
     const x=edge<2?random()*W:edge===2?offset:W-offset;
     const y=edge>=2?random()*H:edge===0?offset:H-offset;
-    if(isRoad(x,y,14)||Math.hypot(x-W/2,y-24)<42)continue;
+    if(isRoad(x,y,14)||entrances.some(g=>Math.hypot(x-g.x*TILE,y-g.y*TILE)<42))continue;
     if(random()<.4&&offset>7)pine(x,y,7+Math.round(random()*3));
     else bush(x,y,4+Math.floor(random()*6));
   }

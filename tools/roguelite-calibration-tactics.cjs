@@ -61,19 +61,19 @@ function killedCarrier(events) {
 }
 
 function compareChassisLoss(arenaId) {
-  const source=diagnostic(arenaId),run=source.run;
-  Object.assign(run.world.player,{x:3,y:6,angle:Math.PI/2});
-  run.world.enemies=[enemyFixture({id:'cal:first-carrier',x:3,y:7.2,hp:24,speed:0,cooldown:100})];
+  const source=diagnostic(arenaId),run=source.run,gate=source.simulation.geometry.spawn('west');
+  Object.assign(run.world.player,{x:3,y:gate.y-3.5,angle:Math.PI/2});
+  run.world.enemies=[enemyFixture({id:'cal:first-carrier',x:3,y:gate.y-2.3,hp:24,speed:0,cooldown:100})];
   const common=copy(run),variants=[];
   for(const name of ['retained','gate-loss']) {
     const session=restore(common),enemy=session.run.world.enemies[0];
-    if(name==='gate-loss')Object.assign(enemy,{x:1.5,y:9.5});
+    if(name==='gate-loss')Object.assign(enemy,gate);
     const positionsValid=validPositions(session);
     const battle=fight(session,()=>({fire:true,aimX:enemy.x,aimY:enemy.y}),{seconds:5});
     const gun=Object.values(session.run.weapons).find(w=>w.source),body=session.run.world.wrecks.find(w=>w.type==='heavy');
     const field=session.preview({type:'build',kind:'point',wreckId:body?.id||'cal:first-carrier:wreck',weaponId:gun?.id});
     const base=session.preview({type:'swap',weaponId:gun?.id,target:{kind:'base'}});
-    variants.push({name,change:name==='gate-loss'?{path:'world.enemies[0].position',value:{x:1.5,y:9.5}}:null,positionsValid,metrics:metrics(session,battle.events,battle),death:killedCarrier(battle.events),fieldAvailable:field.ok,fieldReason:field.reason,baseAvailable:base.ok,baseConnectionCost:base.cost});
+    variants.push({name,change:name==='gate-loss'?{path:'world.enemies[0].position',value:gate}:null,positionsValid,metrics:metrics(session,battle.events,battle),death:killedCarrier(battle.events),fieldAvailable:field.ok,fieldReason:field.reason,baseAvailable:base.ok,baseConnectionCost:base.cost});
   }
   return {id:`${arenaId}:first-chassis-loss`,arenaId,seed:1,mode:'diagnostic',commonStateSha256:sha(common),factor:'Only the weakened carrier position changes: one real final cannon hit inside or outside the gate.',initialCarrierHp:24,variants};
 }
@@ -81,7 +81,7 @@ function compareChassisLoss(arenaId) {
 function pointSeed(arenaId,{cannon=false,wave=3}={}) {
   const session=diagnostic(arenaId,wave),run=session.run;
   run.phase='prep';run.scrap=12;run.freeConnections=1;
-  run.world.wrecks=[{id:'cal:first-foundation',kind:'wreck',type:'heavy',x:6,y:7.3,r:.45,hp:75,maxHp:75,expiresAfterWave:wave+2}];
+  run.world.wrecks=[{id:'cal:first-foundation',kind:'wreck',type:'heavy',x:7,y:8.3,r:.45,hp:75,maxHp:75,expiresAfterWave:wave+2}];
   const flame=createWeapon(run,'flame',{kind:'reserve'},{runId:run.id,wave:2,enemyId:'cal:first-carrier'});
   const starter=run.world.player.weaponId;
   if(cannon)session.action('workshop',{command:{type:'swap',weaponId:flame.id,target:{kind:'tank'}}});
@@ -92,9 +92,9 @@ function pointSeed(arenaId,{cannon=false,wave=3}={}) {
 }
 function comparePointLoss(arenaId) {
   const source=pointSeed(arenaId),run=source.run,point=run.world.emplacements[0],gunId=point.weaponId;
-  run.phase='battle';Object.assign(run.world.player,{x:12,y:5.6,angle:Math.PI/2});
+  run.phase='battle';Object.assign(run.world.player,{x:point.x+6,y:point.y-1.7,angle:Math.PI/2});
   // This comparison starts with the heavy already facing the point in both variants.
-  run.world.enemies=[enemyFixture({id:'cal:point-attacker',type:'heavy',carrier:false,weaponType:'cannon',x:10.5,y:7.3,angle:Math.PI,hp:112,maxHp:125,speed:0,cooldown:.1,lastAttackSource:{ownerId:'player',mountId:point.id,weaponId:gunId,side:'player'}})];
+  run.world.enemies=[enemyFixture({id:'cal:point-attacker',type:'heavy',carrier:false,weaponType:'cannon',x:point.x+4.5,y:point.y,angle:Math.PI,hp:112,maxHp:125,speed:0,cooldown:.1,lastAttackSource:{ownerId:'player',mountId:point.id,weaponId:gunId,side:'player'}})];
   const common=copy(run),variants=[];
   for(const hp of [100,1]) {
     const session=restore(common);session.run.world.emplacements[0].hp=hp;
@@ -110,9 +110,10 @@ function comparePointLoss(arenaId) {
 
 function firstCarrier(arenaId,tactic) {
   const session=diagnostic(arenaId),run=session.run;
-  Object.assign(run.world.player,{x:6,y:5.8,angle:Math.atan2(9.5-5.8,1.5-6)});
+  const gate=session.simulation.geometry.spawn('west'),playerInitialAt={x:7,y:6.8};
+  Object.assign(run.world.player,playerInitialAt,{angle:Math.atan2(gate.y-playerInitialAt.y,gate.x-playerInitialAt.x)});
   run.world.queue=[{at:.1,lane:'west',type:'heavy',weaponType:'flame',carrier:true,id:'cal:first-carrier'}];
-  const commonStateSha256=sha(run),threshold=arenaId==='fork'?5.5:9.5;
+  const commonStateSha256=sha(run),threshold=arenaId==='fork'?6.5:10.5;
   const policy=createPolicy(session);
   const battle=fight(session,s=>{
     const carrier=s.run.world.enemies.find(e=>e.carrier);
@@ -120,7 +121,11 @@ function firstCarrier(arenaId,tactic) {
     if(carrier&&tactic!=='early'&&carrier.x<threshold)input.fire=false;
     return input;
   },{seconds:60});
-  return {session,battle,commonStateSha256,threshold};
+  return {session,battle,commonStateSha256,threshold,playerInitialAt};
+}
+function stageEast(session) {
+  const gate=session.simulation.geometry.spawn('east');
+  return move(session,{id:'east-intercept',x:gate.x-4.5,y:gate.y});
 }
 function compareFirstPlacements(arenaId) {
   const variants=[];
@@ -133,7 +138,7 @@ function compareFirstPlacements(arenaId) {
       const command=placement==='point'?{type:'build',kind:'point',wreckId:body?.id||'cal:first-carrier:wreck',weaponId:gun?.id}:{type:'swap',weaponId:gun?.id,target:{kind:placement}};
       const response=current.action('workshop',{command}),preparationEvents=current.drainEvents();
       if(!response.ok){mounts.push({placement,available:false,reason:response.reason});continue;}
-      const flank=move(current,{id:'east-intercept',x:22,y:9.5});
+      const flank=stageEast(current);
       const start=current.action('start-wave');
       if(!start.ok){mounts.push({placement,available:false,reason:start.reason});continue;}
       const startTime=current.run.time,policy=createPolicy(current),battle=fight(current,()=>policy.input());
@@ -142,7 +147,7 @@ function compareFirstPlacements(arenaId) {
       mounts.push({placement,available:true,command,connectionCost:response.cost,remainingFreeConnections:current.run.freeConnections,flankPreparationSeconds:flank.preparationSeconds,flankReached:flank.reached,firstEastHitAtBattleTime:firstEast?round(firstEast.time):null,firstEastHitInFollowupSeconds:firstEast?round(firstEast.time-startTime):null,metrics:metrics(current,[...preparationEvents,...battle.events],battle)});
     }
     const firstHit=seed.battle.events.find(e=>e.type==='weapon-hit'&&e.ownerId==='player');
-    variants.push({tactic,commonStateSha256:seed.commonStateSha256,playerInitialAt:{x:6,y:5.8},movementPolicy:'same active pursuit; only fire gate changes',fireCondition:tactic==='early'?'first available shot':`carrier.x >= ${seed.threshold}`,firstHitAt:firstHit?round(firstHit.time):null,death,metrics:metrics(session,seed.battle.events,seed.battle),placementControlStateSha256:sha(snapshot),placements:mounts});
+    variants.push({tactic,commonStateSha256:seed.commonStateSha256,playerInitialAt:seed.playerInitialAt,movementPolicy:'same active pursuit; only fire gate changes',fireCondition:tactic==='early'?'first available shot':`carrier.x >= ${seed.threshold}`,firstHitAt:firstHit?round(firstHit.time):null,death,metrics:metrics(session,seed.battle.events,seed.battle),placementControlStateSha256:sha(snapshot),placements:mounts});
   }
   return {id:`${arenaId}:first-carrier-placement`,arenaId,seed:1,mode:'diagnostic',allInitialRunStatesEqual:new Set(variants.map(v=>v.commonStateSha256)).size===1,factor:'First compare only the player fire gate; within each resulting state change only the trophy mount via one workshop command. Same authored wave 3 tests the east approach.',variants,gap:'The isolated carrier scene omits the other wave-two enemies. This is a tactical control, not a fresh ordinary campaign.'};
 }
@@ -151,7 +156,7 @@ function compareStrategy(arenaId) {
   const first=firstCarrier(arenaId,'early'),source=first.session,gun=Object.values(source.run.weapons).find(w=>w.source),body=source.run.world.wrecks.find(w=>w.type==='heavy');
   const built=source.action('workshop',{command:{type:'build',kind:'point',wreckId:body?.id,weaponId:gun?.id}});
   if(!built.ok)return {id:`${arenaId}:strategy`,arenaId,mode:'diagnostic',error:'Cannot seed first point: '+built.reason};
-  move(source,{id:'east-intercept',x:22,y:9.5});source.action('start-wave');
+  stageEast(source);source.action('start-wave');
   const firstPolicy=createPolicy(source),third=fight(source,()=>firstPolicy.input());
   if(third.outcome!=='cleared')return {id:`${arenaId}:strategy`,arenaId,mode:'diagnostic',error:'Wave three seed did not clear',metrics:metrics(source,third.events,third)};
   if(!source.run.world.emplacements.some(p=>p.kind==='point'))return {id:`${arenaId}:strategy`,arenaId,mode:'diagnostic',error:'The first point did not survive the common wave-three seed'};
@@ -176,8 +181,8 @@ function compareStrategy(arenaId) {
 
 function compareSecondCarrier(arenaId) {
   const source=pointSeed(arenaId,{cannon:true,wave:6}),run=source.run,point=run.world.emplacements[0];
-  Object.assign(run.world.player,{x:11.8,y:6,angle:Math.PI});
-  const common=copy(run),threshold=arenaId==='fork'?8.5:9.5,planned={x:threshold,y:7.3},variants=[];
+  Object.assign(run.world.player,{x:point.x+5.8,y:point.y-1.3,angle:Math.PI});
+  const common=copy(run),threshold=point.x+(arenaId==='fork'?2.5:3.5),planned={x:threshold,y:point.y},variants=[];
   const sector={pointId:point.id,range:8,plannedPositionInsideRange:distance(point,planned)<=8,lineVisible:source.simulation.geometry.visible(run,point,{id:'planned-position',...planned})};
   for(const name of ['point-dismantled','competing-point','point-fire-held']) {
     const session=restore(common),commands=[];

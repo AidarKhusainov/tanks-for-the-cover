@@ -2,7 +2,7 @@
 :root{
   color-scheme:dark;--ink:#091725;--pane:#182c3f;--line:#587588;--fg:#fff9df;--text:#dce7e9;
   --gold:#ffd364;--blue:#8fe0ff;--green:#73e8b3;--muted:#bad0d9;
-  --edge:clamp(10px,2.1vmin,22px);--field:min(calc(100vw - 16px),calc(140dvh - 23px));
+  --edge:clamp(10px,2.1vmin,22px);--field-margin:16px;
   --relief:0 0 0 2px var(--ink),0 4px 0 2px #071422a8,inset 0 2px #ffffff18,inset 0 -3px #0003;
   font:15px/1.35 'Trebuchet MS','DejaVu Sans',sans-serif;
 }
@@ -35,9 +35,10 @@ button:disabled,.locked,button[aria-disabled=true]{opacity:.64;cursor:default}
 .amount{white-space:nowrap;font-weight:bold}
 .amount .icon{width:16px;height:16px}
 .sr-only{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;white-space:nowrap;clip-path:inset(50%)}
-.arena{position:relative;display:grid;place-items:center;height:100dvh;min-height:296px;isolation:isolate;overflow:hidden}
+.arena{--field:min(calc(100vw - 16px),calc((100dvh - var(--field-margin)) * var(--board-ratio)));
+  position:relative;display:grid;place-items:center;height:100dvh;min-height:296px;isolation:isolate;overflow:hidden}
 .landscape{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:-1}
-.board-frame{position:relative;width:var(--field);aspect-ratio:7/5;
+.board-frame{position:relative;width:var(--field);aspect-ratio:var(--board-ratio);
   box-shadow:0 0 0 2px #637e88,0 0 0 5px #0f2030,0 12px 40px #030e2177}
 canvas{display:block;width:100%;height:100%;cursor:crosshair;touch-action:none}
 canvas:focus-visible{outline:2px solid #e8ecc1;outline-offset:1px}
@@ -60,7 +61,7 @@ button.spot[aria-expanded=true] i,.placing button:not(.eligible) i{visibility:hi
 .arena:has(.popup:not([hidden])) .menu-key{z-index:3}
 [data-phase=battle] .menu-key{opacity:.82}
 @media(min-aspect-ratio:1/1) and (max-aspect-ratio:16/10) and (min-height:500px){
-  :root{--field:min(calc(100vw - 16px),calc(140dvh - 158px))}
+  :root{--field-margin:113px}
 }
 .prize{position:absolute;left:-18px;top:-18px;pointer-events:none;z-index:11;background:#41291b;color:var(--gold);
   border:3px solid var(--gold);box-shadow:0 2px 7px #0008;display:grid;place-items:center;border-radius:6px;width:36px;height:36px}

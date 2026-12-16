@@ -42,11 +42,11 @@ for(const arena of ['fork','courtyard']) for(const [lane,type,axis,sign] of [
 
 test('a visible entering carrier can be hit and drops exactly one trophy without a chassis',()=>{
   const s=scene('west','heavy'),w=s.run.world;
-  Object.assign(w.player,{x:2.8,y:9.5,angle:Math.PI});
+  Object.assign(w.player,{x:2.8,y:10.5,angle:Math.PI});
   s.step(.25);
   const carrier=w.enemies[0];
   carrier.hp=24;
-  s.step(.17,{aimX:0,aimY:9.5,fire:true});
+  s.step(.17,{aimX:0,aimY:10.5,fire:true});
   const events=s.drainEvents(),kill=events.find(e=>e.type==='enemy-killed');
   assert.ok(kill && kill.x<.5 && kill.inGate && !kill.wreck);
   assert.equal(events.filter(e=>e.type==='trophy-secured').length,1);
@@ -57,7 +57,7 @@ test('east entrance: small shifts of the recovered hull do not leave a stationar
   for(const offset of [0,.07]){
     const s=scene('east','medium'),r=s.run,w=r.world;
     const gun=createWeapon(r,'flame',{kind:'point',id:'east'});
-    const point={id:'east',kind:'point',side:'player',weaponId:gun.id,x:22.763-offset,y:9.57,
+    const point={id:'east',kind:'point',side:'player',weaponId:gun.id,x:24.763-offset,y:10.57,
       hp:100,maxHp:100,r:.45,cooldown:0};
     w.emplacements.push(point);
     for(let i=0;i<60 && r.phase==='battle';i++)s.step(.1);
@@ -84,12 +84,12 @@ test('two arrivals cannot overlap at the edge, including while the first hull is
 
 test('blocking the edge forces a side entrance without bypassing the gate',()=>{
   const s=scene('west','medium'),w=s.run.world;
-  Object.assign(w.player,{x:.45,y:9.5});
+  Object.assign(w.player,{x:.45,y:10.5});
   for(let i=0;i<4;i++)s.step(.25);
   assert.equal(w.enemies.length,0);
   s.step(.25);
   const e=w.enemies[0];
-  assert.ok(e && e.x<0 && Math.abs(e.y-9.5)>.9);
+  assert.ok(e && e.x<0 && Math.abs(e.y-10.5)>.9);
   for(let i=0;i<60;i++){
     s.step(1/60);
     assert.ok(Math.hypot(e.x-w.player.x,e.y-w.player.y)>=e.r+w.player.r-1e-6);
@@ -111,8 +111,8 @@ test('the first diversion after entry is a turn, not an instant change of headin
 
 test('a mine at a side entrance interrupts the boss once, then the boss can finish entering',()=>{
   const s=scene('north','boss'),w=s.run.world;
-  Object.assign(w.player,{x:14,y:.7});
-  const field={id:'mine',kind:'mine',x:15.6,y:.7,r:.85,charges:3,damage:70};
+  Object.assign(w.player,{x:15,y:.7});
+  const field={id:'mine',kind:'mine',x:16.6,y:.7,r:.85,charges:3,damage:70};
   assert.ok(!s.simulation.geometry.inGate(field.x,field.y));
   w.mines.push(field);
   for(let i=0;i<5;i++)s.step(.25);
@@ -128,24 +128,24 @@ test('a mine at a side entrance interrupts the boss once, then the boss can fini
 
 test('Tesla cannot graze a hidden part of the hull outside the board',()=>{
   const s=scene('west','light'), w=s.run.world;
-  Object.assign(w.player,{x:2.6,y:9.9,angle:Math.PI});
+  Object.assign(w.player,{x:2.6,y:10.9,angle:Math.PI});
   s.run.weapons[w.player.weaponId].type='tesla';
-  s.step(.24);s.step(.01,{aimX:0,aimY:9.9,fire:true});
+  s.step(.24);s.step(.01,{aimX:0,aimY:10.9,fire:true});
   assert.equal(w.enemies[0]?.hp,30);
   assert.notEqual(s.view().aim.kind,'enemy');
 });
 
 test('a shell that left the board before arrival cannot hit an incoming tank',()=>{
   const s=scene('west','light'), w=s.run.world;
-  Object.assign(w.player,{x:2.6,y:9.5,angle:Math.PI});
-  for(let i=1;i<=15;i++)s.step(1/60,{aimX:0,aimY:9.5,fire:i===6});
+  Object.assign(w.player,{x:2.6,y:10.5,angle:Math.PI});
+  for(let i=1;i<=15;i++)s.step(1/60,{aimX:0,aimY:10.5,fire:i===6});
   assert.equal(w.enemies[0].hp,30);
   assert.equal(w.projectiles.length,0);
 });
 
 for (const [lane,type,player,wall] of [
-  ['west','medium',[.45,10.22],[.45,7.95]],
-  ['north','boss',[14.72,.7],[12.45,1.35]]
+  ['west','medium',[.45,11.22],[.45,8.95]],
+  ['north','boss',[15.72,.7],[13.45,1.35]]
 ]) test(lane+' entrance uses a gap between a barricade and a player camping the edge',()=>{
   const s=scene(lane,type), w=s.run.world;
   Object.assign(w.player,{x:player[0],y:player[1]});
@@ -156,7 +156,7 @@ for (const [lane,type,player,wall] of [
   assert.ok(!e.entry && s.simulation.geometry.positionFree(s.run,e,e.x,e.y));
 });
 
-for(const [weapon,y] of [['tesla',9.5],['flame',9.9]]) test(weapon+' cannot hit before the nose moves onto the map',()=>{
+for(const [weapon,y] of [['tesla',10.5],['flame',10.9]]) test(weapon+' cannot hit before the nose moves onto the map',()=>{
   const s=scene('west','light'), w=s.run.world;
   Object.assign(w.player,{x:2.6,y,angle:Math.PI});
   s.run.weapons[w.player.weaponId].type=weapon;

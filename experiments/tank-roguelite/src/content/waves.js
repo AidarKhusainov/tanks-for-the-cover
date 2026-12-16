@@ -8,22 +8,23 @@ const WAVES=[
  [{id:'main',lane:'east',start:1,interval:1.7,types:['light','medium','light','medium']},
   {id:'small',lane:'west',start:3.8,interval:2.1,types:['medium','light']}],
  [{id:'common',lane:'north',start:3,interval:4.5,types:['heavy','medium']}],
- [{id:'breather',lane:'east',start:1,interval:2.2,types:['medium','light','medium']},
-  {id:'side',lane:'west',start:4.5,interval:0,types:['light']}],
+ // On the longer approaches, bring the patrol and late flanks in sooner.
+ [{id:'breather',lane:'east',start:.5,interval:1.8,types:['medium','light','medium']},
+  {id:'side',lane:'west',start:3.5,interval:0,types:['light']}],
  [{id:'common',lane:'east',start:2,interval:3.2,types:['medium','light']}],
- [{id:'pressure',lane:'north',start:1,interval:2.2,types:['heavy','medium','light']},
-  {id:'flank',lane:'east',start:5,interval:2.3,types:['medium','light','medium']},
-  {id:'rear',lane:'west',start:9,interval:2.2,types:['light','medium']}],
+ [{id:'pressure',lane:'north',start:.5,interval:2.2,types:['heavy','medium','light']},
+  {id:'flank',lane:'east',start:4,interval:2.3,types:['medium','light','medium']},
+  {id:'rear',lane:'west',start:8,interval:2.2,types:['light','medium']}],
  [{id:'boss',lane:'north',start:2,interval:0,types:['boss']},
   {id:'escort',lane:'east',start:8,interval:11,types:['medium','light','medium']}]
 ];
 // The alternate waves redistribute pressure without extra enemies or payouts.
 const ALTERNATE_WAVES={
- 5:[{id:'side',lane:'west',start:1,interval:1.8,types:['light','medium']},
-    {id:'breather',lane:'east',start:3.5,interval:2.5,types:['medium','light']}],
- 7:[{id:'pressure',lane:'north',start:1,interval:2,types:['heavy','light','medium']},
-    {id:'rear',lane:'west',start:4.5,interval:2.4,types:['medium','light']},
-    {id:'flank',lane:'east',start:8,interval:2,types:['light','medium','medium']}],
+ 5:[{id:'side',lane:'west',start:.5,interval:1.8,types:['light','medium']},
+    {id:'breather',lane:'east',start:2.5,interval:2.5,types:['medium','light']}],
+ 7:[{id:'pressure',lane:'north',start:.5,interval:2,types:['heavy','light','medium']},
+    {id:'rear',lane:'west',start:3.5,interval:2.4,types:['medium','light']},
+    {id:'flank',lane:'east',start:7,interval:2,types:['light','medium','medium']}],
  8:[WAVES[7][0],{id:'escort',lane:'west',start:8.5,interval:10.5,types:['light','medium','medium']}]
 };
 const SCOUTING={

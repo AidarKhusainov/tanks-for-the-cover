@@ -179,11 +179,11 @@ function lateCampaign({ vehicle, hqHp, tactic }) {
   const hqGun = createWeapon(run, 'tesla', { kind: 'reserve' }, { runId: run.id, wave: 4, enemyId: 'earlier-carrier' });
   const pointGun = createWeapon(run, 'flame', { kind: 'reserve' }, { runId: run.id, wave: 2, enemyId: 'first-carrier' });
   act(session, 'workshop', { command: { type: 'swap', weaponId: hqGun.id, target: { kind: 'base' } } });
-  const point = { x: 14.8, y: 4.8 };
+  const point = { x: run.world.base.x + .8, y: 4.8 };
   buildDefense(session, point, 'point', 1, pointGun.id);
-  // At (24, 9) the denser patrol kills even the actively driven tracked
-  // tank. Use the same off-axis start for both chassis and all three tactics.
-  const playerStart = { x: 24, y: 8.5, angle: 0 };
+  // Use the same off-axis start relative to the east gate for every variant.
+  const gate = session.simulation.geometry.spawn('east');
+  const playerStart = { x: gate.x - 2.5, y: gate.y - 1, angle: 0 };
   placePlayer(session, playerStart);
   const playerHp = 18;
   const { events, waves, reason, retreatSeconds } = playWaves(session, { lateCheckpoint: { playerHp }, tactic });
@@ -246,10 +246,11 @@ function bossScene({ arenaId, weaponType = 'cannon', vehicle = 'tracks', defense
   run.scrap = 4;
   run.world.base.hp = hqHp;
   run.world.enemies = [];
-  const defenses = defense === 'none' ? [] : [{ x: 14, y: 4.8 }, { x: 14, y: 7.2 }];
+  const north = session.simulation.geometry.spawn('north');
+  const defenses = defense === 'none' ? [] : [{ x: north.x, y: 4.8 }, { x: north.x, y: 7.2 }];
   for (const [i, position] of defenses.entries()) buildDefense(session, position, defense, i);
-  const playerStart = tactic === 'hold-lane' || tactic === 'evade-lane' ? { x: 14, y: 5.8 }
-    : lane === 'north' ? { x: 12, y: 7 } : { x: 7, y: 7 };
+  const playerStart = tactic === 'hold-lane' || tactic === 'evade-lane' ? { x: north.x, y: run.world.base.y - 4.2 }
+    : lane === 'north' ? { x: north.x - 2, y: 7 } : { x: 7, y: 7 };
   placePlayer(session, { ...playerStart, angle: -Math.PI * 3 / 4 });
   const plan = planWave(run);
   act(session, 'start-wave');
@@ -369,7 +370,7 @@ function runFinaleCalibration() {
     branches: BRANCHES,
     limits: { inputStepSeconds: STEP, bossTrajectorySampleSeconds: BOSS_STEP, maxCampaignSeconds: 600, maxWaveSeconds: 120, maxBossSeconds: 60 },
     method: {
-      lateCampaign: 'Wave 5 starts at (24, 8.5) with 18 player HP, Tesla at HQ (170 or 100 HP) and a northern flame point. Engage while backing away from a lethal medium, retreat and defend the niche for 2s, or hold without firing until death or 15s.',
+      lateCampaign: 'Wave 5 starts 2.5 cells west and one cell north of the east gate centre with 18 player HP, Tesla at HQ (170 or 100 HP) and a northern flame point. Engage while backing away from a lethal medium, retreat and defend the niche for 2s, or hold without firing until death or 15s.',
       lateControls: 'Same start. Standard policy without backing away from a lethal medium, or immediate re-engagement upon reaching the niche.',
       speed: 'Full authored waves. Reduce only one enemy speed by 25% in the diagnostic process and restore it after the run. The browser build is unchanged.',
       boss: 'Full boss HP. Isolated duels use a rear attack, full campaigns use a lateral dodge. All duels use the same policy unless the named comparison changes one factor. Sample positions at every charge step including contact. The west gate tests routing.',

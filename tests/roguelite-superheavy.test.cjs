@@ -18,8 +18,8 @@ function finale(arenaId = 'fork') {
 for (const arenaId of ['fork', 'courtyard']) {
   test(arenaId + ' enters facing south, turns continuously and drives along its hull axis', () => {
     const s = finale(arenaId), w = s.run.world;
-    w.emplacements.push({ id: 'north', kind: 'point', x: 14, y: 4.355, r: .45, hp: 133 });
-    Object.assign(w.player, { x: 12, y: 7 });
+    w.emplacements.push({ id: 'north', kind: 'point', x: w.base.x, y: 4.355, r: .45, hp: 133 });
+    Object.assign(w.player, { x: w.base.x - 2, y: 7 });
     s.step(1/60, {});
     const b = w.enemies[0];
     assert.ok(Math.abs(b.bodyAngle - Math.PI / 2) < .1 && Math.abs(b.angle - Math.PI / 2) < .1);
@@ -66,13 +66,13 @@ for (const arenaId of ['fork', 'courtyard']) {
 function imminent(hp) {
   const s = finale(), w = s.run.world;
   w.queue=[];w.base.hp=hp;
-  const r=ENEMIES.boss.r, y=9-r-.015;
-  const b=enemy({id:'B',type:'boss',x:14,y,r,hp:44,maxHp:ENEMIES.boss.maxHp,
-    bossPhase:'charge',chargeStart:{x:14,y:4.75},chargeEnd:{x:14,y:10},chargeDirection:{x:0,y:1},
+  const {x,y:baseY,h}=w.base, r=ENEMIES.boss.r, y=baseY-h/2-r-.015;
+  const b=enemy({id:'B',type:'boss',x,y,r,hp:44,maxHp:ENEMIES.boss.maxHp,
+    bossPhase:'charge',chargeStart:{x,y:baseY-5.25},chargeEnd:{x,y:baseY},chargeDirection:{x:0,y:1},
     angle:Math.PI/2,bodyAngle:Math.PI/2});
   w.enemies=[b];
   s.run.weapons.t={id:'t',type:'tesla',upgrades:[],location:{kind:'point',id:'north'}};
-  w.emplacements.push({id:'north',kind:'point',side:'player',x:14,y:4.355,r:.45,hp:133,
+  w.emplacements.push({id:'north',kind:'point',side:'player',x,y:baseY-5.645,r:.45,hp:133,
     weaponId:'t',targetId:'B',retargetTime:0,cooldown:.249,angle:Math.PI/2});
   return s;
 }
@@ -93,16 +93,17 @@ test('preparation and live warnings distinguish lethal HQ, interception, dead ta
   Object.assign(s.run,{phase:'prep',repairAvailable:20,scrap:4});
   assert.match(dockContent(s.view(),'ready','',false),/90.*ремонт/is);
   s.run.phase='battle';
-  Object.assign(b,{bossPhase:'warning',phaseTime:1,x:14,y:5.6,chargeStart:{x:14,y:5.6}});
+  const {x,y}=w.base;
+  Object.assign(b,{bossPhase:'warning',phaseTime:1,x,y:y-4.4,chargeStart:{x,y:y-4.4}});
   const message=()=>{s.step(1/60,{});return signalText(s.view()).join(' ');};
   assert.match(message(),/штаб.*падёт.*55/i);
-  Object.assign(w.player,{x:14,y:8.4,hp:55});
+  Object.assign(w.player,{x,y:y-1.6,hp:55});
   assert.match(message(),/танк.*погибнет.*штаб.*падёт/i);
   w.player.hp=56;
   assert.match(message(),/перехват.*1 HP.*без перехвата штаб падёт/i);
   w.player.alive=false;w.player.hp=0;w.player.respawn=3;
   assert.doesNotMatch(message(),/перехват/i);
-  w.mines.push({id:'cover',kind:'mine',x:14,y:7,r:.85,charges:1,damage:70});
+  w.mines.push({id:'cover',kind:'mine',x,y:y-3,r:.85,charges:1,damage:70});
   assert.match(message(),/мина/i);
   assert.doesNotMatch(message(),/падёт/);
 });
@@ -121,7 +122,7 @@ test('moving armour uses the firing bearing, the rear is open and recovery expos
 test('defence in a straight entrance can absorb a full opening ram on either map',()=>{
   for (const map of ['fork','courtyard']) {
     const s=finale(map),w=s.run.world;
-    w.emplacements.push({id:'cover',kind:'barricade',x:14,y:4.8,r:.45,hp:190,side:'player'});
+    w.emplacements.push({id:'cover',kind:'barricade',x:w.base.x,y:4.8,r:.45,hp:190,side:'player'});
     for(let i=0;i<45;i++)s.step(.1,{});
     assert.equal(w.emplacements[0].hp,100);
     assert.ok(s.drainEvents().some(e=>e.type==='boss-pause' && e.reason==='barricade'));
@@ -130,23 +131,25 @@ test('defence in a straight entrance can absorb a full opening ram on either map
 
 test('a corner waypoint near the HQ does not send the boss back into the same turn',()=>{
   const s=finale('courtyard');
-  s.run.world.emplacements.push({id:'cover',kind:'barricade',x:12.2623,y:8.3604,r:.45,hp:190,side:'player'});
+  s.run.world.emplacements.push({id:'cover',kind:'barricade',x:13.2623,y:9.3604,r:.45,hp:190,side:'player'});
   for(let i=0;i<360 && !s.run.result;i++)s.step(.25,{});
   assert.equal(s.run.result?.outcome,'lost');
+  assert.ok(s.drainEvents().some(e=>e.type==='boss-warning' && e.intent==='corner'));
 });
 
 test('the gun can resolve a blocked last corner when even turning around leaves no run-up',()=>{
   const s=finale();
-  for(const [x,y] of [[14.925,6.441],[17.655,8.135],[14.009,7.049]]){
+  for(const [x,y] of [[15.925,7.441],[18.655,9.135],[15.009,8.049]]){
     s.run.world.emplacements.push({id:String(x),x,y,r:.45,hp:190,kind:'barricade',side:'player'});
   }
   for(let i=0;i<360 && !s.run.result;i++)s.step(.25,{});
   assert.equal(s.run.result?.outcome,'lost');
+  assert.ok(s.drainEvents().some(e=>e.type==='weapon-hit' && e.targetId==='base' && e.weaponType==='cannon'));
 });
 
 test('the tank cannot take full ram damage without a run-up, even if it camps at the nose',()=>{
   const s=finale(),w=s.run.world;
-  Object.assign(w.player,{x:14,y:3.75});
+  Object.assign(w.player,{x:w.base.x,y:3.75});
   let predicted;
   for(let i=0;i<180;i++){
     s.step(1/60,{});
@@ -160,27 +163,29 @@ test('the tank cannot take full ram damage without a run-up, even if it camps at
 
 test('gun sight warns when dodging would uncover a lethal line to HQ and respects cover',()=>{
   const s=finale(),w=s.run.world;
-  Object.assign(w.player,{x:14,y:8.5});
+  const {x,y}=w.base;
+  Object.assign(w.player,{x,y:y-1.5});
   w.base.hp=14;
   for(let i=0;i<360&&!w.enemies[0]?.gunLock;i++)s.step(1/60,{});
   const b=w.enemies[0],message=()=>signalText(s.view()).join(' ');
   assert.ok(b.gunLock);
   assert.match(message(),/штаб падёт.*14/i);
-  assert.ok(b.gunLock.end.y>=9);
+  assert.ok(b.gunLock.end.y>=y-w.base.h/2);
   w.player.alive=false;w.player.hp=0;w.player.respawn=3;s.step(1/60,{});
   assert.match(message(),/штаб падёт/i);
   assert.doesNotMatch(message(),/перехват/i);
-  w.wrecks.push({id:'hull',kind:'wreck',x:14,y:8.4,r:.45,hp:45});
+  w.wrecks.push({id:'hull',kind:'wreck',x,y:y-1.6,r:.45,hp:45});
   s.step(1/60,{});
   assert.doesNotMatch(message(),/штаб падёт/i);
-  assert.ok(b.gunLock.end.y<8);
+  assert.ok(b.gunLock.end.y<y-2);
 });
 
 for(const arenaId of ['fork','courtyard']) {
   test(arenaId+' has a usable entrance behind three legal barricades',()=>{
     const s=finale(arenaId);
     Object.assign(s.run,{phase:'prep',scrap:30,upgradeChosen:true});
-    for(const x of [12.56,14,15.44]){
+    const center=s.simulation.geometry.arena.gates.north.x;
+    for(const x of [center-1.44,center,center+1.44]){
       const wreck={kind:'wreck',id:'w'+x,type:'medium',r:.45,x,y:2.55,hp:45};
       assert.equal(s.simulation.geometry.inGate(x,wreck.y),false);
       assert.ok(s.simulation.geometry.positionFree(s.run,wreck,x,wreck.y));
@@ -212,7 +217,7 @@ test('final preparation only lists available defenses and sufficient repairs',()
 
 test('the cannon never signals a shot it will cancel when the charge starts',()=>{
   const s=finale('courtyard'),w=s.run.world;
-  Object.assign(w.player,{x:12.942,y:7.765});
+  Object.assign(w.player,{x:13.942,y:8.765});
   w.base.hp=74;
   let warnings=0;
   for(let i=0;i<1200&&!s.run.result;i++){

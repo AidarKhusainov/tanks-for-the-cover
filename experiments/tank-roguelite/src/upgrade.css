@@ -64,7 +64,7 @@
  .upgrade-option{display:grid;justify-items:center;align-content:start;text-align:center}
 }
 @media(max-height:460px) and (orientation:landscape){
- .arena[data-panel=upgrade]{--field:min(calc(100vw - 16px),calc(140dvh - 174px))}
+ .arena[data-panel=upgrade]{--field-margin:124px}
  .upgrade-info{top:6px}
  .upgrade-hint{max-width:56vw}
  .upgrade-confirm{max-width:calc(100vw - 180px);gap:5px;padding:5px 8px;font-size:12px}

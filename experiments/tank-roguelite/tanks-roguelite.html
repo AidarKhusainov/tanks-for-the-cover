@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#101724">
-<meta name="roguelite-build" content="eb575830c692">
+<meta name="roguelite-build" content="b5e8056a8892">
 <title>Танчики — Трофейная оборона</title>
 <style>
 *{box-sizing:border-box}
 :root{
   color-scheme:dark;--ink:#091725;--pane:#182c3f;--line:#587588;--fg:#fff9df;--text:#dce7e9;
   --gold:#ffd364;--blue:#8fe0ff;--green:#73e8b3;--muted:#bad0d9;
-  --edge:clamp(10px,2.1vmin,22px);--field:min(calc(100vw - 16px),calc(140dvh - 23px));
+  --edge:clamp(10px,2.1vmin,22px);--field-margin:16px;
   --relief:0 0 0 2px var(--ink),0 4px 0 2px #071422a8,inset 0 2px #ffffff18,inset 0 -3px #0003;
   font:15px/1.35 'Trebuchet MS','DejaVu Sans',sans-serif;
 }
@@ -44,9 +44,10 @@ button:disabled,.locked,button[aria-disabled=true]{opacity:.64;cursor:default}
 .amount{white-space:nowrap;font-weight:bold}
 .amount .icon{width:16px;height:16px}
 .sr-only{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;white-space:nowrap;clip-path:inset(50%)}
-.arena{position:relative;display:grid;place-items:center;height:100dvh;min-height:296px;isolation:isolate;overflow:hidden}
+.arena{--field:min(calc(100vw - 16px),calc((100dvh - var(--field-margin)) * var(--board-ratio)));
+  position:relative;display:grid;place-items:center;height:100dvh;min-height:296px;isolation:isolate;overflow:hidden}
 .landscape{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:-1}
-.board-frame{position:relative;width:var(--field);aspect-ratio:7/5;
+.board-frame{position:relative;width:var(--field);aspect-ratio:var(--board-ratio);
   box-shadow:0 0 0 2px #637e88,0 0 0 5px #0f2030,0 12px 40px #030e2177}
 canvas{display:block;width:100%;height:100%;cursor:crosshair;touch-action:none}
 canvas:focus-visible{outline:2px solid #e8ecc1;outline-offset:1px}
@@ -69,7 +70,7 @@ button.spot[aria-expanded=true] i,.placing button:not(.eligible) i{visibility:hi
 .arena:has(.popup:not([hidden])) .menu-key{z-index:3}
 [data-phase=battle] .menu-key{opacity:.82}
 @media(min-aspect-ratio:1/1) and (max-aspect-ratio:16/10) and (min-height:500px){
-  :root{--field:min(calc(100vw - 16px),calc(140dvh - 158px))}
+  :root{--field-margin:113px}
 }
 .prize{position:absolute;left:-18px;top:-18px;pointer-events:none;z-index:11;background:#41291b;color:var(--gold);
   border:3px solid var(--gold);box-shadow:0 2px 7px #0008;display:grid;place-items:center;border-radius:6px;width:36px;height:36px}
@@ -248,7 +249,7 @@ select{margin-top:4px;min-width:0;font-size:13px;padding:5px}
  .upgrade-option{display:grid;justify-items:center;align-content:start;text-align:center}
 }
 @media(max-height:460px) and (orientation:landscape){
- .arena[data-panel=upgrade]{--field:min(calc(100vw - 16px),calc(140dvh - 174px))}
+ .arena[data-panel=upgrade]{--field-margin:124px}
  .upgrade-info{top:6px}
  .upgrade-hint{max-width:56vw}
  .upgrade-confirm{max-width:calc(100vw - 180px);gap:5px;padding:5px 8px;font-size:12px}
@@ -668,18 +669,28 @@ root.TankCore={Geometry:TankSpatial.Geometry};
 const factories={"content/arenas.js":function(module,exports,require){
 'use strict';
 // World units; origin is top left, y increases downwards. Base/gates are centred.
-const nicheWalls=[{x:11.5,y:13.6,w:.55,h:4.2},{x:16.5,y:13.6,w:.55,h:4.2},{x:11.5,y:17.3,w:5.55,h:.55}];
-const common={width:28,height:20,base:{x:14,y:10,w:2,h:2},niche:{x:12.1,y:13.65,w:4.35,h:3.6},playerStart:{x:14,y:15.5},
- gates:{west:{x:1.5,y:9.5,w:2,h:3},east:{x:26.5,y:9.5,w:2,h:3},north:{x:14,y:1.5,w:3,h:2}},
- roads:[{x:0,y:8,w:28,h:3},{x:12.5,y:0,w:3,h:14}],rough:[{x:6.5,y:3,w:4,h:3},{x:18,y:13,w:6,h:4}]};
+const width=30,height=22;
+const base={x:width/2,y:height/2,w:2,h:2};
+const playerStart={x:base.x,y:base.y+5.5};
+const nicheWalls=[{x:12.5,y:14.6,w:.55,h:4.2},{x:17.5,y:14.6,w:.55,h:4.2},{x:12.5,y:18.3,w:5.55,h:.55}];
+const common={
+ width,height,base,playerStart,target:{x:base.x,y:base.y+2.3},niche:{x:13.1,y:14.65,w:4.35,h:3.6},
+ gates:{west:{x:1.5,y:10.5,w:2,h:3},east:{x:width-1.5,y:10.5,w:2,h:3},north:{x:base.x,y:1.5,w:3,h:2}},
+ rough:[{x:7.5,y:3,w:4,h:3},{x:20,y:14.5,w:6,h:4}]
+};
+const bay={...playerStart,label:'Ремонтная ниша'};
 const ARENAS={
  fork:{...common,id:'fork',name:'Западная развилка',description:'Длинная западная улица расходится у стенки. Восток требует мобильного перехвата.',
-  walls:[...nicheWalls,{x:4,y:7.8,w:.7,h:4},{x:8.5,y:3.5,w:2,h:3},{x:18,y:4,w:3,h:2},{x:20,y:12.5,w:2,h:3}],
-  landmarks:[{x:6,y:9.5,label:'Развилка'},{x:23,y:9.5,label:'Восточная улица'},{x:14,y:15.5,label:'Ремонтная ниша'}],intercepts:[{x:6,y:7},{x:6,y:12.5},{x:22,y:9.5}],trainingTarget:{x:17.8,y:12.3}},
+  walls:[...nicheWalls,{x:5,y:8.8,w:.7,h:4},{x:9.5,y:3.5,w:2,h:3},{x:19.5,y:4,w:3,h:2},{x:22,y:14.5,w:2,h:3}],
+  roads:[{x:0,y:9,w:width,h:3},{x:13.5,y:0,w:3,h:15}],
+  landmarks:[{x:7,y:10.5,label:'Развилка'},{x:25,y:10.5,label:'Восточная улица'},bay],
+  intercepts:[{x:7,y:8},{x:7,y:13.5},{x:24,y:10.5}]},
  courtyard:{...common,id:'courtyard',name:'Два двора',description:'Два коротких подхода огибают квартал. Пушка за углом не простреливает второй двор.',
-  walls:[...nicheWalls,{x:6,y:8,w:3,h:3.1},{x:18,y:7.5,w:3.5,h:3.5},{x:8,y:3,w:3,h:2.5},{x:17,y:14,w:4,h:2}],
-  roads:[{x:0,y:5.5,w:28,h:2.5},{x:0,y:11.2,w:28,h:2.4},{x:11.5,y:0,w:5,h:13}],
-  landmarks:[{x:10,y:7,label:'Западный двор'},{x:23,y:12,label:'За углом'},{x:14,y:15.5,label:'Ремонтная ниша'}],intercepts:[{x:10,y:6.5},{x:22,y:12}],trainingTarget:{x:17.8,y:12.3}}
+  walls:[...nicheWalls,{x:6.5,y:9,w:3,h:3.1},{x:19.5,y:8.5,w:3.5,h:3.5},{x:9,y:3,w:3,h:2.5},{x:20.25,y:15.5,w:4,h:2}],
+  roads:[{x:0,y:6.5,w:width,h:2.5},{x:0,y:12.2,w:width,h:2.4},{x:12.5,y:0,w:5,h:14},
+   {x:0,y:8.5,w:3,h:4.2},{x:width-3,y:8.5,w:3,h:4.2}],
+  landmarks:[{x:11,y:8,label:'Западный двор'},{x:24,y:13,label:'За углом'},bay],
+  intercepts:[{x:11,y:7.5},{x:24,y:13}]}
 };
 module.exports={ARENAS};
 
@@ -753,22 +764,23 @@ const WAVES=[
  [{id:'main',lane:'east',start:1,interval:1.7,types:['light','medium','light','medium']},
   {id:'small',lane:'west',start:3.8,interval:2.1,types:['medium','light']}],
  [{id:'common',lane:'north',start:3,interval:4.5,types:['heavy','medium']}],
- [{id:'breather',lane:'east',start:1,interval:2.2,types:['medium','light','medium']},
-  {id:'side',lane:'west',start:4.5,interval:0,types:['light']}],
+ // On the longer approaches, bring the patrol and late flanks in sooner.
+ [{id:'breather',lane:'east',start:.5,interval:1.8,types:['medium','light','medium']},
+  {id:'side',lane:'west',start:3.5,interval:0,types:['light']}],
  [{id:'common',lane:'east',start:2,interval:3.2,types:['medium','light']}],
- [{id:'pressure',lane:'north',start:1,interval:2.2,types:['heavy','medium','light']},
-  {id:'flank',lane:'east',start:5,interval:2.3,types:['medium','light','medium']},
-  {id:'rear',lane:'west',start:9,interval:2.2,types:['light','medium']}],
+ [{id:'pressure',lane:'north',start:.5,interval:2.2,types:['heavy','medium','light']},
+  {id:'flank',lane:'east',start:4,interval:2.3,types:['medium','light','medium']},
+  {id:'rear',lane:'west',start:8,interval:2.2,types:['light','medium']}],
  [{id:'boss',lane:'north',start:2,interval:0,types:['boss']},
   {id:'escort',lane:'east',start:8,interval:11,types:['medium','light','medium']}]
 ];
 // The alternate waves redistribute pressure without extra enemies or payouts.
 const ALTERNATE_WAVES={
- 5:[{id:'side',lane:'west',start:1,interval:1.8,types:['light','medium']},
-    {id:'breather',lane:'east',start:3.5,interval:2.5,types:['medium','light']}],
- 7:[{id:'pressure',lane:'north',start:1,interval:2,types:['heavy','light','medium']},
-    {id:'rear',lane:'west',start:4.5,interval:2.4,types:['medium','light']},
-    {id:'flank',lane:'east',start:8,interval:2,types:['light','medium','medium']}],
+ 5:[{id:'side',lane:'west',start:.5,interval:1.8,types:['light','medium']},
+    {id:'breather',lane:'east',start:2.5,interval:2.5,types:['medium','light']}],
+ 7:[{id:'pressure',lane:'north',start:.5,interval:2,types:['heavy','light','medium']},
+    {id:'rear',lane:'west',start:3.5,interval:2.4,types:['medium','light']},
+    {id:'flank',lane:'east',start:7,interval:2,types:['light','medium','medium']}],
  8:[WAVES[7][0],{id:'escort',lane:'west',start:8.5,interval:10.5,types:['light','medium','medium']}]
 };
 const SCOUTING={
@@ -2656,7 +2668,7 @@ function createGeometry(core,arena){
    copy.world.emplacements=copy.world.emplacements.filter(p=>p.id!==proposal.wreckId);
    if(proposal.kind!=='mine')copy.world.emplacements.push({id:'proposal',kind:proposal.kind,x:proposal.x,y:proposal.y,r:proposal.r??.45,hp:1,side:'player'});
    const actor={id:'exit-probe',r:.45,...arena.playerStart};
-   return [{x:14,y:12.5},{x:10,y:12.5},{x:18,y:12.5}].some(target=>api.path(copy,actor,target));
+   return [0,-4,4].some(dx=>api.path(copy,actor,{x:arena.base.x+dx,y:arena.base.y+2.5}));
   },
   previewPaths(run,plan){return plan.groups.map(group=>{const type=group.types[0].split(':')[0];const actor={id:'preview',kind:'enemy',type,r:ENEMIES[type].r,...api.spawn(group.lane)};const target=type==='boss'?openingBlocker(run,actor,api)?.hit:directBreachTarget(run,actor,run.world.base,api);let points=api.path(run,actor,target||run.world.base);const clear=!!points;if(!points)points=api.path(run,actor,run.world.base,{ignoreWrecks:true});return{lane:group.lane,type,points:points||[],targetId:target?.id??null,decision:target?'breach':clear?'advance':points?'clear-wreck':'blocked'};});}
  };
@@ -2746,7 +2758,7 @@ function createSession({core,store=createProfileStore(null),seed=1,arenaId='fork
   const vehicle=options.vehicle||'tracks',weaponType=options.weaponType||'cannon';
   if(mode==='run'&&(!session.profile.vehicles.includes(vehicle)||!session.profile.weapons.includes(weaponType)))return{ok:false,reason:'Сначала откройте эту сборку в забеге'};
   const run=createRun({id:++serial,mode,seed:options.seed??seed,arenaId:options.arenaId||arenaId,vehicle,weaponType});
-  run.world.enemies.push({id:`${run.id}:target`,kind:'target',side:'enemy',x:14,y:12.3,r:.45,hp:24,maxHp:24,alive:true});
+  run.world.enemies.push({id:`${run.id}:target`,kind:'target',side:'enemy',...ARENAS[run.arenaId].target,r:.45,hp:24,maxHp:24,alive:true});
   return openRun(run,weaponType);
  }
  function finish(outcome){
@@ -2773,8 +2785,9 @@ function createSession({core,store=createProfileStore(null),seed=1,arenaId='fork
  // The fourth wave adds a hull only at launch. Forecast it without making it buildable.
  function openingWreck(run){
   if(run.wave!==4||run.breachObstacleAdded||run.trainingComplete)return null;
-  const body={id:`${run.id}:breach-example`,kind:'wreck',type:'medium',x:14,y:5.8,r:.75,hp:50,maxHp:50,expiresAfterWave:5};
-  for(const y of [5.8,4.35,7.25,3,8.15]){
+  const body={id:`${run.id}:breach-example`,kind:'wreck',type:'medium',x:run.world.base.x,r:.75,hp:50,maxHp:50,expiresAfterWave:5};
+  for(const offset of [4.2,5.65,2.75,7,1.85]){
+   const y=run.world.base.y-offset;
    if(session.simulation.geometry.positionFree(run,body,body.x,y))return {...body,y};
   }
   return null;
@@ -3459,11 +3472,12 @@ const terrain=cachedLayer((c,arena)=>{
       }
     }
   }
+  const entrances=Object.values(arena.gates);
   for(let i=0;i<300;i++){
     const edge=i%4,offset=3+random()*10;
     const x=edge<2?random()*W:edge===2?offset:W-offset;
     const y=edge>=2?random()*H:edge===0?offset:H-offset;
-    if(isRoad(x,y,14)||Math.hypot(x-W/2,y-24)<42)continue;
+    if(isRoad(x,y,14)||entrances.some(g=>Math.hypot(x-g.x*TILE,y-g.y*TILE)<42))continue;
     if(random()<.4&&offset>7)pine(x,y,7+Math.round(random()*3));
     else bush(x,y,4+Math.floor(random()*6));
   }
@@ -5323,6 +5337,7 @@ module.exports={createField};
 "ui/index.js":function(module,exports,require){
 'use strict';
 const {createInput}=require('./input.js');
+const {ARENAS}=require('../content/arenas.js');
 const {button,escape,scrapMark}=require('./dom.js');
 const {icon}=require('./art.js');
 const {createAudio}=require('./audio.js');
@@ -5349,7 +5364,7 @@ function createUI({root,onAction,onPreview,storage}){
   let hangarSelection={},retryVehicle=null,help=false,resumeAfterHelp=false;
   let expires=0,lastNotice='',destroyed=false,idleSince=Date.now(),lastChange=null;
   const navigation=preparationNavigation();
-  const input=createInput({canvas,arena:()=>view?.arena||{width:28,height:20},
+  const input=createInput({canvas,arena:()=>view?.arena||ARENAS.fork,
     active:()=>!!view&&!sheetKind&&!navigation.panel(view)&&!field.id&&fieldInputActive(view),onPause:togglePause});
   function focusBoard(){
     input.clear();canvas.focus({preventScroll:true});
@@ -5606,6 +5621,7 @@ function createUI({root,onAction,onPreview,storage}){
   }
   function render(next){
     if(destroyed)return;
+    if(view?.arena!==next.arena)area.style.setProperty('--board-ratio',next.arena.width/next.arena.height);
     view=next;
     const {run,screen}=view,world=run.world;
     const key=[run.id,run.mode,run.phase,run.wave].join('/');

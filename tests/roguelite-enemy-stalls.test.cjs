@@ -55,15 +55,15 @@ test('an open lethal HQ shot keeps priority even after a previous stall',()=>{
 test('the real courtyard flame carrier cannot camp outside HQ damage range',()=>{
   const session=diagnosticSession({arenaId:'courtyard'}),run=session.run,events=[];
   run.phase='battle';run.wave=2;run.world.queue=[];
-  run.world.enemies=[enemyFixture({id:'courtyard-stall',x:9.460967033808648,y:11.529126261932591,hp:125,maxHp:125,speed:.78,cooldown:0})];
+  run.world.enemies=[enemyFixture({id:'courtyard-stall',x:10.460967033808648,y:12.529126261932591,hp:125,maxHp:125,speed:.78,cooldown:0})];
   for(let i=0;i<50&&!run.result;i++){session.step(.1,{});events.push(...session.drainEvents());}
   assert.ok(events.some(e=>e.type==='base-damaged'));assert.ok(run.world.base.hp<170);
 });
 test('the real fork carrier stops treating a player body as an invulnerable barrier',()=>{
   const session=diagnosticSession({arenaId:'fork'}),run=session.run,events=[];
   run.phase='battle';run.wave=6;run.world.queue=[];
-  Object.assign(run.world.player,{x:5.14,y:7.232});
-  run.world.enemies=[enemyFixture({id:'fork-stall',x:4.23,y:7.325,hp:125,maxHp:125,speed:.78,cooldown:0})];
+  Object.assign(run.world.player,{x:6.14,y:8.232});
+  run.world.enemies=[enemyFixture({id:'fork-stall',x:5.23,y:8.325,hp:125,maxHp:125,speed:.78,cooldown:0})];
   for(let i=0;i<40&&!run.result;i++){session.step(.1,{});events.push(...session.drainEvents());}
   assert.ok(events.some(e=>e.type==='group-stuck'));
   assert.ok(events.some(e=>e.type==='weapon-hit'&&e.targetId==='player'));
@@ -92,8 +92,8 @@ function sustainedFire(session,target,last) {
 
 test('a lone light can dodge at range but cannot evade forever instead of closing',()=>{
   const session=diagnosticSession({arenaId:'courtyard'});
-  Object.assign(session.run.world.player,{x:8.5,y:7,angle:Math.PI});
-  const light=enemyFixture({id:'last-light',type:'light',x:1,y:7,bodyAngle:Math.PI/2,
+  Object.assign(session.run.world.player,{x:8.5,y:8,angle:Math.PI});
+  const light=enemyFixture({id:'last-light',type:'light',x:1,y:8,bodyAngle:Math.PI/2,
     hp:30,maxHp:30,speed:1.65,cooldown:0,weaponType:'cannon',carrier:false});
   const dodges=sustainedFire(session,light,{x:light.x,y:light.y});
   assert.ok(dodges.size>=2,'the light can still evade successive shots');
@@ -103,8 +103,8 @@ test('a lone light can dodge at range but cannot evade forever instead of closin
 test('a medium exiting the east gate of the fork cannot chain dodges in place',()=>{
   const session=diagnosticSession({arenaId:'fork'});
   session.run.wave=5;
-  Object.assign(session.run.world.player,{x:19.08,y:8.24,angle:.29});
-  const medium=enemyFixture({id:'last-medium',type:'medium',x:25.54,y:9.52,bodyAngle:3.12,angle:Math.PI,
+  Object.assign(session.run.world.player,{x:20.08,y:9.24,angle:.29});
+  const medium=enemyFixture({id:'last-medium',type:'medium',x:27.54,y:10.52,bodyAngle:3.12,angle:Math.PI,
     hp:65,maxHp:65,speed:1.05,driveSpeed:1.05,cooldown:0,weaponType:'cannon',carrier:false});
   const dodges=sustainedFire(session,medium,{x:medium.x+medium.speed*.1,y:medium.y});
   assert.ok(dodges.size>0,'a medium can still avoid a predicted hit');

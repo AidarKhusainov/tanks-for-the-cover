@@ -110,3 +110,18 @@ test('fresh browser profiles share the introductory layout, returning players dr
  assert.equal(initialSeed(profile,()=>.75),0xc0000000);
  assert.equal(initialSeed(profile,()=>.5),0x80000000);
 });
+
+test('later patrols overlap on the larger field without adding enemies or rewards',()=>{
+ const {planWave}=require('../experiments/tank-roguelite/src/domain/run/waves.js');
+ for(const seed of [1,712,1000,2568115641]){
+  const queue=wave=>planWave({id:1,seed,wave,choices:{}}).queue;
+  for(const [wave,counts,limits] of [[5,[2,2,0],[.5,3.5]],[7,[3,4,1],[.5,4,8]]]){
+   const units=queue(wave);
+   assert.deepEqual(['light','medium','heavy'].map(t=>units.filter(e=>e.type===t).length),counts);
+   assert.ok(units.every(e=>!e.carrier));
+   const arrivals=[...new Set(units.map(e=>e.lane))].map(lane=>units.find(e=>e.lane===lane).at);
+   assert.equal(arrivals.length,limits.length);
+   assert.ok(arrivals.every((at,i)=>at>=.5&&at<=limits[i]),'wave '+wave+' entered too late');
+  }
+ }
+});
