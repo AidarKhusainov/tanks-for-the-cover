@@ -117,7 +117,7 @@ test('reserve overflow leaves salvage available, and an exchange never claims to
   assert.match(text(html),/переполнен/i);
   const actions=commands(html);
   const swap=actions.find(c=>c.target?.kind==='tank');
-  assert.match(previewText(s.preview(swap),swap,r),/резерв/i);
+  assert.match(previewText(s.preview(swap),swap,r),/→ склад\nОбмен не освободит место на складе/i);
   const sell=actions.find(c=>c.type==='scrap-weapon');
   assert.ok(s.action('workshop',{command:sell}).ok);
   assert.equal(menu('reserve',third),'');

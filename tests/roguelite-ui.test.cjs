@@ -75,22 +75,24 @@ test('result suggests wheels only when newly unlocked and retains the layout', (
 
 test('domain refusals are understandable and preview separates salvage from spending', () => {
   assert.equal(typeof model.reasonLabel,'function');
-  assert.equal(model.reasonLabel('empty-mount-requires-reserve'),'В пустое гнездо ставится ствол из резерва. Сначала обменяйте его на танке.');
+  assert.equal(model.reasonLabel('empty-mount-requires-reserve'),'В пустое гнездо ставится ствол со склада. Сначала обменяйте его на танке.');
   const {previewText}=require('../experiments/tank-roguelite/src/ui/workshop.js');
   const text=previewText({ok:true,cost:0,refund:4,state:{scrap:10}},{type:'scrap-wreck'},{scrap:6});
   assert.match(text,/Получите: 4/);assert.match(text,/Остаток: 10/);
 });
 
-test('battle wave two distinguishes the current and next attack path layers', () => {
+test('each forecast appears only during its own preparation', () => {
   assert.equal(typeof model.pathLayers,'function');
   const current=[{lane:'west',points:[{x:1,y:2},{x:3,y:2}]}];
   const future=[{lane:'east',points:[{x:9,y:2},{x:3,y:2}]}];
   const view={run:{phase:'battle',wave:2},paths:current,futurePaths:future,futureAttack:{wave:3,groups:[{lane:'east'},{lane:'west'}]}};
-  const layers=model.pathLayers(view);
-  assert.equal(layers.length,2);
-  assert.equal(layers[0].label,'Текущая волна 2');assert.equal(layers[0].paths,current);
-  assert.equal(layers[1].label,'Следующая волна 3');assert.equal(layers[1].paths,future);
-  assert.notDeepEqual(layers[0].dash,layers[1].dash);assert.notEqual(layers[0].color,layers[1].color);
+  assert.deepEqual(model.pathLayers(view),[]);
+  for(const [wave,paths] of [[2,current],[3,future]]){
+    const layers=model.pathLayers({...view,run:{phase:'prep',wave},paths});
+    assert.equal(layers.length,1);
+    assert.equal(layers[0].label,'Атака '+wave);
+    assert.equal(layers[0].paths,paths);
+  }
   assert.deepEqual(model.pathLayers({...view,run:{phase:'result',wave:2}}),[]);
 });
 
@@ -140,11 +142,12 @@ test('heavy breach warning follows the actual target and its remaining warning t
   view.run.world.emplacements[0].hp=0;assert.deepEqual(breachWarnings(view),[]);
 });
 
-test('stationary sectors stay visible while the next carrier position can be planned', () => {
+test('stationary sectors appear only while preparing and previewing construction', () => {
   assert.equal(typeof model.visibleSectors,'function');
   const sectors=[{id:'point-1',points:[{x:3,y:4},{x:5,y:6}]}];
   const view={run:{phase:'battle',wave:6},sectors,futureAttack:{wave:7}};
-  assert.equal(model.visibleSectors(view,null),sectors);
+  assert.deepEqual(model.visibleSectors(view,null),[]);
+  assert.equal(model.visibleSectors({...view,run:{phase:'prep',wave:6}},null),sectors);
   assert.deepEqual(model.visibleSectors({...view,futureAttack:null},null),[]);
   const preview={ok:true,sectors:[{id:'new-point',points:[]}]};
   assert.equal(model.visibleSectors({...view,run:{phase:'prep',wave:6}},preview),preview.sectors);
@@ -193,7 +196,8 @@ test('a derived weapon offer without eligible instances stays visibly unavailabl
   const view={run:{wave:4,choices:{},upgradeChosen:false,weapons:{}},scoutChoices:[],upgradeOffers:[{id:'range',title:'Дальний огонь',description:'Дальность +25%',targetLabel:'Орудие',connectionCost:0,weaponId:null,available:false,disabledReason:'weapon-unavailable'}]};
   const html=renderChoices(view);
   assert.match(html,/data-upgrade="range" disabled/);
-  assert.match(html,/Этот ствол больше недоступен/);
+  assert.match(html,/<small>Нет подходящих орудий<\/small>/);
+  assert.doesNotMatch(html,/Выберите другой экземпляр/);
   assert.doesNotMatch(html,/data-weapon=/);
 });
 
@@ -208,7 +212,7 @@ test('defeat marker preserves the lethal origin after the attacker has left the 
 
 function canvasRecorder(){
   const commands=[],ctx={measureText(text){return {width:text.length*.16};}};
-  for(const name of ['save','restore','translate','rotate','scale','setTransform','fillRect','strokeRect','beginPath','closePath','moveTo','lineTo','stroke','fill','rect','arc','setLineDash','fillText'])ctx[name]=(...args)=>{for(const value of args)if(typeof value==='number')assert.ok(Number.isFinite(value),`${name} receives finite coordinates`);commands.push([name,...args]);};
+  for(const name of ['save','restore','translate','rotate','scale','setTransform','fillRect','strokeRect','beginPath','closePath','moveTo','lineTo','stroke','fill','rect','clip','arc','setLineDash','fillText'])ctx[name]=(...args)=>{for(const value of args)if(typeof value==='number')assert.ok(Number.isFinite(value),`${name} receives finite coordinates`);commands.push([name,...args]);};
   const canvas={width:0,height:0,ownerDocument:{defaultView:{devicePixelRatio:2}},getBoundingClientRect:()=>({left:0,top:0,width:840,height:600}),getContext(type){assert.equal(type,'2d');return ctx;}};
   return {canvas,commands};
 }
@@ -243,6 +247,9 @@ for(const mode of ['run','training','diagnostic'])test(`Canvas integrates deploy
     if(phase==='prep')options.preview={ok:true,state:JSON.parse(JSON.stringify(view.run)),paths:view.paths,sectors:view.sectors};
     if(phase==='result'){view.run.world.enemies=[];view.result={outcome:'lost',breach:{x:9,y:3,description:'Прорыв с севера.'}};}
     assert.doesNotThrow(()=>drawBoard(canvas,view,options));
+    const clip=commands.findIndex(([op])=>op==='clip');
+    assert.deepEqual(commands[clip-1],['rect',0,0,view.arena.width,view.arena.height]);
+    assert.equal(commands.at(-1)[0],'restore');
     assert.ok(commands.some(command=>command[0]==='fillRect'));
     if(phase==='result'){
       assert.ok(commands.some(command=>command[0]==='fillText'&&command[1]==='Прорыв'));

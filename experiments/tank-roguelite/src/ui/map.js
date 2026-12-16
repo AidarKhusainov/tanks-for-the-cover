@@ -67,4 +67,51 @@ function anchorAt(el,x,y,r,{top=0,bottom=0}={}){
   el.style.setProperty('--pin-y',Math.max(16,Math.min(card.height-16,dy))+'px');
 }
 
-module.exports={objectsFor,targetMarkup,placeCard,anchorAt,nearbyMines};
+// Sample an orbit in screen pixels. Near edges use the free arc and expand
+// it as needed, so the object and all neighbouring buttons stay reachable.
+function ringPositions({x,y,r},area,count,size,avoid=[]){
+  const margin=size/2+5;
+  const inside=p=>p.x>=margin&&p.y>=margin&&p.x<=area.width-margin&&p.y<=area.height-margin&&
+    avoid.every(o=>Math.max(Math.abs(o.x-p.x),Math.abs(o.y-p.y))>=size/2+o.r);
+  if(!count)return [];
+  const start=Math.max(r+size/2+23,size*1.45);
+  const fits=(p,others)=>others.every(b=>Math.max(Math.abs(p.x-b.x),Math.abs(p.y-b.y))>=size+9);
+  // A corner can have less than a quarter of a circle free. Retain the
+  // nearest buttons and let the rest occupy a second arc in that case.
+  const stacked=[];
+  for(let distance=start;distance<=Math.max(area.width,area.height);distance+=8){
+    // Prefer a gap below the HQ for its HP bar and the tank in its bay.
+    for(const offset of count%2===0&&count>2?[Math.PI/count,0]:[0]){
+      const orbit=Array.from({length:count},(_,i)=>{
+        const angle=Math.PI*2*i/count-Math.PI/2+offset;
+        return {x:x+distance*Math.cos(angle),y:y+distance*Math.sin(angle)};
+      });
+      if(orbit.every((a,i)=>inside(a)&&fits(a,orbit.slice(i+1))))return orbit;
+    }
+    const choices=[];
+    for(let i=0;i<96;i++){
+      const angle=Math.PI*2*i/96-Math.PI/2;
+      const p={x:x+distance*Math.cos(angle),y:y+distance*Math.sin(angle),angle};
+      if(!inside(p))continue;
+      choices.push(p);
+      if(stacked.length<count&&fits(p,stacked))stacked.push(p);
+    }
+    const result=[];
+    while(choices.length&&result.length<count){
+      let next=0;
+      if(result.length){
+        const score=p=>Math.min(...result.map(a=>Math.hypot(p.x-a.x,p.y-a.y)));
+        for(let i=1;i<choices.length;i++)if(score(choices[i])>score(choices[next])+.01)next=i;
+      }
+      const p=choices.splice(next,1)[0];result.push(p);
+      for(let j=choices.length-1;j>=0;j--)
+        if(!fits(choices[j],[p]))choices.splice(j,1);
+    }
+    if(result.length===count)return result.sort((a,b)=>a.angle-b.angle);
+    if(stacked.length===count)return stacked;
+  }
+  // A crowded board still needs operable commands.
+  return avoid.length?ringPositions({x,y,r},area,count,size):[];
+}
+
+module.exports={ringPositions,objectsFor,targetMarkup,placeCard,anchorAt,nearbyMines};

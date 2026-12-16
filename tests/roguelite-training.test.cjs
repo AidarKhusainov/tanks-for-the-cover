@@ -14,6 +14,10 @@ test('two tutorial episodes run actual defense, carrier placement and a followin
   s.step(.1,policy.input());
  }
  assert.equal(s.run.trainingComplete,true,'real tutorial waves are achievable');
+ const finished=s.view();
+ assert.equal(finished.attack,null,'there is no fourth training wave');
+ assert.deepEqual(finished.paths,[]);
+ assert.deepEqual(finished.scoutChoices,[]);
  const events=s.exportJournal().events.filter(e=>e.mode==='training');
  assert.ok(events.some(e=>e.type==='enemy-killed'&&e.carrier&&e.weaponType==='flame'));
  assert.ok(events.some(e=>e.type==='workshop-applied'),'actual earned trophy is used in preparation');
