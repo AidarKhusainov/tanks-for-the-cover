@@ -162,12 +162,6 @@ function drawBoard(canvas,view,{preview,command,selectedId,selectedWeapon,guided
   drawWorld(c,scene,guided,ghost,{arena:view.arena,selectedId,pickingUpgrade:view.pickingUpgrade});
   drawBattleSignals(c,view);
   if(run.phase==='prep'){
-    const arrival=proposal?proposal.arrival:view.arrival;
-    if(arrival){
-      c.save();c.setLineDash([.18,.12]);
-      circle(c,arrival.x,arrival.y,arrival.r,'#55372194','#ffe4a3',.1);
-      c.restore();
-    }
     if(proposal&&command?.type==='build'&&command.kind!=='mine'){
       const body=world.wrecks.find(o=>o.id===command.wreckId);
       if(body){
