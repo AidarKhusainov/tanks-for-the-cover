@@ -52,7 +52,8 @@ test('guidance waits for a real surviving hull, repair, and first reserve trophy
   g.dismiss();assert.equal(g.show(s.view()),null);
   w.wrecks=[];s.run.wave=3;
   const gun=createWeapon(s.run,'flame',{kind:'reserve'},{wave:2,runId:s.run.id,enemyId:'x'});
-  assert.equal(g.show(s.view()).target,gun.id);
+  assert.equal(g.show(s.view()).target,'base');
+  assert.match(g.show(s.view()).title,/Огнемёт на складе/);
   g.dismiss();w.base.hp=100;s.run.repairAvailable=30;
   assert.equal(g.show(s.view()).target,'base');
   g.dismiss();s.run.wave=8;
@@ -74,13 +75,22 @@ test('broken storage cannot prevent hints and disabled hints persist for a retry
   s.run.phase='deployment';s.run.id++;
   assert.equal(g.show(s.view()),null);g.restart();assert.ok(g.show(s.view()));
 });
-test('an active carrier does not hide the two-colour route key',()=>{
+test('an active carrier is marked on its sprite and adds no HUD text',()=>{
   const s=prep(),r=s.run;r.phase='battle';
   r.world.enemies=[{type:'heavy',weaponType:'flame',carrier:true}];
   const html=require('../experiments/tank-roguelite/src/ui/layout.js').dockContent(s.view(),'','',false);
-  assert.match(html,/Носитель/);
-  assert.match(html,/Золотой|золотой/);
-  assert.match(html,/Голубой|голубой/);
+  assert.match(html,/data-role="battle-wave"/);
+  assert.doesNotMatch(html,/носитель|золотой|голубой/i);
+  const {tank}=require('../experiments/tank-roguelite/src/ui/sprites.js');
+  const paint=carrier=>{
+    const strokes=[],labels=[];
+    const c={save(){},restore(){},translate(){},rotate(){},scale(){},fillRect(){},beginPath(){},arc(){},fill(){},
+      stroke(){strokes.push(this.strokeStyle);},fillText(value){labels.push(value);}};
+    tank(c,{...r.world.enemies[0],x:7,y:8,side:'enemy',alive:true,hp:100,maxHp:100,carrier},r);
+    assert.deepEqual(labels,[]);
+    return strokes;
+  };
+  assert.deepEqual(paint(true),[...paint(false),'#ffe075']);
 });
 test('Esc closes the current tip until an actual new event instead of opening another bubble',()=>{
   const s=createHeadlessSession(),g=makeGuide();

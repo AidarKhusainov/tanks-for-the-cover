@@ -8,16 +8,42 @@ function createGeometry(core,arena){
  const config={W:arena.width,H:arena.height,WALLS:arena.walls,BASE_RECT:{x:arena.base.x-arena.base.w/2,y:arena.base.y-arena.base.h/2,w:arena.base.w,h:arena.base.h}};
  const spatial=new core.Geometry(config);
  const colliders=run=>[run.world.base,run.world.player,...run.world.enemies,...run.world.wrecks,...run.world.emplacements].filter(x=>x&&x.hp>0&&x.alive!==false);
- const obstacles=(run,{ignoreWrecks=false,ignoreActors=false}={})=>colliders(run).filter(o=>o.id!=='base'&&(!ignoreWrecks||o.kind!=='wreck')&&(!ignoreActors||!['enemy','player'].includes(o.kind)));
+ // Reserve space for the hull crossing the boundary. Rays still hit its real position.
+ function footprint(actor) {
+  const e=actor.entry;
+  return e && (actor[e.axis]-e.lip)*e.sign<0 ? {...actor,[e.axis]:e.lip} : actor;
+ }
+ const obstacles=(run,{ignoreWrecks=false,ignoreActors=false}={})=>colliders(run).filter(o=>o.id!=='base'&&(!ignoreWrecks||o.kind!=='wreck')&&(!ignoreActors||!['enemy','player'].includes(o.kind))).map(footprint);
  const api={arena,
   spawn(lane){const gate=arena.gates[lane];if(!gate)throw new Error('Неизвестные ворота: '+lane);return{x:gate.x,y:gate.y};},
-  inGate(x,y){return Object.values(arena.gates).some(g=>contains({x:g.x-g.w/2,y:g.y-g.h/2,w:g.w,h:g.h},x,y));},
+  // The approach is still part of the gate. Early kills leave no chassis.
+  inGate(x,y){return Object.entries(arena.gates).some(([lane,g])=>{
+   if(lane==='north')return Math.abs(x-g.x)<=g.w/2 && y<=g.y+g.h/2;
+   return Math.abs(y-g.y)<=g.h/2 && (lane==='west'?x<=g.x+g.w/2:x>=g.x-g.w/2);
+  });},
+  // At the entry line each circular obstacle excludes one interval. If a
+  // gap exists, at least one of its endpoints is a legal centre position.
+  entrySlots(run,actor,axis,lip,center,halfWidth){
+   const cross=axis==='x'?'y':'x',slots=[center,center+halfWidth*.96,center-halfWidth*.96];
+   for(const body of obstacles(run)){
+    const gap=(actor.r+body.r)**2-(body[axis]-lip)**2;
+    if(gap<=0)continue;
+    const d=Math.sqrt(gap);
+    slots.push(body[cross]-d,body[cross]+d);
+   }
+   return slots.filter(x=>Math.abs(x-center)<=halfWidth);
+  },
   surfaceAt(x,y){return arena.rough.some(r=>contains(r,x,y))?'rough':'road';},
-  positionFree(run,actor,x,y,options={}){return spatial.positionFree(x,y,actor.r,obstacles(run,options),[actor.id]);},
+  positionFree(run,actor,x,y,options={}){const p=actor.entry?footprint({...actor,x,y}):{x,y};return spatial.positionFree(p.x,p.y,actor.r,obstacles(run,options),[actor.id]);},
   segmentFree(run,actor,from,to,excludeIds=[]){return spatial.segmentFree(from,to,actor.r,obstacles(run),[actor.id,...excludeIds]);},
   move(run,actor,dx,dy){return spatial.move(actor,dx,dy,obstacles(run));},
   path(run,actor,target,options={}){return spatial.path(actor,target,obstacles(run,{ignoreActors:true,...options}));},
-  raycast(run,from,to,{excludeIds=[]}={}){return spatial.raycast(from,to,colliders(run),[from.id,...excludeIds].filter(Boolean));},
+  onBoard(x,y){return x>=0 && x<=arena.width && y>=0 && y<=arena.height;},
+  raycast(run,from,to,{excludeIds=[]}={}){
+   const hit=spatial.raycast(from,to,colliders(run),[from.id,...excludeIds].filter(Boolean));
+   if(hit?.object.entry && !api.onBoard(from.x+(to.x-from.x)*hit.t,from.y+(to.y-from.y)*hit.t))return null;
+   return hit;
+  },
   visible(run,from,to,{excludeIds=[]}={}){const hit=api.raycast(run,from,to,{excludeIds:[...excludeIds,to.id].filter(Boolean)});return !hit;},
   returnPosition(run){
    const actor=run.world.player,preferred=arena.playerStart;

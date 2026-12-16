@@ -19,7 +19,7 @@ function createInput({canvas,arena,active,onPause}) {
   let aim={x:arena().width/2,y:arena().height/2}, firing=false, tap=false;
   const listen=(target,type,fn)=>{target.addEventListener(type,fn);listeners.push(()=>target.removeEventListener(type,fn));};
   const clear=()=>{keys.clear();firing=false;tap=false;};
-  const menuTarget=target=>/^(INPUT|SELECT|TEXTAREA|BUTTON|A)$/.test(target?.tagName)||target?.isContentEditable;
+  const menuTarget=target=>/^(INPUT|SELECT|TEXTAREA|BUTTON|SUMMARY|A)$/.test(target?.tagName)||target?.isContentEditable;
   listen(doc,'keydown',event=>{
     const data=event.target?.dataset;
     const fieldButton=data?.object||data?.reserve;

@@ -14,8 +14,9 @@ function badge(c,x,y,text,bg,fg='#fff',size=.4){
   block(c,x-w/2,y-h/2,w,h,bg);
   c.fillStyle=fg;c.fillText(text,x,y+size*.35);c.restore();
 }
-function health(c,o,width,y=o.y-o.r-.22){
-  if(o.hp>=o.maxHp||!o.hp)return;
+function health(c,o,width,y=o.y-o.r-.22,always=false){
+  if((!always&&o.hp>=o.maxHp)||!o.hp)return;
+  if(y<.08)y=o.y+o.r+.14;
   block(c,o.x-width/2-.04,y-.04,width+.08,.22,INK);
   block(c,o.x-width/2,y,width*o.hp/o.maxHp,.14,o.side==='enemy'?'#ff6656':'#65efad');
 }
@@ -31,6 +32,14 @@ function turret(c,actor,type,angle,time,scale=1){
   if(type==='tesla')for(const i of [0,.16])block(c,.31+i,-.14,.085,.28,'#984edd');
   circle(c,0,0,.315,INK);circle(c,0,0,.26,colors[0]);circle(c,0,-.04,.235,colors[2]);
   circle(c,-.04,-.035,.13,colors[1]);block(c,-.12,-.13,.14,.065,colors[3]);
+  if(actor.carrier){
+    // Gild only the rotating gun. The red silhouette still identifies a hostile tank.
+    const shine=.5+.5*Math.sin(time*5);
+    circle(c,0,0,.285,null,'#ffe075',.065);
+    for(const dy of [-.125,.075])block(c,.25,dy,x-.22,.05,'#ffc038');
+    block(c,x-.11,-.155,.07,.31,'#ffec92');
+    block(c,-.12,-.26,.14+.13*shine,.065,'#fffbe1');
+  }
   if(flash&&type==='cannon'){
     circle(c,x+.29,0,.29,'#ffb2298c');circle(c,x+.26,0,.15,'#fff6b8');
   }
@@ -38,7 +47,11 @@ function turret(c,actor,type,angle,time,scale=1){
 }
 function tank(c,o,run){
   if(!o.alive||o.hp<=0)return;
-  if(o.type==='boss')return superheavy(c,o,run.world.time);
+  if(o.type==='boss'){
+    superheavy(c,o,run.world.time);
+    if(!o.entry || (o[o.entry.axis]-o.entry.lip)*o.entry.sign>=0)health(c,o,2.7,o.y-o.r-.38,true);
+    return;
+  }
   const player=o.kind==='player',heavy=o.type==='heavy',light=o.type==='light';
   const colors=player?BLUE:RED,s=light?.88:heavy?1.16:1;
   const wheeled=player&&run.vehicle==='wheels';
@@ -73,7 +86,7 @@ function tank(c,o,run){
   turret(c,o,player?run.weapons[o.weaponId]?.type:o.weaponType,o.angle||0,run.world.time,s);
   if(light&&o.pressure)badge(c,o.x,o.y-1.11,'!','#a52b23','#fff5a8',.36);
   if(o.intent==='dodge')badge(c,o.x,o.y+.91,'»',INK,'#ffe899');
-  health(c,o,1.15*s,o.y-.78*s);
+  health(c,o,1.15*s,o.y-.9*s,player);
 }
 function headquarters(c,o,run){
   c.save();c.translate(o.x,o.y);c.scale(1/16,1/16);
@@ -100,7 +113,7 @@ function headquarters(c,o,run){
   }
   c.restore();
   if(o.weaponId)turret(c,o,run.weapons[o.weaponId]?.type,o.angle||0,run.world.time,1.33);
-  health(c,o,2,o.y+1.12);
+  health(c,o,2,o.y+1.12,true);
 }
 // One transparent 32×32 tile per remaining charge count.
 const mineTiles=new Map();

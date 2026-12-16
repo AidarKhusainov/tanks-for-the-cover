@@ -95,7 +95,11 @@ function runOpening({arenaId, seed, vehicle, weaponType}) {
       let key = '', fire = !!target;
       if (wave === 2) {
         // Let the carrier leave the gate, then circle its slow turret.
-        if (target?.carrier && flame) {
+        if (target?.carrier && weaponType === 'tesla') {
+          // The carrier now drives in from the edge, off the old pre-aimed centre line.
+          const aim = Math.atan2(target.y - player().y, target.x - player().x) - player().angle;
+          fire = Math.abs(Math.atan2(Math.sin(aim), Math.cos(aim))) < .12;
+        } else if (target?.carrier && flame) {
           const elapsed = tick - Math.round((first.at + 1.9) * 10);
           fire = elapsed >= 0;
           if (fire) key = elapsed < 7 ? outward : elapsed < 14 ? 'S' : elapsed < 19 ? inward : 'W';

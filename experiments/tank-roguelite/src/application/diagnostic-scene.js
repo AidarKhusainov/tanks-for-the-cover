@@ -8,10 +8,10 @@ const {upgradeOrder}=require('../domain/run/waves.js');
 const {createGeometry}=require('../adapters/tank-core.js');
 const {createProfileStore}=require('../adapters/profile-store.js');
 const DIAGNOSTIC_SCENES=Object.values(ARENAS).flatMap(arena=>[
- {id:`${arena.id}-difficult-preparation`,arenaId:arena.id,kind:'difficult-preparation',seed:1,title:`${arena.name} · сложная подготовка`,description:'Штаб повреждён. Доступно 35 HP ремонта. Есть действующая точка и два ствола в резерве. Проверьте демонтаж, переполнение, траты и отмену перед продолжением.'},
- {id:`${arena.id}-second-scout`,arenaId:arena.id,kind:'second-scout',seed:1,title:`${arena.name} · второй носитель с запада`,description:'Подготовка к шестой волне. Точка уже работает. Выберите разведку и модернизацию, затем заранее наметьте место следующего корпуса. Золотой маршрут показывает седьмую волну.'},
- {id:`${arena.id}-second-scout-opposite`,arenaId:arena.id,kind:'second-scout',seed:696,title:`${arena.name} · второй носитель с востока`,description:'Та же арена и та же позиция действующей точки. Подходы противника поменялись местами. Состав и время групп, оснащение, здоровье, лом и пара улучшений сохранены.'},
- {id:`${arena.id}-finale`,arenaId:arena.id,kind:'finale',seed:17,title:`${arena.name} · таран и 74 HP`,description:'Финальная подготовка. Сравните дальность орудий на карте и в резерве. Проверьте ремонт, мины и перехват на восьмой волне с сопровождением.'},
+ {id:`${arena.id}-difficult-preparation`,arenaId:arena.id,kind:'difficult-preparation',seed:1,title:`${arena.name} · сложная подготовка`,description:'Штаб повреждён. Доступно 35 HP ремонта. На карте стоит турель, на складе два орудия. Проверьте демонтаж, переполнение, траты и отмену перед продолжением.'},
+ {id:`${arena.id}-second-scout`,arenaId:arena.id,kind:'second-scout',seed:1,title:`${arena.name} · второй носитель с запада`,description:'Перед шестой волной выберите дополнительный отряд и бонус. Проверьте маршруты на карте и наметьте место для новой турели.'},
+ {id:`${arena.id}-second-scout-opposite`,arenaId:arena.id,kind:'second-scout',seed:696,title:`${arena.name} · второй носитель с востока`,description:'Та же арена и та же позиция турели. Подходы противника поменялись местами. Состав и время групп, оснащение, здоровье, лом и пара улучшений сохранены.'},
+ {id:`${arena.id}-finale`,arenaId:arena.id,kind:'finale',seed:17,title:`${arena.name} · таран и 74 HP`,description:'Финальная подготовка. Сравните дальность орудий на карте и на складе. Проверьте ремонт, мины и перехват на восьмой волне с сопровождением.'},
  {id:`${arena.id}-open-hangar`,arenaId:arena.id,kind:'open-hangar',seed:1,title:`${arena.name} · открытый ангар`,description:'Все стартовые платформы и стволы доступны в отдельном профиле в памяти. Можно проверить новый замысел после знакомства с игрой. Обычный сохранённый профиль не читается.'}
 ]);
 function validateDiagnosticRun(run,geometry){

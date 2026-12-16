@@ -40,7 +40,7 @@ function apply(run,action,geometry) {
     if(!old && gun.location.kind!=='reserve') return fail('empty-mount-requires-reserve');
     if(gun.location.kind!=='reserve' && (!source || source.weaponId!==gun.id)) return fail('weapon-unavailable');
     if(!old && target.kind==='base') cost=connectionCost(run);
-    if(run.scrap<cost) return fail('insufficient-scrap');
+    if(run.scrap<cost) return {...fail('insufficient-scrap'),required:cost};
     const previous={...gun.location};
     if(old) old.location=previous;
     if(source) source.weaponId=old?old.id:null;
@@ -60,10 +60,10 @@ function apply(run,action,geometry) {
       if(!gun || gun.location.kind!=='reserve') return fail('reserve-weapon-required');
       cost=connectionCost(run);
     } else cost=ECONOMY[action.kind];
-    if(run.scrap<cost) return fail('insufficient-scrap');
+    if(run.scrap<cost) return {...fail('insufficient-scrap'),required:cost};
     const radius=action.kind==='mine'?DEFENSES.mine.r:body.r;
     const proposal={kind:action.kind,wreckId:body.id,weaponId:gun?.id,x:body.x,y:body.y,r:radius};
-    if(!geometry || !geometry.canBuild(run,proposal)) return fail('last-exit-blocked');
+    if(!geometry || !geometry.canBuild(run,proposal)) return {...fail('last-exit-blocked'),required:cost};
     const id=`${run.id}:${action.kind}:${body.id}`;
     if(action.kind==='mine') run.world.mines.push({id,kind:'mine',side:'player',x:body.x,y:body.y,r:radius,charges:DEFENSES.mine.charges,damage:DEFENSES.mine.damage});
     else {
@@ -84,7 +84,7 @@ function apply(run,action,geometry) {
       if(object.fortified) return fail('already-fortified');
       const offer=armorOffer(object);
       cost=offer.cost;
-      if(run.scrap<cost) return fail('insufficient-scrap');
+      if(run.scrap<cost) return {...fail('insufficient-scrap'),required:cost};
       object.fortified=true;
       object.maxHp+=offer.hp;
       object.hp+=offer.hp;
@@ -115,7 +115,7 @@ function apply(run,action,geometry) {
     if(!Number.isInteger(action.amount) || action.amount<=0) return fail('invalid-repair');
     if(action.amount>run.repairAvailable || action.amount>run.world.base.maxHp-run.world.base.hp) return fail('repair-unavailable');
     cost=Math.ceil(action.amount/ECONOMY.repairHpPerScrap);
-    if(run.scrap<cost) return fail('insufficient-scrap');
+    if(run.scrap<cost) return {...fail('insufficient-scrap'),required:cost};
     run.world.base.hp+=action.amount;run.repairAvailable-=action.amount;
   } else return fail('unknown-command');
   run.scrap+=refund-cost;
@@ -127,7 +127,7 @@ function command(run,action,geometry,{preview=false}={}) {
   const result=apply(draft,action||{},geometry);
   if(!result.ok) return {...result,state:preview?draft:run};
   if(preview) return {...result,state:draft,events:[]};
-  draft.history.push(snapshot(run));
+  draft.history.push({...snapshot(run),action:clone(action)});
   Object.assign(run,draft);
   return {...result,state:run};
 }
@@ -155,4 +155,4 @@ function canStart(run) {
   if(run.upgradeOffers.length && !run.upgradeChosen) return {ok:false,reason:'upgrade-choice-required'};
   return {ok:true,reason:null};
 }
-module.exports={command,undo,canStart,armorOffer};
+module.exports={command,undo,canStart,armorOffer,connectionCost};

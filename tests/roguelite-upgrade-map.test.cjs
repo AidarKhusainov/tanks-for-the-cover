@@ -62,7 +62,7 @@ test('multiple identical guns retain separate targets and the bonus follows exac
   const targets=upgradeTargets(run,'range');
   assert.deepEqual(targets.map(t=>t.weaponId),[run.world.player.weaponId,run.world.base.weaponId,point.weaponId,first.id,second.id]);
   assert.equal(targets.find(t=>t.weaponId===first.id).disabled,true);
-  assert.equal(targets.find(t=>t.weaponId===second.id).label,'Резерв 2');
+  assert.equal(targets.find(t=>t.weaponId===second.id).label,'Склад 2');
   for(const weaponId of [pending.id,first.id,'removed']){
     assert.equal(session.preview({type:'upgrade',id:'range',weaponId}).ok,false);
     assert.equal(session.action('upgrade',{id:'range',weaponId}).ok,false);

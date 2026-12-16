@@ -27,7 +27,7 @@ function gates(c,view){
       c.lineWidth=.105;c.strokeStyle=color;c.stroke();
     }
     c.restore();
-    if(run.phase!=='battle'||active){
+    if(run.phase!=='battle'){
       badge(c,g.x,lane==='north'?3.26:g.y-2.1,{west:'ЗАПАД',north:'СЕВЕР',east:'ВОСТОК'}[lane],color,'#fff7e2',.36);
     }
   }
@@ -88,8 +88,8 @@ function drawWorld(c,run,guided=false,ghost,{arena,selectedId,pickingUpgrade}={}
       block(c,x-.11,y-.038,.22,.076,'#b0ffdd');
       block(c,x-.038,y-.11,.076,.22,'#b0ffdd');
     }
-    if(!pickingUpgrade&&o.skipCarriers&&o.weaponId){
-      const dy=o.kind==='base'?1.66:1;
+    if(run.phase==='prep'&&!pickingUpgrade&&o.skipCarriers&&o.weaponId){
+      const dy=o.kind==='base'?2.32:1;
       badge(c,o.x,o.y+dy,'Без носителей','#18304b','#ffdd87',.37);
     }
   }
@@ -144,6 +144,7 @@ function drawBoard(canvas,view,{preview,command,selectedId,selectedWeapon,guided
   if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height;}
   const c=canvas.getContext('2d'),fit=viewport(width,height,view.arena);
   c.setTransform(fit.scale,0,0,fit.scale,fit.x,fit.y);c.lineCap='round';c.lineJoin='round';
+  c.save();c.beginPath();c.rect(0,0,view.arena.width,view.arena.height);c.clip();
   terrain(c,view.arena);
   const run=view.run,world=run.world,proposal=preview?.ok?preview:null;
   const sectors=visibleSectors(view,proposal);
@@ -161,6 +162,12 @@ function drawBoard(canvas,view,{preview,command,selectedId,selectedWeapon,guided
   drawWorld(c,scene,guided,ghost,{arena:view.arena,selectedId,pickingUpgrade:view.pickingUpgrade});
   drawBattleSignals(c,view);
   if(run.phase==='prep'){
+    const arrival=proposal?proposal.arrival:view.arrival;
+    if(arrival){
+      c.save();c.setLineDash([.18,.12]);
+      circle(c,arrival.x,arrival.y,arrival.r,'#55372194','#ffe4a3',.1);
+      c.restore();
+    }
     if(proposal&&command?.type==='build'&&command.kind!=='mine'){
       const body=world.wrecks.find(o=>o.id===command.wreckId);
       if(body){
@@ -192,6 +199,7 @@ function drawBoard(canvas,view,{preview,command,selectedId,selectedWeapon,guided
     block(c,0,0,view.arena.width,view.arena.height,'#0b142575');
     badge(c,view.arena.width/2,view.arena.height/2,'ПАУЗА','#101d32','#ffda7c',.85);
   }
+  c.restore();
 }
 function renderArena(c,arena){terrain(c,arena);buildings(c,arena);}
 module.exports={drawBoard,renderArena,drawWorld};

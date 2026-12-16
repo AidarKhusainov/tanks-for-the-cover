@@ -105,18 +105,16 @@ function drawArrow(ctx,from,to,color,width=.055){
   ctx.strokeStyle=color;ctx.fillStyle=color;ctx.lineWidth=width;ctx.beginPath();ctx.moveTo(from.x,from.y);ctx.lineTo(to.x,to.y);ctx.stroke();
   ctx.beginPath();ctx.moveTo(to.x,to.y);ctx.lineTo(to.x-size*Math.cos(angle-.5),to.y-size*Math.sin(angle-.5));ctx.lineTo(to.x-size*Math.cos(angle+.5),to.y-size*Math.sin(angle+.5));ctx.closePath();ctx.fill();
 }
-function drawPaths(ctx,paths,{color,dash,offset=0}){
+function drawPaths(ctx,paths,{color,dash}){
   ctx.save();
-  const current=color==='#91bbbe',future=color==='#ffdb78';
-  if(current||future){ctx.lineCap='butt';ctx.lineDashOffset=offset;}
   for(const path of paths||[]){
     const points=path.points||[];
     if(points.length<2)continue;
-    const ink=current?'#11668d':future?'#98610c':'#ac3828';
+    const ink='#ac3828';
     ctx.beginPath();ctx.moveTo(points[0].x,points[0].y);
     for(const point of points.slice(1))ctx.lineTo(point.x,point.y);
     ctx.setLineDash(dash);ctx.lineWidth=.155;ctx.strokeStyle=ink;ctx.stroke();
-    ctx.lineWidth=.068;ctx.strokeStyle=current?'#7ceaff':future?'#ffdb57':'#ffb281';ctx.stroke();ctx.setLineDash([]);
+    ctx.lineWidth=.068;ctx.strokeStyle=color;ctx.stroke();ctx.setLineDash([]);
     for(let i=1;i<points.length;i++){
       const a=points[i-1],b=points[i],d=Math.hypot(a.x-b.x,a.y-b.y);
       if(d<.4)continue;
@@ -131,10 +129,10 @@ function drawBattleSignals(ctx,view){
     const target={x:warning.targetX,y:warning.targetY},radius=warning.targetRadius+.27;
     ctx.save();ctx.strokeStyle='#ffae73';ctx.lineWidth=.07;ctx.setLineDash([.1,.1]);ctx.beginPath();ctx.arc(target.x,target.y,radius,0,Math.PI*2);ctx.stroke();ctx.setLineDash([]);
     drawArrow(ctx,warning,target,'#ffb86e',.08);ctx.strokeStyle='#ffe29a';ctx.lineWidth=.13;ctx.beginPath();ctx.arc(target.x,target.y,radius+.12,-Math.PI/2,-Math.PI/2+Math.PI*2*warning.progress);ctx.stroke();
-    ctx.fillStyle='#ffdf9a';ctx.font='bold .28px sans-serif';ctx.textAlign='center';ctx.fillText(`ПРОЛОМ ${warning.seconds.toFixed(1).replace('.',',')} с`,target.x,target.y-radius-.28);ctx.restore();
+    ctx.globalAlpha=.5+.4*Math.sin(warning.seconds*16);ctx.fillStyle='#ff5825';
+    ctx.beginPath();ctx.arc(target.x,target.y,radius,0,Math.PI*2);ctx.fill();ctx.restore();
   }
   for(const enemy of world.enemies){
-    if(enemy.carrier){ctx.save();ctx.strokeStyle='#ffd978';ctx.fillStyle='#ffd978';ctx.lineWidth=.055;const r=enemy.r+.22;ctx.beginPath();for(let i=0;i<6;i++){const a=i*Math.PI/3-Math.PI/2;const x=enemy.x+Math.cos(a)*r,y=enemy.y+Math.sin(a)*r;if(i)ctx.lineTo(x,y);else ctx.moveTo(x,y);}ctx.closePath();ctx.stroke();ctx.font='bold .35px sans-serif';ctx.textAlign='center';ctx.fillText(enemy.weaponType==='flame'?'▲':'ϟ',enemy.x,enemy.y-r-.14);ctx.restore();}
     if(enemy.type==='boss'&&enemy.bossPhase==='pause'){
       const {x,y,r}=enemy;
       ctx.save();

@@ -33,8 +33,10 @@ test('an early defeat and reload keep unseen field lessons without replaying dep
   assert.equal(reloaded.show(next.view()),null);
   next.run.wave=3;
   const trophy=createWeapon(next.run,'flame',{kind:'reserve'},{wave:2,runId:next.run.id,enemyId:'heavy'});
-  assert.equal(reloaded.show(next.view()).target,trophy.id);
-  reloaded.dismiss(trophy.id);
+  const step=reloaded.show(next.view());
+  assert.equal(step.target,'base');
+  assert.match(step.title,/Огнемёт на складе/);
+  reloaded.dismiss('base');
   assert.equal(createGuide(storage).show(next.view()),null);
 });
 test('the book persists skip and restart, keeping progress on movement, upgrades and the boss',()=>{
@@ -205,15 +207,17 @@ test('a turret swap names its destination and removal explains the cost',()=>{
   const {previewText}=require('../experiments/tank-roguelite/src/ui/workshop.js');
   const message=previewText({ok:true,state:r,refund:0},{type:'dismantle',pointId:'p1'},r);
   assert.match(message,/Без возврата лома/);
-  assert.match(message,/вернётся в резерв/);
+  assert.match(message,/вернётся на склад/);
 });
-test('coincident paths interleave both colours even on the same road',()=>{
+test('coincident future paths never overpaint the planned attack',()=>{
   const {pathLayers}=require('../experiments/tank-roguelite/src/ui/model.js');
-  const [present,future]=pathLayers({run:{phase:'battle',wave:2},futureAttack:{wave:3}});
-  const period=layer=>layer.dash[0]+layer.dash[1];
-  assert.ok(Math.abs(period(present)-period(future))<1e-6);
-  assert.ok(-future.offset>present.dash[0]);
-  assert.ok(-future.offset+future.dash[0]<period(present));
+  const paths=[{lane:'west',points:[{x:1,y:2},{x:3,y:2}]}];
+  const view={run:{phase:'battle',wave:2},paths,futurePaths:paths,futureAttack:{wave:3}};
+  assert.deepEqual(pathLayers(view),[]);
+  const layers=pathLayers({...view,run:{phase:'prep',wave:2}});
+  assert.equal(layers.length,1);
+  assert.equal(layers[0].paths,paths);
+  assert.ok(layers[0].dash.every(n=>n>0));
 });
 test('the control strip only offers actions available on the current screen',()=>{
   const {controlHints}=require('../experiments/tank-roguelite/src/ui/layout.js');

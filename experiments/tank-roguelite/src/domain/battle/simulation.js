@@ -5,7 +5,7 @@ const { updatePlayer } = require('./vehicles.js');
 const { fireWeapon, stepProjectiles } = require('./weapons.js');
 const { stepEmplacements } = require('./emplacements.js');
 const { stepEnemy } = require('./targets.js');
-const { stepBoss } = require('./boss.js');
+const { stepBoss, pauseBoss } = require('./boss.js');
 const { stepMines } = require('./defenses.js');
 
 function updateTimers(run, dt) {
@@ -15,30 +15,73 @@ function updateTimers(run, dt) {
   run.world.effects = run.world.effects.filter(effect => effect.ttl > 0);
 }
 
+// Speed through the short approach, in map units per second.
+const ENTRY_SPEED = 4;
+function beginEntry(run, enemy, item, geometry) {
+  const gate = geometry.arena?.gates?.[item.lane];
+  if (!gate) return geometry.positionFree(run, enemy, enemy.x, enemy.y);
+  const axis = item.lane === 'north' ? 'y' : 'x';
+  const across = axis === 'y' ? 'x' : 'y';
+  const sign = item.lane === 'east' ? -1 : 1;
+  const edge = sign < 0 ? geometry.arena.width : 0;
+  const lip = edge + sign * enemy.r;
+  const halfWidth = (across === 'x' ? gate.w : gate.h) / 2;
+  const waiting = run.world.waveTime - item.at < 1;
+  const slots = waiting ? [gate[across]] : geometry.entrySlots(run, enemy, axis, lip, gate[across], halfWidth);
+
+  // Reserve only the first whole footprint, never the road in front of it.
+  // An occupied entrance may use a side lane, but cannot spawn behind a blocker.
+  for (const slot of slots) {
+    enemy[across] = slot;
+    enemy[axis] = lip;
+    if (!geometry.positionFree(run, enemy, enemy.x, enemy.y)) continue;
+    if (waiting && !geometry.segmentFree(run, enemy, enemy, {...enemy, [axis]:gate[axis]})) continue;
+    enemy[axis] = edge - sign * enemy.r;
+    enemy.entry = {axis, sign, lip, end:gate[axis]};
+    return true;
+  }
+  return false;
+}
+
+function driveIn(run, enemy, dt, geometry, emit) {
+  const {axis, sign, lip, end} = enemy.entry;
+  const from = {x:enemy.x, y:enemy.y};
+  const travel = Math.min(ENTRY_SPEED * dt, (end - enemy[axis]) * sign);
+  const next = enemy[axis] + sign * travel;
+  // Until the rear clears the map edge the reserved footprint is sufficient.
+  if ((next - lip) * sign <= 0) enemy[axis] = next;
+  else {
+    if ((enemy[axis] - lip) * sign < 0) enemy[axis] = lip;
+    const delta = next - enemy[axis];
+    geometry.move(run, enemy, axis === 'x' ? delta : 0, axis === 'y' ? delta : 0);
+  }
+  const moved = (enemy[axis] - from[axis]) * sign;
+  enemy.driveSpeed = moved / dt;
+  enemy.trackDistance = (enemy.trackDistance || 0) + moved;
+  if (Math.abs(enemy[axis] - end) < 1e-8 || moved < travel - 1e-8) {
+    delete enemy.entry;
+    // Reuse ordinary steering to brake and turn onto the first route.
+    // The final fraction of a time step does not change the arrival speed.
+    if (enemy.type !== 'boss') {
+      enemy.driveSpeed = moved < travel - 1e-8 ? 0 : ENTRY_SPEED;
+      enemy.returning = true;
+    }
+  }
+  if (stepMines(run, enemy, from, geometry, emit) && enemy.type === 'boss' && enemy.alive) {
+    // A mine by the outer edge can even catch a partially visible boss.
+    // Resume the remaining approach after the stun, before normal navigation.
+    pauseBoss(enemy, 'mine', emit);
+  }
+}
+
 function spawnDue(run, geometry, emit) {
   const pending = [];
   for (const item of run.world.queue) {
     if (item.at > run.world.waveTime + 1e-8) { pending.push(item); continue; }
     const spec = ENEMIES[item.type], spot = geometry.spawn(item.lane);
-    const heading = spec.turretTurnRate ? ({ west: 0, east: Math.PI, north: Math.PI / 2 })[item.lane] : 0;
+    const heading = ({ west: 0, east: Math.PI, north: Math.PI / 2 })[item.lane];
     const enemy = { id: item.id, kind: 'enemy', side: 'enemy', type: item.type, weaponType: item.weaponType || spec.weaponType, carrier: !!item.carrier, ...spot, r: spec.r, hp: spec.maxHp, maxHp: spec.maxHp, speed: spec.speed, alive: true, angle: heading, bodyAngle: heading, cooldown: .8, stuckTime: 0 };
-    if (!geometry.positionFree(run, enemy, enemy.x, enemy.y)) {
-      // If the player camps here or a large unit clips nearby cover, try
-      // other free positions within this entrance before retrying next tick.
-      const gate = geometry.arena?.gates?.[item.lane];
-      if (!gate || run.world.waveTime-item.at < 1) { pending.push(item); continue; }
-      const offsets = [[0,1],[0,-1],[1,0],[-1,0],[1,1],[-1,-1],[1,-1],[-1,1]];
-      // A large hull does not fit on the outer row at the usual gate
-      // offsets. Keep that row available when the inner rows are blocked.
-      const {width,height}=geometry.arena;
-      const fallback = offsets.map(([x,y])=>({
-        x:Math.max(spec.r, Math.min(width-spec.r,spot.x+x*gate.w*.48)),
-        y:Math.max(spec.r, Math.min(height-spec.r,spot.y+y*gate.h*.48))
-      }))
-        .find(p=>geometry.positionFree(run, enemy, p.x, p.y));
-      if (!fallback) { pending.push(item); continue; }
-      Object.assign(enemy, fallback);
-    }
+    if (!beginEntry(run, enemy, item, geometry)) { pending.push(item); continue; }
     if (item.type === 'boss') Object.assign(enemy, {entryLane:item.lane, cooldown:3.2});
     run.world.enemies.push(enemy);
     emit('enemy-spawned', { enemyId: enemy.id, enemyType: enemy.type, weaponType: enemy.weaponType, carrier: enemy.carrier, lane: item.lane, x: enemy.x, y: enemy.y });
@@ -77,13 +120,15 @@ function stepBattle(run, dt, input, geometry, emit) {
   updateTimers(run, dt);
   run.world.waveTime = (run.world.waveTime || 0) + dt;
   updatePlayer(run, dt, input, geometry, emit);
-  spawnDue(run, geometry, emit);
   playerFire(run, input, geometry, emit);
   if (!run.world.bossDefeated) stepEmplacements(run, dt, geometry, emit);
+  // New arrivals must move onto the board before they can be targeted.
+  if (!run.world.bossDefeated) spawnDue(run, geometry, emit);
   for (const enemy of run.world.enemies.slice()) {
     if (!enemy.alive || enemy.hp <= 0 || run.world.bossDefeated) continue;
     const previous = { x: enemy.x, y: enemy.y };
-    if (enemy.type === 'boss') stepBoss(run, enemy, dt, geometry, emit);
+    if (enemy.entry && enemy.bossPhase !== 'pause') driveIn(run, enemy, dt, geometry, emit);
+    else if (enemy.type === 'boss') stepBoss(run, enemy, dt, geometry, emit);
     else { stepEnemy(run, enemy, dt, geometry, emit); stepMines(run, enemy, previous, geometry, emit); }
   }
   stepProjectiles(run, dt, geometry, emit);

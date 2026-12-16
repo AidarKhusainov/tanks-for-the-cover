@@ -65,6 +65,9 @@ function createPolicy(session,{intercept=true,circleBehind=false}={}) {
   }
   function duel(boss,targets,gun) {
     const {run,simulation}=session,{player,base}=run.world,geometry=simulation.geometry;
+    // Face the gate until the boss centre enters the field. An off-map point
+    // is not a valid mouse target for starting the flank.
+    if(boss.entry && !geometry.onBoard(boss.x,boss.y))return {aimX:boss.x,aimY:0};
     const marked=['warning','charge'].includes(boss.bossPhase);
     const escort=targets.find(e=>e!==boss&&distance(e,base)<6.5&&distance(e,player)<gun.range&&geometry.visible(run,player,e));
     const target=escort&&boss.bossPhase!=='pause'?escort:boss;

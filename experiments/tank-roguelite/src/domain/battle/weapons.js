@@ -198,7 +198,7 @@ function stepProjectiles(run, dt, geometry, emit) {
     if (hit) applyDamage(run, hit.object, shot.damage, shot.source, geometry, emit);
     else {
       Object.assign(shot, end, { remaining: shot.remaining - travel });
-      if (shot.remaining > EPS) surviving.push(shot);
+      if (shot.remaining > EPS && (!geometry.onBoard || geometry.onBoard(end.x, end.y))) surviving.push(shot);
     }
   }
   run.world.projectiles = surviving;
