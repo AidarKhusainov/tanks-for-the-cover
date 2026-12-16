@@ -171,14 +171,16 @@ test('a later choice reports the selected upgrade, not a pre-existing one', () =
   assert.equal(s.view().chosenUpgrade?.id,'turret');
   assert.equal(s.view().chosenUpgrade.weaponId,null);
 });
-test('the wave-four obstacle never traps a player parked on its intended spot', () => {
+test('starting wave four leaves a player on the northern approach free to move', () => {
   for(const arenaId of ['fork','courtyard']){
-    const s=createHeadlessSession({arenaId}),r=s.run;r.wave=4;r.choices[4]='tesla';
+    const s=createHeadlessSession({arenaId}),r=s.run;
+    r.phase='prep';r.wave=4;r.choices[4]='tesla';r.world.enemies=[];
     const p=r.world.player;
     Object.assign(p,{x:r.world.base.x,y:r.world.base.y-4.2});
     assert.ok(s.action('start-wave').ok);
     assert.ok(s.simulation.geometry.positionFree(r,p,p.x,p.y));
-    assert.ok(r.world.wrecks.length>0);
+    assert.deepEqual(r.world.wrecks,[]);
+    assert.equal(s.view().paths.find(path=>path.lane==='north').decision,'advance');
     s.step(.22,{x:1});
     assert.ok(p.x>r.world.base.x);
   }

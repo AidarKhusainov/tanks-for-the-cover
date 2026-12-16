@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#101724">
-<meta name="roguelite-build" content="b5e8056a8892">
+<meta name="roguelite-build" content="bb3382787486">
 <title>Танчики — Трофейная оборона</title>
 <style>
 *{box-sizing:border-box}
@@ -2782,20 +2782,6 @@ function createSession({core,store=createProfileStore(null),seed=1,arenaId='fork
   const before=unlocksAtStart.get(run.id)||[];
   run.result.unlocks=[...session.profile.vehicles,...session.profile.weapons].filter(x=>!before.includes(x));
  }
- // The fourth wave adds a hull only at launch. Forecast it without making it buildable.
- function openingWreck(run){
-  if(run.wave!==4||run.breachObstacleAdded||run.trainingComplete)return null;
-  const body={id:`${run.id}:breach-example`,kind:'wreck',type:'medium',x:run.world.base.x,r:.75,hp:50,maxHp:50,expiresAfterWave:5};
-  for(const offset of [4.2,5.65,2.75,7,1.85]){
-   const y=run.world.base.y-offset;
-   if(session.simulation.geometry.positionFree(run,body,body.x,y))return {...body,y};
-  }
-  return null;
- }
- function projected(run,body){
-  if(!body)return run;
-  return {...run,world:{...run.world,wrecks:[...run.world.wrecks,body]}};
- }
  function launchStatus(run){
   if(!['deployment','prep'].includes(run.phase)||run.paused)return{ok:false,step:'blocked',reason:'Бой уже идёт или включена пауза'};
   if(run.mode==='training'){
@@ -2883,11 +2869,6 @@ function createSession({core,store=createProfileStore(null),seed=1,arenaId='fork
     run.world.projectiles=[];run.world.effects=[];run.world.player.cooldown=0;
    }
    const plan=planWave(run);run.world.queue=plan.queue.map(e=>({...e}));run.world.waveTime=0;run.world.enemies=run.world.enemies.filter(e=>e.kind!=='target');run.waveDamage=0;run.phase='battle';run.history=[];
-   if(run.wave===4&&!run.breachObstacleAdded){
-    const body=openingWreck(run);
-    if(body)run.world.wrecks.push(body);
-    run.breachObstacleAdded=true;
-   }
    publish('wave-start',{plan});return{ok:true};
   }
   if(type==='workshop'){
@@ -2937,14 +2918,13 @@ function createSession({core,store=createProfileStore(null),seed=1,arenaId='fork
    const result=chooseUpgrade(copy,id,weaponId);
    if(!result.ok)return result;
    // The reserve has no position. Never borrow the tank's sector for an unmounted gun.
-   const body=openingWreck(copy);
-   const contours=id==='range'?[...sectors(projected(session.run,body),false,weaponId),...sectors(projected(copy,body),false,weaponId)]:[];
+   const contours=id==='range'?[...sectors(session.run,false,weaponId),...sectors(copy,false,weaponId)]:[];
    return{ok:true,state:copy,events:[],contours};
   }
   const result=workshop.command(copy,command,session.simulation.geometry,{preview:true});
   if(!result.ok)return {...result,paths:[],sectors:[]};
-  const arrival=openingWreck(result.state),forecast=projected(result.state,arrival);
-  return {...result,arrival,paths:session.simulation.geometry.previewPaths(forecast,planWave(forecast)),sectors:sectors(forecast)};
+  const {state}=result;
+  return {...result,paths:session.simulation.geometry.previewPaths(state,planWave(state)),sectors:sectors(state)};
  };
  function sectors(run,stationary=false,weaponId){
   const geometry=session.simulation.geometry;
@@ -2957,10 +2937,9 @@ function createSession({core,store=createProfileStore(null),seed=1,arenaId='fork
  }
  session.view=()=>{
   const run=session.run,attack=run.trainingComplete?null:planWave(run),futureAttack=[2,6].includes(run.wave)?planWave({...run,wave:run.wave+1}):null;
-  const arrival=run.phase==='prep'?openingWreck(run):null,forecast=projected(run,arrival);
-  const key=JSON.stringify([run.id,run.wave,run.choices,arrival?.y,run.world.wrecks.map(w=>[w.id,w.x,w.y,w.r]),run.world.emplacements.map(p=>[p.id,p.x,p.y,p.r])]);
+  const key=JSON.stringify([run.id,run.wave,run.choices,run.world.wrecks.map(w=>[w.id,w.x,w.y,w.r]),run.world.emplacements.map(p=>[p.id,p.x,p.y,p.r])]);
   if(key!==pathKey){
-   cachedPaths=attack?session.simulation.geometry.previewPaths(forecast,attack):[];
+   cachedPaths=attack?session.simulation.geometry.previewPaths(run,attack):[];
    cachedFuturePaths=futureAttack?session.simulation.geometry.previewPaths(run,futureAttack):[];
    pathKey=key;
   }
@@ -2968,8 +2947,8 @@ function createSession({core,store=createProfileStore(null),seed=1,arenaId='fork
   const aim=player.alive&&!screen&&!run.paused&&['deployment','battle'].includes(run.phase)
    ?aimPreview(run,player,session.simulation.geometry):null;
   const chosenUpgrade=run.chosenUpgrade?.wave===run.wave?run.chosenUpgrade:null;
-  return{run,aim,arrival,chosenUpgrade,launch:launchStatus(run),receipt:run.phase==='prep'?receipts.get(run):null,
-   quote:action=>workshop.command(run,action,session.simulation.geometry,{preview:true}),arena:ARENAS[run.arenaId],arenas:Object.values(ARENAS),profile:session.profile,profileStatus:store.status,attack,futureAttack,futurePaths:cachedFuturePaths,paths:cachedPaths,sectors:run.phase==='prep'||futureAttack?sectors(forecast,true):[],scoutChoices:attack?scoutChoices(run):[],upgradeOffers:getUpgradeOffers(run),result:run.result,notice,screen,sessionId,
+  return{run,aim,chosenUpgrade,launch:launchStatus(run),receipt:run.phase==='prep'?receipts.get(run):null,
+   quote:action=>workshop.command(run,action,session.simulation.geometry,{preview:true}),arena:ARENAS[run.arenaId],arenas:Object.values(ARENAS),profile:session.profile,profileStatus:store.status,attack,futureAttack,futurePaths:cachedFuturePaths,paths:cachedPaths,sectors:run.phase==='prep'||futureAttack?sectors(run,true):[],scoutChoices:attack?scoutChoices(run):[],upgradeOffers:getUpgradeOffers(run),result:run.result,notice,screen,sessionId,
    tutorial:run.mode==='training'?{step:trainingStep,title:run.trainingComplete?'Тренировка завершена':trainingStep===1?'Эпизод 1: движение и защита штаба':'Эпизод 2: выберите место корпуса',text:run.trainingComplete?'Три учебные волны отбиты. Награды и потери останутся в тренировке.':trainingStep===1?(run.trainingStageCleared?'Первая атака отбита. Переходите к выбору места для трофея.':'Выезжайте из ниши и защитите штаб от настоящей колонны. Противники двигаются и стреляют.'):(run.wave===2?'Тяж с огнемётом идёт с запада. Подбейте его там, где хотите оставить точку для следующей атаки.':'По желанию установите трофей на тяжёлый корпус, штаб или танк. Можно начать бой и без обмена.'),canStart:['deployment','prep'].includes(run.phase)&&!run.trainingComplete&&!(trainingStep===1&&run.trainingStageCleared),canContinue:trainingStep===1&&!!run.trainingStageCleared,complete:!!run.trainingComplete}:run.phase==='deployment'?{step:0,title:'Первый выезд',text:'WASD — движение. Мышь — прицел. ЛКМ или пробел — огонь. Спокойно попробуйте управление и начните волну.',canContinue:false}:null};
  };
  session.drainEvents=()=>{const events=pending;pending=[];return events;};
@@ -3983,12 +3962,6 @@ function drawBoard(canvas,view,{preview,command,selectedId,selectedWeapon,guided
   drawWorld(c,scene,guided,ghost,{arena:view.arena,selectedId,pickingUpgrade:view.pickingUpgrade});
   drawBattleSignals(c,view);
   if(run.phase==='prep'){
-    const arrival=proposal?proposal.arrival:view.arrival;
-    if(arrival){
-      c.save();c.setLineDash([.18,.12]);
-      circle(c,arrival.x,arrival.y,arrival.r,'#55372194','#ffe4a3',.1);
-      c.restore();
-    }
     if(proposal&&command?.type==='build'&&command.kind!=='mine'){
       const body=world.wrecks.find(o=>o.id===command.wreckId);
       if(body){
@@ -5655,7 +5628,7 @@ function createUI({root,onAction,onPreview,storage}){
     lastNotice=view.notice;
     if(expires&&Date.now()>expires)announce('');
     if(run.phase==='prep'&&!run.weapons[selectedWeapon])selectedWeapon=preferredWeapon(run);
-    const signature=[key,modal,step,panel,!!view.arrival,run.history.length,run.choices[run.wave],run.scrap,view.tutorial?.step,
+    const signature=[key,modal,step,panel,run.history.length,run.choices[run.wave],run.scrap,view.tutorial?.step,
       world.enemies.some(e=>e.kind==='target'),run.upgradeChosen].join('/');
     if(signature!==dockKey){
       dockKey=signature;

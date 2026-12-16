@@ -318,7 +318,7 @@ function createUI({root,onAction,onPreview,storage}){
     lastNotice=view.notice;
     if(expires&&Date.now()>expires)announce('');
     if(run.phase==='prep'&&!run.weapons[selectedWeapon])selectedWeapon=preferredWeapon(run);
-    const signature=[key,modal,step,panel,!!view.arrival,run.history.length,run.choices[run.wave],run.scrap,view.tutorial?.step,
+    const signature=[key,modal,step,panel,run.history.length,run.choices[run.wave],run.scrap,view.tutorial?.step,
       world.enemies.some(e=>e.kind==='target'),run.upgradeChosen].join('/');
     if(signature!==dockKey){
       dockKey=signature;

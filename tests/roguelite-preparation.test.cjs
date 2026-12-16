@@ -1,7 +1,7 @@
 'use strict';
 const test=require('node:test');
 const assert=require('node:assert/strict');
-const {core,createHeadlessSession,diagnosticSession}=require('./roguelite-fixtures.cjs');
+const {core,createHeadlessSession,diagnosticSession,enemyFixture}=require('./roguelite-fixtures.cjs');
 const {createDiagnosticScene}=require('../experiments/tank-roguelite/src/application/diagnostic-scene.js');
 const {createWeapon}=require('../experiments/tank-roguelite/src/domain/run/equipment.js');
 const {renderObjectMenu,previewText}=require('../experiments/tank-roguelite/src/ui/workshop.js');
@@ -129,17 +129,72 @@ test('training stops on its own episode boundary, never on a fourth-wave scoutin
   assert.match(dock(s),/data-action="training-exit"/);
 });
 
-test('wave four previews the same northern wreck and lanes as launch without offering it as a build site',()=>{
+test('wave four keeps a clear northern route through scouting and launch on both maps',()=>{
+  for(const arenaId of ['fork','courtyard'])for(const id of ['tesla','scrap']){
+    const s=createHeadlessSession({arenaId}),r=s.run;
+    Object.assign(r,{phase:'prep',wave:4,upgradeChosen:true});
+    r.world.enemies=[];
+    assert.equal(s.view().attack.groups.length,1);
+    assert.equal(s.view().paths[0].decision,'advance');
+    assert.ok(s.action('scout',{id}).ok);
+    const {paths,attack}=s.view();
+    assert.equal(attack.groups.length,2);
+    assert.deepEqual(r.world.wrecks,[]);
+    assert.ok(s.action('start-wave').ok);
+    assert.deepEqual(r.world.wrecks,[]);
+    assert.deepEqual(r.world.queue,attack.queue);
+    assert.deepEqual(s.view().paths,paths);
+  }
+});
+
+test('the fourth wave only breaches a surviving hull or a barricade built on it',()=>{
+  for(const barricade of [false,true]){
+    const s=createHeadlessSession(),r=s.run;
+    r.wave=3;
+    assert.ok(s.action('start-wave').ok);
+    const {base,player}=r.world;
+    const target=enemyFixture({id:'last-medium',type:'medium',carrier:false,weaponType:'cannon',x:base.x,y:base.y-6});
+    r.world.queue=[];
+    r.world.enemies=[target];
+    Object.assign(player,{x:target.x+3,y:target.y,angle:Math.PI});
+    s.step(.2,{fire:true,aimX:target.x,aimY:target.y});
+    const wreck=s.drainEvents().find(e=>e.type==='enemy-killed').wreck;
+    assert.equal(r.wave,4);
+    Object.assign(player,s.view().arena.playerStart);
+    assert.ok(s.action('scout',{id:'scrap'}).ok);
+    assert.ok(s.action('upgrade',s.view().upgradeOffers[0]).ok);
+    const north=view=>view.paths.find(p=>p.lane==='north');
+    assert.equal(north(s.view()).targetId,wreck.id);
+    const scrap={type:'scrap-wreck',wreckId:wreck.id};
+    assert.equal(north(s.preview(scrap)).decision,'advance');
+    apply(s,scrap);
+    assert.equal(north(s.view()).decision,'advance');
+    assert.ok(s.action('undo').ok);
+    if(barricade)apply(s,{type:'build',kind:'barricade',wreckId:wreck.id});
+    const obstacle=barricade?r.world.emplacements[0]:wreck;
+    assert.equal(north(s.view()).targetId,obstacle.id);
+    assert.ok(s.action('start-wave').ok);
+    assert.deepEqual(r.world.wrecks,barricade?[]:[wreck]);
+    for(let i=0;i<100;i++)s.step(.1);
+    const events=s.drainEvents();
+    assert.ok(events.some(e=>e.type==='breach-warning'&&e.targetId===obstacle.id));
+    assert.ok(events.some(e=>e.type==='weapon-hit'&&e.weaponType==='breach'&&e.targetId===obstacle.id));
+  }
+});
+
+test('an open road stays clear in wave four workshop and upgrade fire sectors',()=>{
   const s=createHeadlessSession(),r=s.run;
-  Object.assign(r,{phase:'prep',wave:4,seed:1,upgradeChosen:true});
-  assert.equal(s.view().attack.groups.length,1);
-  assert.ok(s.action('scout',{id:'tesla'}).ok);
-  const view=s.view(),forecast=view.paths;
-  assert.equal(view.attack.groups.length,2);
-  assert.deepEqual(r.world.wrecks,[]);
-  assert.ok(s.action('start-wave').ok);
-  assert.equal(r.world.wrecks.length,1);
-  assert.deepEqual(forecast,s.view().paths);
+  Object.assign(r,{phase:'prep',wave:4,freeConnections:1,upgradeChosen:false,upgradeOffers:[{id:'range'}]});
+  r.world.enemies=[];
+  const gun=createWeapon(r,'cannon',{kind:'reserve'});
+  const mount={type:'swap',weaponId:gun.id,target:{kind:'base'}};
+  const reachesNorth=sector=>assert.ok(Math.abs(sector.points[sector.points.length*3/4].y-(sector.y-sector.range))<1e-6);
+  reachesNorth(s.preview(mount).sectors.find(o=>o.id==='base'));
+  apply(s,mount);
+  reachesNorth(s.view().sectors.find(o=>o.id==='base'));
+  const {contours}=s.preview({type:'upgrade',id:'range',weaponId:gun.id});
+  assert.equal(contours.length,2);
+  contours.forEach(reachesNorth);
 });
 
 test('preview refuses a blocked exit for the same reason as the eventual command',()=>{
