@@ -24,6 +24,9 @@ function runOpening({arenaId, seed, vehicle, weaponType}) {
   const starter = player().weaponId;
   const flame = weaponType === 'flame';
   const geometry = session.simulation.geometry;
+  const {base, gates} = geometry.arena;
+  // Pass below the western fork and above the house on the eastern street.
+  const westCrossing = gates.west.y + 3.1, eastCrossing = gates.east.y + 2.3;
   const keys = Object.fromEntries(['', 'W', 'A', 'S', 'D'].map(k => [k, movement(new Set(k ? ['Key' + k] : []))]));
   function step(key = '', target, fire = false, dt = .1) {
     session.step(dt, {...keys[key], aimX: target?.x, aimY: target?.y, fire});
@@ -49,9 +52,10 @@ function runOpening({arenaId, seed, vehicle, weaponType}) {
   function prepare(wave, gate, west) {
     if (wave === 1) {
       // Clear the practice target, leave the starting niche and use the cross street.
-      for (let i = 0; i < 5; i++) step('', {x: 14, y: 12.3}, true);
-      arrive(gate.x, west ? 12.6 : 11.8);
-      drive('y', 7.4);
+      const target = world().enemies.find(e => e.kind === 'target');
+      for (let i = 0; i < 5; i++) step('', target, true);
+      arrive(gate.x, west ? westCrossing : eastCrossing);
+      drive('y', gate.y - 2.1);
     } else {
       const gun = Object.values(session.run.weapons).find(g => g.location.kind === 'reserve');
       const hull = world().wrecks.find(o => o.type === 'heavy');
@@ -60,7 +64,7 @@ function runOpening({arenaId, seed, vehicle, weaponType}) {
       }
       if (wave === 2) {
         // Close-range tanks start at the inner corner. Ranged tanks use the open verge.
-        arrive(flame ? gate.x + (west ? 1.45 : -1.45) : gate.x, flame ? 7.3 : 4.1);
+        arrive(flame ? gate.x + (west ? 1.45 : -1.45) : gate.x, gate.y - (flame ? 2.2 : 5.4));
       } else {
         if (!gun) throw new Error('Second-wave trophy missing');
         action('workshop', {command: hull ?
@@ -69,12 +73,12 @@ function runOpening({arenaId, seed, vehicle, weaponType}) {
         report.defense = hull ? 'point' : 'base';
         // Let the recovered weapon cover the smaller group on the opposite side.
         if (west) {
-          arrive(10, 11.8);
-          arrive(gate.x, 12.6);
-          drive('y', 7.4);
+          arrive(base.x - 4, eastCrossing);
+          arrive(gate.x, westCrossing);
+          drive('y', gate.y - 2.1);
         } else {
-          arrive(8, 12.6);
-          arrive(26, 11.8);
+          arrive(base.x - 6, westCrossing);
+          arrive(gate.x - .5, eastCrossing);
         }
       }
     }
@@ -106,8 +110,8 @@ function runOpening({arenaId, seed, vehicle, weaponType}) {
         } else if (report.carrier && tick < Math.round((next.at - .3) * 10)) {
           // Stop moving before the next arrival to avoid dragging fire across the hull.
           if ((player().x - gate.x) * (west ? 1 : -1) > .5) key = outward;
-          else if (player().y > 7.5) key = 'W';
-          else if (player().y < 7) key = 'S';
+          else if (player().y > gate.y - 2) key = 'W';
+          else if (player().y < gate.y - 2.5) key = 'S';
         }
       }
       // Rejoin HQ after clearing the main entrance if the small group got past.
@@ -115,7 +119,7 @@ function runOpening({arenaId, seed, vehicle, weaponType}) {
         target = world().enemies[0];
         const p = player();
         fire = true;
-        if (west && p.x < 5 && p.y < 12.5) key = 'S';
+        if (west && p.x < gate.x + 4.5 && p.y < westCrossing - .1) key = 'S';
         else if (Math.abs(p.x - world().base.x) > 3.5) key = inward;
         else if (Math.hypot(p.x - target.x, p.y - target.y) > 3.4 || !geometry.visible(session.run, p, target)) {
           key = Math.abs(p.y - target.y) > .4 ? (p.y < target.y ? 'S' : 'W') : inward;

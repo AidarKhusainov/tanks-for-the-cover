@@ -54,7 +54,7 @@ function createSession({core,store=createProfileStore(null),seed=1,arenaId='fork
   const vehicle=options.vehicle||'tracks',weaponType=options.weaponType||'cannon';
   if(mode==='run'&&(!session.profile.vehicles.includes(vehicle)||!session.profile.weapons.includes(weaponType)))return{ok:false,reason:'Сначала откройте эту сборку в забеге'};
   const run=createRun({id:++serial,mode,seed:options.seed??seed,arenaId:options.arenaId||arenaId,vehicle,weaponType});
-  run.world.enemies.push({id:`${run.id}:target`,kind:'target',side:'enemy',x:14,y:12.3,r:.45,hp:24,maxHp:24,alive:true});
+  run.world.enemies.push({id:`${run.id}:target`,kind:'target',side:'enemy',...ARENAS[run.arenaId].target,r:.45,hp:24,maxHp:24,alive:true});
   return openRun(run,weaponType);
  }
  function finish(outcome){
@@ -81,8 +81,9 @@ function createSession({core,store=createProfileStore(null),seed=1,arenaId='fork
  // The fourth wave adds a hull only at launch. Forecast it without making it buildable.
  function openingWreck(run){
   if(run.wave!==4||run.breachObstacleAdded||run.trainingComplete)return null;
-  const body={id:`${run.id}:breach-example`,kind:'wreck',type:'medium',x:14,y:5.8,r:.75,hp:50,maxHp:50,expiresAfterWave:5};
-  for(const y of [5.8,4.35,7.25,3,8.15]){
+  const body={id:`${run.id}:breach-example`,kind:'wreck',type:'medium',x:run.world.base.x,r:.75,hp:50,maxHp:50,expiresAfterWave:5};
+  for(const offset of [4.2,5.65,2.75,7,1.85]){
+   const y=run.world.base.y-offset;
    if(session.simulation.geometry.positionFree(run,body,body.x,y))return {...body,y};
   }
   return null;

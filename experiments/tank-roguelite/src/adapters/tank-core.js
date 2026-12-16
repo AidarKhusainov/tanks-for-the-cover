@@ -58,7 +58,7 @@ function createGeometry(core,arena){
    copy.world.emplacements=copy.world.emplacements.filter(p=>p.id!==proposal.wreckId);
    if(proposal.kind!=='mine')copy.world.emplacements.push({id:'proposal',kind:proposal.kind,x:proposal.x,y:proposal.y,r:proposal.r??.45,hp:1,side:'player'});
    const actor={id:'exit-probe',r:.45,...arena.playerStart};
-   return [{x:14,y:12.5},{x:10,y:12.5},{x:18,y:12.5}].some(target=>api.path(copy,actor,target));
+   return [0,-4,4].some(dx=>api.path(copy,actor,{x:arena.base.x+dx,y:arena.base.y+2.5}));
   },
   previewPaths(run,plan){return plan.groups.map(group=>{const type=group.types[0].split(':')[0];const actor={id:'preview',kind:'enemy',type,r:ENEMIES[type].r,...api.spawn(group.lane)};const target=type==='boss'?openingBlocker(run,actor,api)?.hit:directBreachTarget(run,actor,run.world.base,api);let points=api.path(run,actor,target||run.world.base);const clear=!!points;if(!points)points=api.path(run,actor,run.world.base,{ignoreWrecks:true});return{lane:group.lane,type,points:points||[],targetId:target?.id??null,decision:target?'breach':clear?'advance':points?'clear-wreck':'blocked'};});}
  };

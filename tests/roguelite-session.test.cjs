@@ -45,7 +45,7 @@ test('training is a separate attempt and cannot alter the normal profile or run'
 });
 test('new run changes layout while retry keeps it, and journal distinguishes first actions',()=>{
  const s=create();const seed=s.run.seed;
- s.step(.05,{x:1,fire:true,aimX:14,aimY:12.3});
+ s.step(.05,{x:1,fire:true,aimX:15,aimY:13.3});
  const events=s.exportJournal().events;assert.equal(events.filter(e=>e.type==='first-movement').length,1);assert.equal(events.filter(e=>e.type==='first-shot').length,1);
  s.action('hangar');assert.equal(s.action('start-run',{arenaId:'courtyard',vehicle:'tracks',weaponType:'cannon'}).ok,true);assert.notEqual(s.run.seed,seed);
 });
@@ -75,14 +75,14 @@ test('the last shell keeps its original entrance after the shooter has disappear
  w.queue=[{id:'flank',at:0,lane:'east',type:'light'},{id:'other',at:0,lane:'north',type:'light'}];
  s.step(.02);assert.equal(w.enemies.length,2);
  w.enemies=[];w.base.hp=1;
- w.projectiles=[{id:'last',x:14,y:8,dx:0,dy:1,speed:20,remaining:4,damage:9,excludeIds:[],
-  source:{side:'enemy',ownerId:'flank',mountId:'flank',origin:{x:14,y:5}}}];
+ w.projectiles=[{id:'last',x:w.base.x,y:w.base.y-2,dx:0,dy:1,speed:20,remaining:4,damage:9,excludeIds:[],
+  source:{side:'enemy',ownerId:'flank',mountId:'flank',origin:{x:w.base.x,y:5}}}];
  s.step(.1);
  assert.match(s.run.result.breach.description,/восточн/);
  assert.equal(s.run.result.breach.y,5,'map marker stays at the actual firing position');
 });
 test('first shot records the actual intersected target instead of only a direction',()=>{
- const s=create();s.step(.02,{fire:true,aimX:14,aimY:12.3});const target=s.exportJournal().events.find(e=>e.type==='first-shot');assert.equal(target.targetKind,'target');assert.equal(target.targetId,'1:target');
+ const s=create();s.step(.02,{fire:true,aimX:15,aimY:13.3});const target=s.exportJournal().events.find(e=>e.type==='first-shot');assert.equal(target.targetKind,'target');assert.equal(target.targetId,'1:target');
  const empty=create();Object.assign(empty.run.world.player,{x:3,y:4,angle:-Math.PI/2});empty.step(.02,{fire:true,aimX:3,aimY:0});const miss=empty.exportJournal().events.find(e=>e.type==='first-shot');assert.equal(miss.targetKind,'empty');assert.equal(miss.targetId,null);
 });
 test('lost point location and voluntary dismantle remain distinguishable on result',()=>{

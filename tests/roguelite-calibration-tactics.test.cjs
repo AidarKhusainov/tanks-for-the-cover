@@ -1,10 +1,13 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict');
+const {ARENAS}=require('../experiments/tank-roguelite/src/content/arenas.js');
 const {compareChassisLoss,comparePointLoss}=require('../tools/roguelite-calibration-tactics.cjs');
 test('controlled chassis-loss calibration uses actual deaths and preserves the same trophy on both sides',()=>{
   const comparison=compareChassisLoss('fork');
   assert.equal(comparison.mode,'diagnostic');assert.equal(comparison.variants.length,2);
   const retained=comparison.variants.find(v=>v.name==='retained'),lost=comparison.variants.find(v=>v.name==='gate-loss');
+  const {x,y}=ARENAS.fork.gates.west;
+  assert.deepEqual([lost.death.x,lost.death.y],[x,y]);
   assert.equal(retained.metrics.trophyCount,1);assert.equal(lost.metrics.trophyCount,1);
   assert.equal(retained.metrics.wreckCount,1);assert.equal(lost.metrics.wreckCount,0);
   assert.equal(lost.metrics.carrierDeaths,1);assert.equal(lost.fieldAvailable,false);assert.equal(lost.baseAvailable,true);
@@ -15,6 +18,7 @@ test('the point-loss comparison actually destroys only the weakened turret befor
     const {variants, playerFireDelay} = comparePointLoss(arena);
     const intact = variants.find(v => v.name === 'intact');
     const lost = variants.find(v => v.name === 'point-loss');
+    assert.ok(intact.positionsValid && lost.positionsValid, arena);
     assert.equal(intact.originalPointRemaining, true);
     assert.equal(lost.originalPointRemaining, false);
     assert.ok(lost.lossAt > 0 && lost.lossAt < playerFireDelay);

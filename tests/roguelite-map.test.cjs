@@ -40,7 +40,7 @@ test('first deployment follows real movement, actual hit and gate, never blocks 
   const g=makeGuide(),s=createHeadlessSession();
   assert.equal(g.show(s.view()).id,'move');
   s.step(.08,{y:-1});assert.equal(g.show(s.view()).id,'aim');
-  s.step(.22,{fire:true,aimX:14,aimY:12.3});assert.equal(g.show(s.view()).id,'defend');
+  s.step(.22,{fire:true,aimX:15,aimY:13.3});assert.equal(g.show(s.view()).id,'defend');
   s.action('start-wave');assert.equal(g.show(s.view()),null);
   s.action('pause');assert.equal(g.show(s.view()),null);
 });

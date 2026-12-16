@@ -1,5 +1,6 @@
 'use strict';
 const {createInput}=require('./input.js');
+const {ARENAS}=require('../content/arenas.js');
 const {button,escape,scrapMark}=require('./dom.js');
 const {icon}=require('./art.js');
 const {createAudio}=require('./audio.js');
@@ -26,7 +27,7 @@ function createUI({root,onAction,onPreview,storage}){
   let hangarSelection={},retryVehicle=null,help=false,resumeAfterHelp=false;
   let expires=0,lastNotice='',destroyed=false,idleSince=Date.now(),lastChange=null;
   const navigation=preparationNavigation();
-  const input=createInput({canvas,arena:()=>view?.arena||{width:28,height:20},
+  const input=createInput({canvas,arena:()=>view?.arena||ARENAS.fork,
     active:()=>!!view&&!sheetKind&&!navigation.panel(view)&&!field.id&&fieldInputActive(view),onPause:togglePause});
   function focusBoard(){
     input.clear();canvas.focus({preventScroll:true});
@@ -283,6 +284,7 @@ function createUI({root,onAction,onPreview,storage}){
   }
   function render(next){
     if(destroyed)return;
+    if(view?.arena!==next.arena)area.style.setProperty('--board-ratio',next.arena.width/next.arena.height);
     view=next;
     const {run,screen}=view,world=run.world;
     const key=[run.id,run.mode,run.phase,run.wave].join('/');
