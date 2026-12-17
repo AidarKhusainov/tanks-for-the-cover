@@ -2,8 +2,9 @@
 const {createSession}=require('./application/session.js');
 const {createProfileStore}=require('./adapters/profile-store.js');
 const {createUI}=require('./ui/index.js');
+const {automaticSeed}=require('./domain/run/waves.js');
 function initialSeed(profile,random=Math.random){
- return Object.keys(profile.records).length?Math.floor(random()*0x100000000):1;
+ return automaticSeed(profile,()=>Math.floor(random()*0x100000000));
 }
 function serializeStandalone(doc){
  const snapshot=doc.documentElement.cloneNode(true);snapshot.querySelector('#app').replaceChildren();

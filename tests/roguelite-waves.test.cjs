@@ -44,21 +44,25 @@ test('early reinforcements stay close, screening the first carrier',()=>{
   assert.ok(carrier.carrier&&carrier.weaponType==='flame');
   assert.ok(light.at<medium.at && medium.at<carrier.at && carrier.at-light.at<1.5);
   assert.ok(medium.at-light.at<=2.5);
-  assert.ok(third.find(e=>e.groupId==='small').at<third.filter(e=>e.groupId==='main').at(-1).at);
+  assert.ok(third.find(e=>e.groupId==='small').at<third.find(e=>e.groupId==='reserve').at);
  }
 });
 
-test('seeds change actual later attacks and scout offers beyond swapping east and west',()=>{
+test('only timing, reserve side and first support gate vary across ordinary keys',()=>{
  const {planWave,scoutChoices}=require('../experiments/tank-roguelite/src/domain/run/waves.js');
- const orders=new Set(),clocks=new Set(),offers={4:new Set(),6:new Set()},formations=new Set();
+ const variants=new Set(),offers={4:new Set(),6:new Set()};
  const side={west:'запад',east:'восток',north:'север'};
- for(let seed=1;seed<=64;seed++){
+ for(let seed=1;seed<=512;seed++){
   const run={id:1,seed,choices:{4:'tesla',6:'carrier'}};
   const wave=n=>planWave({...run,wave:n});
-  const combat=[5,7,8].flatMap(n=>wave(n).queue);
-  orders.add(combat.map(e=>e.type).join());
-  clocks.add(combat.map(e=>e.at).join());
-  formations.add(combat.map(e=>e.groupId).join());
+  const timing=wave(2).queue.at(-1).at,third=wave(3).queue.at(-1);
+  const seventh=wave(7).queue.find(e=>e.groupId==='reserve');
+  const support=wave(8).queue.at(-1);
+  assert.ok([3.6,3.8,4.2].includes(timing));
+  assert.ok(third.lane==='north'?third.at===8.5:third.lane==='west'&&third.at===6);
+  assert.ok(['west','east'].includes(seventh.lane) && seventh.at===5.1);
+  assert.ok(['west','north'].includes(support.lane));
+  variants.add([timing,third.lane,seventh.lane,support.lane].join());
   const lanes=wave(7).groups.map(g=>side[g.lane]);
   assert.equal(new Set(lanes).size,3);
   assert.ok(wave(6).warning.includes(lanes[0]+', затем '+lanes[1]+' и '+lanes[2]));
@@ -78,8 +82,10 @@ test('seeds change actual later attacks and scout offers beyond swapping east an
    }
   }
  }
- assert.ok(orders.size>2&&clocks.size>2&&formations.size>1,'attack types, times and group order must all vary');
- assert.ok(offers[4].size>1&&offers[6].size>1,'both scouting forks offer different convoys');
+ assert.equal(variants.size,24);
+ assert.equal(offers[4].size,1);assert.equal(offers[6].size,1);
+ const {upgradeOrder}=require('../experiments/tank-roguelite/src/domain/run/waves.js');
+ assert.deepEqual(upgradeOrder({seed:42}),['barricade','opening-shot','retarget','range','turret','acceleration']);
 });
 
 test('paired openings and late playtest scenes change only the side of each scheduled enemy',()=>{
@@ -109,19 +115,20 @@ test('fresh browser profiles share the introductory layout, returning players dr
  profile.records['fork:tracks']={won:false,wave:1,kills:0,battleTime:10};
  assert.equal(initialSeed(profile,()=>.75),0xc0000000);
  assert.equal(initialSeed(profile,()=>.5),0x80000000);
+ assert.notEqual(initialSeed(profile,()=>696/0x100000000),696,'never roll a mirrored test layout');
 });
 
 test('later patrols overlap on the larger field without adding enemies or rewards',()=>{
  const {planWave}=require('../experiments/tank-roguelite/src/domain/run/waves.js');
  for(const seed of [1,712,1000,2568115641]){
   const queue=wave=>planWave({id:1,seed,wave,choices:{}}).queue;
-  for(const [wave,counts,limits] of [[5,[2,2,0],[.5,3.5]],[7,[3,4,1],[.5,4,8]]]){
+  for(const [wave,counts,limits] of [[5,[2,2,0],[.5]],[7,[3,4,1],[.5,2.1,5.2]]]){
    const units=queue(wave);
    assert.deepEqual(['light','medium','heavy'].map(t=>units.filter(e=>e.type===t).length),counts);
    assert.ok(units.every(e=>!e.carrier));
    const arrivals=[...new Set(units.map(e=>e.lane))].map(lane=>units.find(e=>e.lane===lane).at);
    assert.equal(arrivals.length,limits.length);
-   assert.ok(arrivals.every((at,i)=>at>=.5&&at<=limits[i]),'wave '+wave+' entered too late');
+   assert.deepEqual(arrivals,limits);
   }
  }
 });

@@ -1,46 +1,41 @@
 'use strict';
-// Each entry is one authored group. Times are seconds since the wave began.
-const boss={id:'boss',lane:'north',start:2,interval:0,types:['boss']};
-const escortInterval=5;
-const escort={id:'escort',lane:'east',start:boss.start+escortInterval,interval:escortInterval,
-  types:['medium','light','light'],whileBossAlive:true};
+// Times are the earliest starts of physical entry. A column's guard count
+// includes only its immediate screen, never a previous patrol on that road.
+const boss={id:'boss',lane:'east',start:5.5,types:['boss'],guards:2};
+const escort={id:'escort',lane:'north',otherLane:'west',start:boss.start+5,interval:5,
+  firstDelay:5,types:['light','light','medium'],whileBossAlive:true,limit:2};
 const WAVES=[
- [{id:'first',lane:'west',start:1,interval:1.35,types:['light','light','medium','light']}],
- // Two roster groups share the same approach.
- [{id:'trophy',lane:'west',start:2.1,interval:0,types:['heavy:flame']},
-  {id:'escort',lane:'west',start:1,interval:.55,types:['light','medium']}],
- [{id:'main',lane:'east',start:1,interval:1.7,types:['light','medium','light','medium']},
-  {id:'small',lane:'west',start:3.8,interval:2.1,types:['medium','light']}],
- [{id:'common',lane:'north',start:3,interval:.6,types:['medium','heavy']}],
- // On the longer approaches, bring the patrol and late flanks in sooner.
- [{id:'breather',lane:'east',start:.5,interval:1.8,types:['medium','light','medium']},
-  {id:'side',lane:'west',start:3.5,interval:0,types:['light']}],
- [{id:'common',lane:'east',start:2,interval:2,types:['medium','light']},
-  {id:'pressure',lane:'north',start:3.5,interval:2.5,types:['medium','light']}],
- [{id:'pressure',lane:'north',start:.5,interval:2.2,types:['medium','heavy','light','medium'],offsets:[0,.55,4.4,6.6]},
-  {id:'flank',lane:'east',start:2,interval:2.3,types:['medium','light']},
-  {id:'rear',lane:'west',start:4,interval:2.2,types:['light','medium']}],
- [boss,escort]
+ [{id:'first',flankers:[0,2],lane:'north',start:.5,offsets:[0,1,4,5],types:['light','medium','light','light']}],
+ [{id:'escort',lane:'east',start:.5,interval:.8,types:['light','medium']},
+  {id:'trophy',lane:'east',start:1.9,types:['heavy:flame'],guards:2},
+  {id:'diversion',flankers:[],lane:'west',start:3.8,types:['light']}],
+ [{id:'main',lane:'west',start:.5,interval:1.1,types:['light','medium']},
+  {id:'small',lane:'north',start:3.7,interval:1.1,types:['medium','light']},
+  {id:'reserve',lane:'west',start:6,types:['medium']}],
+ [{id:'common',lane:'north',start:4.5,interval:.6,types:['medium','heavy'],guards:1}],
+ [{id:'patrol',lane:'east',start:.5,interval:1,types:['light','medium']},
+  {id:'reserve',lane:'east',start:4.5,interval:1.1,types:['medium','light'],
+   trigger:{kind:'clear',rest:2.5,deadline:8}}],
+ [{id:'scout',lane:'east',start:.5,types:['medium']},
+  {id:'diversion',flankers:[],lane:'west',start:1.4,types:['light']},
+  {id:'pressure',lane:'north',start:6.6,interval:1,types:['light','medium']}],
+ [{id:'pressure',lane:'west',start:.5,offsets:[0,.6,3.6],types:['medium','heavy','light'],guards:1},
+  {id:'flank',lane:'east',start:2.1,interval:1,types:['light','medium']},
+  {id:'rear',lane:'north',start:5.2,interval:1,types:['light','medium']},
+  {id:'reserve',lane:'west',start:5.1,types:['medium']}],
+ [{id:'vanguard',lane:'east',start:.5,interval:1.1,types:['light','medium']},
+  {id:'flank',lane:'west',start:1.5,interval:1.2,types:['light','medium']},
+  {id:'guard',lane:'east',start:3.6,interval:.9,types:['light','medium']},boss,escort]
 ];
-// The alternate waves redistribute pressure without extra enemies or payouts.
-const ALTERNATE_WAVES={
- 5:[{id:'side',lane:'west',start:.5,interval:1.8,types:['light','medium']},
-    {id:'breather',lane:'east',start:2.5,interval:2.5,types:['medium','light']}],
- 7:[{id:'pressure',lane:'north',start:.5,interval:2,types:['light','heavy','medium','medium'],offsets:[0,.55,4,6]},
-    {id:'rear',lane:'west',start:2,interval:2.4,types:['medium','light']},
-    {id:'flank',lane:'east',start:4,interval:2,types:['light','medium']}],
- 8:[boss,{...escort,lane:'west',types:['light','light','medium']}]
-};
+const minePassage={kind:'passage',deadline:8.8};
 const SCOUTING={
- 4:[{id:'scrap',title:'Колонна снабжения',lane:'west',types:['light','light','light','light','light'],risk:'Больше быстрых целей',reward:'5 лома за лёгкие танки',start:1,interval:1.6},
-    {id:'tesla',title:'Носитель Теслы',lane:'west',types:['light','heavy:tesla'],risk:'Цепной разряд и тяжёлый корпус',reward:'Один ствол Теслы и шанс на шасси',start:1,interval:.55}],
- 6:[{id:'raid',title:'Короткий налёт',lane:'west',types:['light','light','light','light'],risk:'Быстрая смена фланга',reward:'4 лома за лёгкие танки',start:1,interval:1.5},
-    {id:'carrier',title:'Второй огнемёт',lane:'west',types:['medium','heavy:flame'],risk:'Своя точка может добить носителя до выбранного места',reward:'Ещё один огнемёт и шанс на вторую точку',start:1,interval:.55}]
+ 4:[{id:'scrap',flankers:[0,2],title:'Колонна снабжения',lane:'east',types:['light','light','light','light','light'],
+     risk:'Две пары и пятый лёгкий в 6 с',reward:'5 лома за лёгкие танки',start:.5,offsets:[0,1,2.7,3.7,5.5]},
+    {id:'tesla',title:'Носитель Теслы',lane:'east',types:['light','heavy:tesla'],guards:1,
+     risk:'За лёгким идёт тяж с цепным разрядом',reward:'Один ствол Теслы и шанс на шасси',start:.5,interval:.8}],
+ 6:[{id:'raid',flankers:[0],title:'Короткий налёт',lane:'east',types:['light','light','light','light'],
+     risk:'Две пары с паузой 1,4 с',reward:'4 лома за лёгкие танки',start:5.8,offsets:[0,1,2.4,3.4],trigger:minePassage},
+    {id:'carrier',title:'Второй огнемёт',lane:'east',types:['medium','heavy:flame'],guards:1,
+     risk:'За средним идёт огнемётный тяж',reward:'Ещё один огнемёт и шанс на вторую точку',start:5.8,interval:.6,trigger:minePassage}]
 };
-const ALTERNATE_SCOUTING={
- 4:[{...SCOUTING[4][0],lane:'east',interval:1.3,risk:'Пять лёгких идут плотной колонной'},
-    {...SCOUTING[4][1],types:['medium','heavy:tesla'],risk:'Носителя прикрывает средний танк'}],
- 6:[{...SCOUTING[6][0],interval:1.8,risk:'Лёгкие обходят с флангов, ведущий идёт к штабу'},
-    {...SCOUTING[6][1],types:['light','heavy:flame'],risk:'Лёгкий танк преследует вас, пока тяж идёт к штабу'}]
-};
-module.exports={WAVES,ALTERNATE_WAVES,SCOUTING,ALTERNATE_SCOUTING};
+module.exports={WAVES,SCOUTING};

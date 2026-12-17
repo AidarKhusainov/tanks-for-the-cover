@@ -2,7 +2,6 @@
 const fs=require('node:fs');
 const path=require('node:path');
 const {createHeadlessSession,diagnosticSession,enemyFixture,fullyOpenProfile}=require('../tests/roguelite-fixtures.cjs');
-const {runOpeningMatrix}=require('./roguelite-openings.cjs');
 const {createRun}=require('../experiments/tank-roguelite/src/domain/run/state.js');
 const {planWave,scoutChoices,upgradeOrder}=require('../experiments/tank-roguelite/src/domain/run/waves.js');
 const {createWeapon}=require('../experiments/tank-roguelite/src/domain/run/equipment.js');
@@ -19,6 +18,21 @@ function segmentDistance(point,a,b) {
   const dx=b.x-a.x,dy=b.y-a.y,denominator=dx*dx+dy*dy;
   const t=denominator?Math.max(0,Math.min(1,((point.x-a.x)*dx+(point.y-a.y)*dy)/denominator)):0;
   return distance(point,{x:a.x+dx*t,y:a.y+dy*t});
+}
+
+// In the second yard a building occupies the nominal interception post.
+// Hold a clear shot at the gate or take a designated post with room for
+// the whole player hull. The gate was already approached before this step.
+function interceptionPost(session,gate,swapForFinale) {
+  const {run,simulation:{geometry}}=session,{base,player}=run.world;
+  const sign=Math.sign(gate.x-base.x);
+  const post={x:swapForFinale?gate.x:base.x+5*sign,y:gate.y};
+  const free=p=>geometry.positionFree(run,player,p.x,p.y);
+  if(free(post))return post;
+  const covers=distance(player,gate)<=weaponStats(run,player).range && geometry.visible(run,player,gate);
+  if(covers)return null;
+  return geometry.arena.intercepts.filter(free)
+    .sort((a,b)=>distance(a,gate)-distance(b,gate))[0] || null;
 }
 
 function planMatrix() {
@@ -67,8 +81,16 @@ function createPolicy(session,{intercept=true,circleBehind=false}={}) {
     const {run,simulation}=session,{player,base}=run.world,geometry=simulation.geometry;
     // Face the gate until the boss centre enters the field. An off-map point
     // is not a valid mouse target for starting the flank.
-    if(boss.entry && !geometry.onBoard(boss.x,boss.y))return {aimX:boss.x,aimY:0};
+    if(boss.entry && !geometry.onBoard(boss.x,boss.y)){
+      const gate=geometry.spawn(boss.entryLane);
+      return {aimX:gate.x,aimY:gate.y};
+    }
     const marked=['warning','charge'].includes(boss.bossPhase);
+    // The opening now has two fronts. A gunner already firing on HQ
+    // remains an immediate threat even after the boss arrives.
+    const gunner=targets.find(e=>e.type==='medium' && e.intent==='assault' &&
+      distance(e,base)<7 && geometry.visible(run,e,base));
+    if(gunner && !marked && boss.bossPhase!=='pause')return aim(gunner);
     const escort=targets.find(e=>e!==boss&&distance(e,base)<15&&distance(e,player)<gun.range&&geometry.visible(run,player,e));
     const target=escort&&boss.bossPhase!=='pause'?escort:boss;
     const input=aim(target,false);
@@ -289,29 +311,23 @@ function runCampaign({keyboard=false,swapForFinale=false,finalMines=false,arenaI
         if(!swap.ok){reason=swap.reason;break;}
         actions.push({wave:run.wave,type:'workshop',command,cost:swap.cost});
       }
-      const plan=planWave(run),next=plan.queue[0],goal={id:`stage:${next.lane}`,...session.simulation.geometry.spawn(next.lane)};
+      const plan=planWave(run);
+      const next=plan.queue[0],goal={id:`stage:${next.lane}`,...session.simulation.geometry.spawn(next.lane)};
       for(let i=0;i<200&&Date.now()-started<maxWallMilliseconds;i++) {
         const player=session.run.world.player;
         if(player.alive&&distance(player,goal)<5.5&&session.simulation.geometry.visible(session.run,player,goal))break;
         step({...policy.moveToward(goal),aimX:goal.x,aimY:goal.y});
       }
-      // Guard the centre of the northern road. With a short-range trophy
-      // and a second line of defence, meet the vanguard at the entrance.
-      if(run.wave===8 && next.lane==='north'){
-        const post={id:'intercept-post',x:goal.x,y:swapForFinale?1:run.world.base.y-5};
-        function approach(point){
-          for(let i=0;i<120 && distance(run.world.player,point)>.3;i++){
-            const move=policy.moveToward(point);
-            if(!move.x&&!move.y)break;
-            step({...move,aimX:goal.x,aimY:goal.y});
-          }
-        }
-        approach(post);
-        // Keep a long-range cannon to one side of the ram lane.
-        if(run.weapons[run.world.player.weaponId].type==='cannon'){
-          // Cover the western approach unless a Tesla turret can chain into the escorts.
-          const tesla=run.world.emplacements.some(e=>e.kind==='point' && run.weapons[e.weaponId]?.type==='tesla');
-          approach({...post,x:post.x+(tesla?3:-3)});
+      // The boss now arrives along a side street. Use its actual gate
+      // for the original interception post five tiles out from HQ.
+      if(run.wave===8){
+        const boss=plan.queue.find(e=>e.type==='boss');
+        const gate=session.simulation.geometry.spawn(boss.lane);
+        const post=interceptionPost(session,gate,swapForFinale);
+        for(let i=0;post && i<120 && distance(run.world.player,post)>.3;i++){
+          const move=policy.moveToward(post);
+          if(!move.x&&!move.y)break;
+          step({...move,aimX:gate.x,aimY:gate.y});
         }
       }
       if(Date.now()-started>=maxWallMilliseconds){reason='wall-time-limit';break;}
@@ -448,17 +464,17 @@ function main(args) {
     loadoutStarts.push(result);
     process.stdout.write(JSON.stringify({type:'supplied-profile-start',arenaId,vehicle,weaponType,outcome:result.outcome,wave:result.wave,battleTime:result.battleTime,trophies:result.trophyCount,reason:result.reason})+'\n');
   }
-  const openings=runOpeningMatrix();
+  const openings=require('./roguelite-openings.cjs').runOpeningMatrix();
   for(const result of openings)process.stdout.write(JSON.stringify({type:'deathless-opening',...result})+'\n');
   const diagnostics=['carrier-gate','destroyed-chassis','first-point'].map(name=>runDiagnostic(name)).concat(['cannon','flame','tesla'].map(weaponType=>runDiagnostic('boss',{weaponType})));
   const preparationScenes=['difficult-preparation','second-scout'].map(name=>runDiagnostic(name));
   for(const scene of preparationScenes)saveReport(path.join(directory,`${scene.name}.json`),scene);
-  const report={generatedAt:new Date().toISOString(),policy:'session-input-v4',reproduce:'node tools/roguelite-scenes.cjs',limits:{maxCampaignBattleTime:600,maxWaveBattleTime:120,maxCampaignWallMilliseconds:45000,maxLoadoutBattleTime:120,maxLoadoutWallMilliseconds:15000},normalRuns,loadoutStarts,openings,planMatrix:matrix,diagnostics,preparationScenes};
+  const report={generatedAt:new Date().toISOString(),policy:'session-input-v5',reproduce:'node tools/roguelite-scenes.cjs',limits:{maxCampaignBattleTime:600,maxWaveBattleTime:120,maxCampaignWallMilliseconds:45000,maxLoadoutBattleTime:120,maxLoadoutWallMilliseconds:15000},normalRuns,loadoutStarts,openings,planMatrix:matrix,diagnostics,preparationScenes};
   const output=path.resolve(options.out||path.join(directory,'headless-matrix-report.json'));
   saveReport(output,report);
   const failures=[...openings.filter(r=>!r.passed),...normalRuns.filter(r=>r.outcome!=='won'),...loadoutStarts.filter(r=>r.outcome!=='checkpoint'||r.wave<3||r.trophyCount<1),...diagnostics.filter(d=>!diagnosticPassed(d)),...preparationScenes.filter(d=>!diagnosticPassed(d))];
   process.stdout.write(JSON.stringify({report:output,campaigns:normalRuns.length,loadoutStarts:loadoutStarts.length,deathlessOpenings:openings.length,diagnostics:diagnostics.length,preparationScenes:preparationScenes.length,failures:failures.map(r=>({arenaId:r.arenaId,branches:r.branches,lane:r.lane,deaths:r.deaths,vehicle:r.startingVehicle||r.vehicle,weaponType:r.startingWeapon||r.weaponType,name:r.name,outcome:r.outcome,wave:r.wave,reason:r.reason}))},null,2)+'\n');
   if(failures.length)process.exitCode=1;
 }
+module.exports={interceptionPost,planMatrix,runCampaign,runDiagnostic,createPolicy,keyboardInput,finaleMetrics};
 if(require.main===module)main(process.argv.slice(2));
-module.exports={planMatrix,runCampaign,runDiagnostic,createPolicy,finaleMetrics};

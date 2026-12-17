@@ -2,7 +2,7 @@
 const {BATTLE}=require('../content/vehicles.js');
 const {ARENAS}=require('../content/arenas.js');
 const {createRun}=require('../domain/run/state.js');
-const {planWave,scoutChoices,upgradeOrder}=require('../domain/run/waves.js');
+const {planWave,scoutChoices,upgradeOrder,automaticSeed}=require('../domain/run/waves.js');
 const {handleEquipmentEvent}=require('../domain/run/equipment.js');
 const {handleEconomyEvent,settleWave}=require('../domain/run/settlement.js');
 const workshop=require('../domain/run/workshop.js');
@@ -136,7 +136,7 @@ function createSession({core,store=createProfileStore(null),seed=1,arenaId='fork
   if(type==='close-hangar'){screen=null;run.paused=pausedBeforeHangar;return{ok:true};}
   if(type==='start-run'){
    if(screen!=='hangar'&&run.phase!=='result')return{ok:false,reason:'Забег уже начат'};
-   return begin({...payload,seed:payload.seed??((Math.imul(run.seed,1664525)+1013904223)>>>0)});
+   return begin({...payload,seed:payload.seed??automaticSeed(session.profile,()=>(Math.imul(run.seed,1664525)+1013904223)>>>0)});
   }
   if(type==='retry'){
    if(run.phase!=='result')return{ok:false,reason:'Дождитесь результата забега'};
@@ -251,7 +251,7 @@ function createSession({core,store=createProfileStore(null),seed=1,arenaId='fork
   const chosenUpgrade=run.chosenUpgrade?.wave===run.wave?run.chosenUpgrade:null;
   return{run,aim,chosenUpgrade,launch:launchStatus(run),receipt:run.phase==='prep'?receipts.get(run):null,
    quote:action=>workshop.command(run,action,session.simulation.geometry,{preview:true}),arena:ARENAS[run.arenaId],arenas:Object.values(ARENAS),profile:session.profile,profileStatus:store.status,attack,futureAttack,futurePaths:cachedFuturePaths,paths:cachedPaths,sectors:run.phase==='prep'||futureAttack?sectors(run,true):[],scoutChoices:attack?scoutChoices(run):[],upgradeOffers:getUpgradeOffers(run),result:run.result,notice,screen,sessionId,
-   tutorial:run.mode==='training'?{step:trainingStep,title:run.trainingComplete?'Тренировка завершена':trainingStep===1?'Эпизод 1: движение и защита штаба':'Эпизод 2: выберите место корпуса',text:run.trainingComplete?'Три учебные волны отбиты. Награды и потери останутся в тренировке.':trainingStep===1?(run.trainingStageCleared?'Первая атака отбита. Переходите к выбору места для трофея.':'Выезжайте из ниши и защитите штаб от настоящей колонны. Противники двигаются и стреляют.'):(run.wave===2?'Тяж с огнемётом идёт с запада. Подбейте его там, где хотите оставить точку для следующей атаки.':'По желанию установите трофей на тяжёлый корпус, штаб или танк. Можно начать бой и без обмена.'),canStart:['deployment','prep'].includes(run.phase)&&!run.trainingComplete&&!(trainingStep===1&&run.trainingStageCleared),canContinue:trainingStep===1&&!!run.trainingStageCleared,complete:!!run.trainingComplete}:run.phase==='deployment'?{step:0,title:'Первый выезд',text:'WASD — движение. Мышь — прицел. ЛКМ или пробел — огонь. Спокойно попробуйте управление и начните волну.',canContinue:false}:null};
+   tutorial:run.mode==='training'?{step:trainingStep,title:run.trainingComplete?'Тренировка завершена':trainingStep===1?'Эпизод 1: движение и защита штаба':'Эпизод 2: выберите место корпуса',text:run.trainingComplete?'Три учебные волны отбиты. Награды и потери останутся в тренировке.':trainingStep===1?(run.trainingStageCleared?'Первая атака отбита. Переходите к выбору места для трофея.':'Выезжайте из ниши и защитите штаб от настоящей колонны. Противники двигаются и стреляют.'):(run.wave===2?'С востока идут лёгкий, средний и тяж с огнемётом. На западе ждите лёгкий танк. Подбейте тяжа за воротами, чтобы сохранить корпус.':'По желанию установите трофей на тяжёлый корпус, штаб или танк. Можно начать бой и без обмена.'),canStart:['deployment','prep'].includes(run.phase)&&!run.trainingComplete&&!(trainingStep===1&&run.trainingStageCleared),canContinue:trainingStep===1&&!!run.trainingStageCleared,complete:!!run.trainingComplete}:run.phase==='deployment'?{step:0,title:'Первый выезд',text:'WASD — движение. Мышь — прицел. ЛКМ или пробел — огонь. Спокойно попробуйте управление и начните волну.',canContinue:false}:null};
  };
  session.drainEvents=()=>{const events=pending;pending=[];return events;};
  session.exportJournal=()=>journal.export({run:session.run,profile:session.profile,screen});

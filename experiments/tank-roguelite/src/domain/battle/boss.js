@@ -65,12 +65,15 @@ function forecast(run,boss,geometry) {
   const mined=end=>mines.some(m=>canStopBoss(m,boss) &&
     segmentDistance(boss,end,m)<=mineReach(m,boss)+1e-8);
   const tankFirst=current.hit===player && !mined(current.end);
-  const beyond=tankFirst?sweep(run,boss,boss.chargeEnd,geometry,[player.id]):current;
+  const beyond=current.hit===player?sweep(run,boss,boss.chargeEnd,geometry,[player.id]):current;
+  // Launch eligibility and contact damage are separate. A friendly hull
+  // behind the player can still move away during the warning.
+  const blockedByAlly=boss.bossPhase==='warning' && beyond.hit?.kind==='enemy';
   const tankDamage=tankFirst?impactOnTank(boss,current.end):spec.tankDamage;
   const lethalTank=tankFirst && player.hp<=tankDamage;
   const {end,hit}=lethalTank?beyond:current;
   const full=point=>distance(boss.chargeStart,point)>=spec.runUp;
-  return {kind:mined(end)?'mine':hit?.kind||'lane-end', end, lethalTank, tankDamage,
+  return {kind:mined(end)?'mine':hit?.kind||'lane-end', end, lethalTank, tankDamage, blockedByAlly,
     baseBehind:tankFirst && beyond.hit===run.world.base && !mined(beyond.end) && full(beyond.end),
     damage:full(end)?spec.structureDamage:0};
 }
@@ -98,7 +101,37 @@ function drive(run,boss,destination,dt,geometry,emit,reverse=false) {
   return {hit};
 }
 
+// Do not announce a charge into a friendly hull, even on a fallback
+// route that ignored moving vehicles. Show the lane to the screen first.
+function yieldToAlly(run,boss,end,geometry) {
+  const {hit}=sweep(run,boss,end,geometry,[run.world.player.id]);
+  if(hit?.kind!=='enemy')return false;
+  boss.waitingLane=end;
+  boss.retry=.25;
+  // Give the screen a stable line to clear. If the driver and its
+  // guard sidestep together, they can block each other all the way to HQ.
+  boss.waitingSince??=run.world.time;
+  if(run.world.time-boss.waitingSince<.85)return true;
+  const heading=bearing(boss,end);
+  const cross=(hit.y-boss.y)*Math.cos(heading)-(hit.x-boss.x)*Math.sin(heading);
+  const away=cross>=0?-1:1;
+  for(const turn of [0,away*.85,away*1.35,-away*1.35]){
+    const next=point(boss,heading+turn,1.25);
+    if(geometry.segmentFree(run,boss,boss,next)){
+      boss.waypoint=next;
+      boss.waitingSince=null;
+      break;
+    }
+  }
+  return true;
+}
+
 function beginWarning(run,boss,end,intent,geometry,emit) {
+  if(yieldToAlly(run,boss,end,geometry))return;
+  boss.waitingLane=null;
+  boss.waitingSince=null;
+  boss.probed=true;
+  boss.firedBeforeRam=false;
   const phaseTime=spec.warningSeconds-(boss.stage-1)*.15;
   const a=bearing(boss,end);
   Object.assign(boss,{bossPhase:'warning',phaseTime,intent,chargeStart:{x:boss.x,y:boss.y},
@@ -172,12 +205,28 @@ function aimGun(run,boss,dt,geometry,emit) {
   observe(run,boss,geometry);
   const turret=threateningPoint(run,boss,geometry);
   const direct=aim && {...aim,id:base.id,kind:'base'};
-  const target=finish?direct:siege || turret || (visible?player:null) || direct;
+  const inLane=visible && segmentDistance(boss,base,player)<=boss.r+player.r;
+  // Even the end of a reload belongs to the first shot of this approach.
+  // A tank that stays in the lane must still get a separate ram warning.
+  const suppress=boss.stage===2 && inLane && !disabled && !boss.firedBeforeRam;
+  // In the last third take the open line instead of starting another
+  // non-lethal lock. There is no new wind-up during committed actions.
+  if(boss.stage===3 && !disabled && !boss.gunLock && !finish && boss.bossPhase==='move' &&
+     !(run.world.time<boss.nextRam) && !(boss.retry>0)){
+    const lane=sweep(run,boss,base,geometry,[player.id]);
+    const d=distance(boss,lane.end);
+    if(lane.hit===base && d>=spec.runUp && d<spec.chargeLength-.05){
+      boss.waypoint=null;
+      beginWarning(run,boss,point(boss,bearing(boss,base),Math.min(spec.chargeLength,distance(boss,base))),'ram',geometry,emit);
+      return true;
+    }
+  }
+  const target=finish?direct:suppress?player:siege || turret || (visible?player:null) || direct;
   if (disabled) boss.gunLock=null;
   const sight=boss.gunLock||target||base;
   const aligned=turn(boss,'angle',bearing(boss,sight),vehicle.turretTurnRate*dt);
   if (!aligned || disabled || boss.cooldown>0) {
-    return !disabled && finish && !boss.gunLock;
+    return !disabled && (finish || suppress) && !boss.gunLock;
   }
   if (!boss.gunLock && target) {
     boss.gunLock={x:target.x,y:target.y,time:spec.lockSeconds,kind:target.kind};
@@ -185,7 +234,13 @@ function aimGun(run,boss,dt,geometry,emit) {
   } else if (boss.gunLock) {
     boss.gunLock.time-=dt;
     if (boss.gunLock.time<=1e-8) {
+      const end=point(boss,bearing(boss,boss.gunLock),gun.range);
+      if(geometry.raycast(run,boss,end)?.kind==='enemy'){
+        boss.gunLock=null;
+        return;
+      }
       fireWeapon(run,boss,boss.gunLock,geometry,emit);
+      if(boss.gunLock.kind==='player' && boss.stage===2)boss.firedBeforeRam=true;
       boss.cooldown-=.35*(boss.stage-1);
       boss.nextRam=run.world.time+.45;
       boss.gunLock=null;
@@ -227,6 +282,7 @@ function steer(run,boss,dt,geometry,emit) {
 // Prefer a real impact over a probe, flank or detour. The turret handles the player.
 function plan(run,boss,geometry,emit) {
   const {base,player}=run.world;
+  boss.waitingLane=null;
   const close=gap(boss,base)-boss.r<spec.runUp+.1;
   const direct=sweep(run,boss,base,geometry,[player.id]);
   const travel=distance(boss,direct.end);
@@ -234,11 +290,10 @@ function plan(run,boss,geometry,emit) {
       ['base','barricade','wreck','point'].includes(direct.hit?.kind)){
     boss.stopReason=null;
     boss.siegeTarget=null;
-    boss.probed=true;
     const goal=direct.hit===base?'ram':'breach';
     return beginWarning(run,boss,point(boss,bearing(boss,base),Math.min(spec.chargeLength,distance(boss,base))),goal,geometry,emit);
   }
-  if (close && (boss.intent==='corner' || boss.siegeTarget) && canReachTarget(run,boss,base,geometry)) {
+  if (close && (boss.stage===3 || boss.intent==='corner' || boss.siegeTarget) && canReachTarget(run,boss,base,geometry)) {
     // At a bend there may be no straight run-up even after reversing.
     // Stay exposed and fire normal, interceptable shells into the opening.
     boss.siegeTarget=base.id;
@@ -267,7 +322,6 @@ function plan(run,boss,geometry,emit) {
         boss.openingTarget=target.id;
         return;
       }
-      boss.probed=true;
       return beginWarning(run,boss,point(boss,heading,Math.min(d,spec.chargeLength)),'breach',geometry,emit);
     }
   }
@@ -301,7 +355,6 @@ function plan(run,boss,geometry,emit) {
   }
   let length=spec.chargeLength;
   if (initial) {
-    boss.probed=true;
     length=4;
     intent='advance';
   }
@@ -352,6 +405,10 @@ function advanceBoss(run,boss,dt,geometry,emit) {
     boss.phaseTime=Math.max(0,boss.phaseTime-dt);
     boss.threat=forecast(run,boss,geometry);
     if (!boss.phaseTime && aligned) {
+      if(yieldToAlly(run,boss,boss.chargeEnd,geometry)){
+        boss.bossPhase='move';
+        return;
+      }
       boss.bossPhase='charge';boss.gunLock=null;
       emit('boss-charge',{enemyId:boss.id,x:boss.x,y:boss.y,endX:boss.chargeEnd.x,endY:boss.chargeEnd.y,width:boss.r*2,intent:boss.intent});
     }

@@ -99,13 +99,13 @@ test('closing the hangar returns to the previous pause state, including after a 
   assert.equal(s.run.paused,true);
 });
 test('camping in the exact entrance cannot indefinitely stop a normal wave or boss', () => {
-  for(const [wave,lane] of [[1,'west'],[8,'north']]){
+  for(const [wave,lane] of [[1,'north'],[8,'east']]){
     const s = createHeadlessSession(), r=s.run;
     r.wave=wave;
     Object.assign(r.world.player,s.simulation.geometry.spawn(lane));
     assert.ok(s.action('start-wave').ok);
-    for(let i=0;i<20;i++)s.step(.25);
-    const spawn=s.drainEvents().find(e=>e.type==='enemy-spawned'&&e.lane===lane);
+    for(let i=0;i<40;i++)s.step(.25);
+    const spawn=s.drainEvents().find(e=>e.type==='enemy-spawned'&&e.lane===lane&&(wave===1||e.enemyType==='boss'));
     assert.ok(spawn);
     assert.ok(s.simulation.geometry.inGate(spawn.x,spawn.y));
     assert.ok(Math.hypot(spawn.x-r.world.player.x,spawn.y-r.world.player.y)>=.45+(wave===8?.85:.45));
@@ -147,9 +147,9 @@ test('second wave names the actual entrance separately from the later warning', 
 });
 test('a structure just outside the gate leaves a path for the wider boss', () => {
   const s=createHeadlessSession(),r=s.run;r.wave=8;
-  r.world.emplacements.push({id:'gate-wall',kind:'barricade',side:'player',hp:100,r:.45,x:r.world.base.x,y:2.6});
+  r.world.emplacements.push({id:'gate-wall',kind:'barricade',side:'player',hp:100,r:.45,x:27.4,y:10.5});
   assert.ok(s.action('start-wave').ok);
-  for(let i=0;i<20;i++)s.step(.25);
+  for(let i=0;i<40;i++)s.step(.25);
   assert.ok(s.drainEvents().some(e=>e.type==='enemy-spawned'&&e.enemyType==='boss'));
 });
 test('flame uses a cone and center distance, not cannon edge targeting', () => {

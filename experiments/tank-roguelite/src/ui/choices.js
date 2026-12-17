@@ -31,7 +31,7 @@ function compositionIcons(types){
 function renderChoices(view,step){
   const {run,scoutChoices,upgradeOffers}=view;
   if(step==='scout')return `<section class="choice-section">
-    <div class="scout-lead">${icon('compass')} Выберите дополнительных врагов</div>
+    <div class="scout-lead">${icon('compass')} Выберите дополнительных врагов${run.wave===6?' · резерв в 5,8–8,8 с. Задержка при вызове сапёра на этой дороге.':''}</div>
     ${scoutChoices.map((card,i)=>`<button type="button" class="choice-card${scoutChoices[0].lane===scoutChoices[1]?.lane?(i?' pair-last':' pair-first'):''}" data-scout="${card.id}" data-lane="${card.lane}" aria-pressed="${run.choices[run.wave]===card.id}">
       <small>${icon('pin')} ${directionLabel(card.lane)}</small>
       <strong>${escape(card.title)}</strong>

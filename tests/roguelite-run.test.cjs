@@ -120,3 +120,21 @@ test('loadout totals keep defeats and distinguish a new trophy ID of the same ty
   assert.equal(flame.seconds.median,26.5);
   assert.equal(flame.charges.median,4.5);
 });
+
+test('the diagnostic intercept uses an accessible post when the road passes a building',()=>{
+  const {interceptionPost}=require('../tools/roguelite-scenes.cjs');
+  const {diagnosticSession}=require('./roguelite-fixtures.cjs');
+  for(const weaponType of ['flame','cannon']){
+    const s=diagnosticSession({arenaId:'courtyard',weaponType}),g=s.simulation.geometry;
+    const {player,base}=s.run.world,gate=g.spawn('east');
+    Object.assign(player,{x:gate.x-5,y:gate.y-2.5});
+    assert.ok(!g.positionFree(s.run,player,base.x+5,gate.y));
+    const post=interceptionPost(s,gate,false);
+    if(weaponType==='cannon')assert.equal(post,null,'stay on the clear firing line');
+    else{
+      assert.ok(g.arena.intercepts.includes(post));
+      assert.ok(g.positionFree(s.run,player,post.x,post.y));
+      assert.ok(g.path(s.run,player,post));
+    }
+  }
+});

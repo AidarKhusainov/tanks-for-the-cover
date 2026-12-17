@@ -124,9 +124,9 @@ function firstCarrier(arenaId,tactic) {
   },{seconds:60});
   return {session,battle,commonStateSha256,threshold,playerInitialAt};
 }
-function stageEast(session) {
-  const gate=session.simulation.geometry.spawn('east');
-  return move(session,{id:'east-intercept',x:gate.x-4.5,y:gate.y});
+function stageNorth(session) {
+  const gate=session.simulation.geometry.spawn('north');
+  return move(session,{id:'north-intercept',x:gate.x,y:gate.y+4.5});
 }
 function compareFirstPlacements(arenaId) {
   const variants=[];
@@ -139,25 +139,25 @@ function compareFirstPlacements(arenaId) {
       const command=placement==='point'?{type:'build',kind:'point',wreckId:body?.id||'cal:first-carrier:wreck',weaponId:gun?.id}:{type:'swap',weaponId:gun?.id,target:{kind:placement}};
       const response=current.action('workshop',{command}),preparationEvents=current.drainEvents();
       if(!response.ok){mounts.push({placement,available:false,reason:response.reason});continue;}
-      const flank=stageEast(current);
+      const flank=stageNorth(current);
       const start=current.action('start-wave');
       if(!start.ok){mounts.push({placement,available:false,reason:start.reason});continue;}
       const startTime=current.run.time,policy=createPolicy(current),battle=fight(current,()=>policy.input());
       const laneById=Object.fromEntries(battle.events.filter(e=>e.type==='enemy-spawned').map(e=>[e.enemyId,e.lane]));
-      const firstEast=battle.events.find(e=>e.type==='weapon-hit'&&e.ownerId==='player'&&laneById[e.targetId]==='east');
-      mounts.push({placement,available:true,command,connectionCost:response.cost,remainingFreeConnections:current.run.freeConnections,flankPreparationSeconds:flank.preparationSeconds,flankReached:flank.reached,firstEastHitAtBattleTime:firstEast?round(firstEast.time):null,firstEastHitInFollowupSeconds:firstEast?round(firstEast.time-startTime):null,metrics:metrics(current,[...preparationEvents,...battle.events],battle)});
+      const firstNorth=battle.events.find(e=>e.type==='weapon-hit'&&e.ownerId==='player'&&laneById[e.targetId]==='north');
+      mounts.push({placement,available:true,command,connectionCost:response.cost,remainingFreeConnections:current.run.freeConnections,flankPreparationSeconds:flank.preparationSeconds,flankReached:flank.reached,firstNorthHitAtBattleTime:firstNorth?round(firstNorth.time):null,firstNorthHitInFollowupSeconds:firstNorth?round(firstNorth.time-startTime):null,metrics:metrics(current,[...preparationEvents,...battle.events],battle)});
     }
     const firstHit=seed.battle.events.find(e=>e.type==='weapon-hit'&&e.ownerId==='player');
     variants.push({tactic,commonStateSha256:seed.commonStateSha256,playerInitialAt:seed.playerInitialAt,movementPolicy:'same active pursuit; only fire gate changes',fireCondition:tactic==='early'?'first available shot':`carrier.x >= ${seed.threshold}`,firstHitAt:firstHit?round(firstHit.time):null,death,metrics:metrics(session,seed.battle.events,seed.battle),placementControlStateSha256:sha(snapshot),placements:mounts});
   }
-  return {id:`${arenaId}:first-carrier-placement`,arenaId,seed:1,mode:'diagnostic',allInitialRunStatesEqual:new Set(variants.map(v=>v.commonStateSha256)).size===1,factor:'First compare only the player fire gate; within each resulting state change only the trophy mount via one workshop command. Same authored wave 3 tests the east approach.',variants,gap:'The isolated carrier scene omits the other wave-two enemies. This is a tactical control, not a fresh ordinary campaign.'};
+  return {id:`${arenaId}:first-carrier-placement`,arenaId,seed:1,mode:'diagnostic',allInitialRunStatesEqual:new Set(variants.map(v=>v.commonStateSha256)).size===1,factor:'First compare only the player fire gate; within each resulting state change only the trophy mount via one workshop command. Same authored wave 3 tests the north approach.',variants,gap:'The isolated carrier scene omits the other wave-two enemies. This is a tactical control, not a fresh ordinary campaign.'};
 }
 
 function compareStrategy(arenaId) {
   const first=firstCarrier(arenaId,'early'),source=first.session,gun=Object.values(source.run.weapons).find(w=>w.source),body=source.run.world.wrecks.find(w=>w.type==='heavy');
   const built=source.action('workshop',{command:{type:'build',kind:'point',wreckId:body?.id,weaponId:gun?.id}});
   if(!built.ok)return {id:`${arenaId}:strategy`,arenaId,mode:'diagnostic',error:'Cannot seed first point: '+built.reason};
-  stageEast(source);source.action('start-wave');
+  stageNorth(source);source.action('start-wave');
   const firstPolicy=createPolicy(source),third=fight(source,()=>firstPolicy.input());
   if(third.outcome!=='cleared')return {id:`${arenaId}:strategy`,arenaId,mode:'diagnostic',error:'Wave three seed did not clear',metrics:metrics(source,third.events,third)};
   if(!source.run.world.emplacements.some(p=>p.kind==='point'))return {id:`${arenaId}:strategy`,arenaId,mode:'diagnostic',error:'The first point did not survive the common wave-three seed'};

@@ -23,12 +23,12 @@ test('live vanguard precedes every heavy at the actual gate, including both scou
       Object.assign(r,{seed,wave:n,phase:'battle',choices:{4:'tesla',6:'carrier'}});
       Object.assign(w,{enemies:[],projectiles:[],waveTime:0,queue:planWave(r).queue});
       const planned=w.queue.filter(q=>['boss','heavy'].includes(q.type));
-      for(let i=0;i<60 && w.queue.some(q=>planned.includes(q));i++) s.step(.1);
+      for(let i=0;i<85 && w.queue.some(q=>planned.includes(q));i++) s.step(.1);
       for(const item of planned){
         gates.add(item.lane);
         const lead=w.enemies.find(e=>e.id===item.id);
         assert.ok(lead,arena+' wave '+n);
-        const guard=w.enemies.find(e=>e.entryLane===item.lane && e.enteredAt<lead.enteredAt && e.alive);
+        const guard=w.enemies.findLast(e=>e.columnId===item.id && e.enteredAt<lead.enteredAt && e.alive);
         assert.ok(guard,arena+' wave '+n+' '+item.id);
         assert.equal(guard.leaderId,lead.id);
         assert.ok(lead.enteredAt-guard.enteredAt<1.6);
@@ -46,15 +46,18 @@ test('a delayed gate cannot release a burst or count a dead vanguard as live cov
     for(let i=0;i<59;i++)s.step(.1);
     assert.equal(w.enemies.length,0);
     s.step(.2);
-    assert.equal(w.enemies.length,1);
-    assert.notEqual(w.enemies[0].type,'boss');
-    if(lost) w.enemies[0].alive=false;
-    for(let i=0;i<8;i++)s.step(.1);
+    assert.equal(w.enemies.length,2);
+    assert.deepEqual(w.enemies.map(e=>e.entryLane),['east','west']);
+    for(let i=0;i<40;i++)s.step(.1);
+    const guards=w.enemies.filter(e=>e.columnId);
+    assert.equal(guards.length,2);
+    if(lost)for(const e of guards)e.alive=false;
+    for(let i=0;i<10;i++)s.step(.1);
     assert.equal(w.enemies.some(e=>e.type==='boss'),!lost);
-    for(let i=0;i<20;i++)s.step(.1);
+    for(let i=0;i<10;i++)s.step(.1);
     const b=w.enemies.find(e=>e.type==='boss');
     assert.ok(b);
-    assert.equal(w.enemies.length,lost?1:2);
+    assert.equal(w.enemies.length,lost?5:7);
     assert.equal(w.queue.length,1);
     assert.ok(Math.abs(w.queue[0].at-b.enteredAt-5)<1e-6);
   }
@@ -262,12 +265,12 @@ test('after a long blockage even the rear of a column leaves the gate one at a t
   for(const n of [1,7]){
     const s=wave(n),w=s.run.world,g=s.simulation.geometry,free=g.positionFree;
     const lane=w.queue[0].lane;
-    const order=w.queue.filter(q=>q.lane===lane).map(q=>q.id);
+    const expected=w.queue.filter(q=>q.lane===lane),order=expected.map(q=>q.id);
     g.positionFree=(...args)=>w.waveTime>=9 && free(...args);
-    for(let i=0;i<130;i++)s.step(.1);
+    for(let i=0;i<145;i++)s.step(.1);
     const group=w.enemies.filter(e=>e.entryLane===lane);
     assert.deepEqual(group.map(e=>e.id),order);
-    for(let i=1;i<group.length;i++)assert.ok(group[i].enteredAt-group[i-1].enteredAt>=.5-1e-8);
+    for(let i=1;i<group.length;i++)assert.ok(group[i].enteredAt-group[i-1].enteredAt>=expected[i].gap-1e-8);
   }
 });
 
@@ -414,10 +417,10 @@ test('a sapper guard leaves a hidden shooter alone and does not replace the only
 test('a real vanguard cannot hide the barricade announced for the boss opening ram',()=>{
   for(const arena of ['fork','courtyard']){
     const s=wave(8,1,arena), w=s.run.world;
-    const block={id:'defence',kind:'barricade',x:w.base.x,y:4.8,r:.45,hp:190,side:'player'};
+    const block={id:'defence',kind:'barricade',x:24,y:10.67,r:.45,hp:190,side:'player'};
     w.emplacements.push(block);
     assert.equal(s.simulation.geometry.previewPaths(s.run,planWave(s.run)).find(p=>p.type==='boss').targetId,block.id);
-    for(let i=0;i<300;i++)s.step(1/60);
+    for(let i=0;i<900 && block.hp>100;i++)s.step(1/60);
     assert.equal(s.drainEvents().find(e=>e.type==='boss-warning')?.intent,'breach',arena);
     assert.ok(block.hp<=100,arena);
   }
@@ -440,9 +443,9 @@ test('a carrier with room to bypass a visible mine does not sprint into it',()=>
 test('the opening breach cannot extend beyond the normal charge length',()=>{
   const s=wave(8,13),w=s.run.world;
   w.emplacements.push({id:'defence',kind:'barricade',x:18,y:10.5+10.5/27,r:.45,hp:190,side:'player'});
-  for(let i=0;i<480;i++){
+  for(let i=0;i<900;i++){
     s.step(1/60);
-    for(const e of w.enemies)if(e.groupId==='vanguard')e.alive=false;
+    for(const e of w.enemies)if(e.type!=='boss')e.alive=false;
   }
   const attacks=s.drainEvents().filter(e=>e.type==='boss-warning');
   assert.ok(attacks.length);
