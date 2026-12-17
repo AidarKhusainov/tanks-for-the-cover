@@ -43,11 +43,22 @@ test('training is a separate attempt and cannot alter the normal profile or run'
  s.action('start-wave');for(let i=0;i<20;i++)s.step(.1,{});assert.ok(s.run.world.enemies.some(e=>e.kind==='enemy'&&e.alive),'training spawns actual attacking enemies');
  s.action('training-exit');assert.equal(s.run.id,old.id);assert.equal(JSON.stringify(s.profile),profile);
 });
-test('new run changes layout while retry keeps it, and journal distinguishes first actions',()=>{
+test('the first layout survives hangar changes until a result, then retry preserves the new layout',()=>{
  const s=create();const seed=s.run.seed;
  s.step(.05,{x:1,fire:true,aimX:15,aimY:13.3});
  const events=s.exportJournal().events;assert.equal(events.filter(e=>e.type==='first-movement').length,1);assert.equal(events.filter(e=>e.type==='first-shot').length,1);
- s.action('hangar');assert.equal(s.action('start-run',{arenaId:'courtyard',vehicle:'tracks',weaponType:'cannon'}).ok,true);assert.notEqual(s.run.seed,seed);
+ const enter=arenaId=>{
+  s.action('hangar');
+  assert.equal(s.action('start-run',{arenaId,vehicle:'tracks',weaponType:'cannon'}).ok,true);
+ };
+ for(const arena of ['courtyard','fork']){enter(arena);assert.equal(s.run.seed,seed);}
+ const finish=()=>{s.action('start-wave');s.run.world.base.hp=0;s.step(.02,{});assert.equal(s.run.phase,'result');};
+ finish();
+ enter('courtyard');
+ const next=s.run.seed;assert.notEqual(next,seed);
+ finish();assert.ok(s.action('retry').ok);assert.equal(s.run.seed,next);
+ s.action('hangar');assert.ok(s.action('start-run',{seed:696}).ok);
+ assert.equal(s.run.seed,696,'explicit diagnostic keys stay reproducible');
 });
 test('second and sixth waves expose future paths before carrier death and defeat explains the breach',()=>{
  const s=create();s.run.wave=2;const view=s.view();assert.equal(view.futureAttack.wave,3);assert.ok(view.futurePaths.length);
@@ -56,7 +67,7 @@ test('second and sixth waves expose future paths before carrier death and defeat
  assert.doesNotMatch(s.run.result.breach.description,/восточн|западн|северн/,'no invented direction when the source has no entrance');
 });
 test('a passive first-wave defeat identifies the actual attacking gate on both maps',()=>{
- for(const arenaId of ['fork','courtyard'])for(const [seed,lane,label] of [[1,'west',/западн/],[1000,'east',/восточн/]]){
+ for(const arenaId of ['fork','courtyard'])for(const [seed,lane,label] of [[1,'north',/северн/],[1000,'north',/северн/]]){
   const s=create({arenaId,seed});
   assert.ok(s.action('start-wave').ok);
   for(let i=0;i<600&&!s.run.result;i++)s.step(.1);

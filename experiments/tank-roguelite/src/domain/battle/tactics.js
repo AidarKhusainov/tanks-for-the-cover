@@ -13,20 +13,33 @@ function assignRoles(world) {
   const combat=world.enemies.filter(e=>active(e) && rank[e.type]);
   const sapper=world.enemies.find(e=>e.type==='sapper' && active(e) && !e.entry &&
     e.fields?.some(id=>world.mines.some(m=>m.id===id && m.charges)));
-  const strongest=group=>group.reduce((a,b)=>!a || rank[a.type]<rank[b.type]?b:a,null);
+  const strongest=group=>group.reduce((a,b)=>{
+    if(!a || rank[a.type]<rank[b.type])return b;
+    if(a.type===b.type && a.duty==='flank' && b.duty==='advance')return b;
+    return a;
+  },null);
   for(const unit of combat){
     const peers=combat.filter(e=>e.entryLane===unit.entryLane);
     // Keep a breakthrough vehicle as the formation anchor. During a call,
     // entry or recovery, delegate pressure to a mobile vehicle on this route.
-    let lead=strongest(peers);
+    // Keep an earlier patrol on its mission when the close screen joins.
+    // The patrol can still help if the actual guards have been destroyed.
+    const anchor=strongest(peers);
+    const screened=anchor.columnId && peers.some(e=>e!==anchor && e.columnId===anchor.id);
+    const patrol=screened && unit.columnId!==anchor.id && !anchor.waitingLane;
+    let lead=patrol?strongest(peers.filter(e=>e.columnId!==anchor.id)):anchor;
     const driver=strongest(peers.filter(e=>!e.radio && !e.entry && e.bossPhase!=='pause')) || lead;
-    if(unit.type==='medium' && !assault(lead)){
+    if(!patrol && unit.type==='medium' && !assault(lead)){
       const nearby=combat.filter(e=>assault(e) && distance(e,unit)<4);
       lead=nearby.find(e=>e.id===unit.leaderId) ||
         nearby.sort((a,b)=>distance(unit,a)-distance(unit,b))[0] || lead;
     }
     unit.leaderId=lead.id;
-    unit.onPoint=unit===driver && (peers.length>1 || !!unit.groupId);
+    const reinforcement=unit.duty==='flank' && unit.groupId==='escort' && combat.some(e=>e.type==='boss');
+    // A runner in each pair keeps advancing even if an earlier patrol
+    // has already supplied the lane's lead vehicle.
+    const runner=unit.type==='light' && unit.duty==='advance';
+    unit.onPoint=runner || (unit===driver && !reinforcement && (peers.length>1 || !!unit.groupId));
     unit.wing=peers.filter(e=>e.type===unit.type).indexOf(unit)%2 ? -1 : 1;
   }
   // Prefer one spare medium near the sapper and keep that assignment stable.
@@ -103,7 +116,7 @@ function formationMove(run,unit,lead,threat,geometry) {
   const sapper=run.world.enemies.find(e=>e.id===unit.supportId && active(e));
   if(!lead || unit===lead || (!sapper && (!assault(lead) || lead.entry || distance(lead,unit)>4)))return null;
   const {base}=run.world;
-  const lane=lead.sprint?.end || (['warning','charge'].includes(lead.bossPhase) && lead.chargeEnd);
+  const lane=lead.sprint?.end || lead.waitingLane || (['warning','charge'].includes(lead.bossPhase) && lead.chargeEnd);
   const reach=weaponStats(run,lead).range;
   const target=lane || (distance(lead,base)<=reach+1 && geometry.visible(run,lead,base,{excludeIds:[unit.id]}) && base) ||
     (threat && (distance(lead,threat)<=reach || sprintEnd(run,lead,threat,geometry,[unit.id])) && threat);

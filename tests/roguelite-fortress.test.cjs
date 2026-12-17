@@ -12,13 +12,15 @@ test('fortress settings and forecast match the tested formations',()=>{
   assert.deepEqual([scene().b.maxHp,spec.frontPlateHp,spec.plateHp,spec.frontalDamage,spec.sideDamage,spec.pauseMultiplier],[1800,430,180,.1,.2,2]);
   const orders=new Set();
   for(let seed=1;seed<=64;seed++){
-    const [boss,escort]=planWave({id:1,wave:8,seed,choices:{}}).groups;
+    const {groups}=planWave({id:1,wave:8,seed,choices:{}});
+    const boss=groups.find(g=>g.id==='boss'),escort=groups.find(g=>g.whileBossAlive);
     assert.notEqual(escort.lane,boss.lane);
     assert.equal(escort.firstDelay,5);
     assert.equal(escort.interval,5);
-    orders.add(escort.types.join('/'));
+    assert.deepEqual(escort.types,['light','light','medium']);
+    orders.add(escort.lane+'/'+escort.otherLane);
   }
-  assert.deepEqual(orders,new Set(['light/medium/light','light/light/medium']));
+  assert.deepEqual(orders,new Set(['north/west','west/north']));
 });
 function scene(){
   const r=makeRun(),w=r.world,g=makeGeometry(),events=[];

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#101724">
-<meta name="roguelite-build" content="ff27f2ca4331">
+<meta name="roguelite-build" content="37190e3540a6">
 <title>Танчики — Трофейная оборона</title>
 <style>
 *{box-sizing:border-box}
@@ -772,51 +772,46 @@ module.exports={ECONOMY,DEFENSES,ARMOR};
 },
 "content/waves.js":function(module,exports,require){
 'use strict';
-// Each entry is one authored group. Times are seconds since the wave began.
-const boss={id:'boss',lane:'north',start:2,interval:0,types:['boss']};
-const escortInterval=5;
-const escort={id:'escort',lane:'east',start:boss.start+escortInterval,interval:escortInterval,
-  types:['medium','light','light'],whileBossAlive:true};
+// Times are the earliest starts of physical entry. A column's guard count
+// includes only its immediate screen, never a previous patrol on that road.
+const boss={id:'boss',lane:'east',start:5.5,types:['boss'],guards:2};
+const escort={id:'escort',lane:'north',otherLane:'west',start:boss.start+5,interval:5,
+  firstDelay:5,types:['light','light','medium'],whileBossAlive:true,limit:2};
 const WAVES=[
- [{id:'first',lane:'west',start:1,interval:1.35,types:['light','light','medium','light']}],
- // Two roster groups share the same approach.
- [{id:'trophy',lane:'west',start:2.1,interval:0,types:['heavy:flame']},
-  {id:'escort',lane:'west',start:1,interval:.55,types:['light','medium']}],
- [{id:'main',lane:'east',start:1,interval:1.7,types:['light','medium','light','medium']},
-  {id:'small',lane:'west',start:3.8,interval:2.1,types:['medium','light']}],
- [{id:'common',lane:'north',start:3,interval:.6,types:['medium','heavy']}],
- // On the longer approaches, bring the patrol and late flanks in sooner.
- [{id:'breather',lane:'east',start:.5,interval:1.8,types:['medium','light','medium']},
-  {id:'side',lane:'west',start:3.5,interval:0,types:['light']}],
- [{id:'common',lane:'east',start:2,interval:2,types:['medium','light']},
-  {id:'pressure',lane:'north',start:3.5,interval:2.5,types:['medium','light']}],
- [{id:'pressure',lane:'north',start:.5,interval:2.2,types:['medium','heavy','light','medium'],offsets:[0,.55,4.4,6.6]},
-  {id:'flank',lane:'east',start:2,interval:2.3,types:['medium','light']},
-  {id:'rear',lane:'west',start:4,interval:2.2,types:['light','medium']}],
- [boss,escort]
+ [{id:'first',flankers:[0,2],lane:'north',start:.5,offsets:[0,1,4,5],types:['light','medium','light','light']}],
+ [{id:'escort',lane:'east',start:.5,interval:.8,types:['light','medium']},
+  {id:'trophy',lane:'east',start:1.9,types:['heavy:flame'],guards:2},
+  {id:'diversion',flankers:[],lane:'west',start:3.8,types:['light']}],
+ [{id:'main',lane:'west',start:.5,interval:1.1,types:['light','medium']},
+  {id:'small',lane:'north',start:3.7,interval:1.1,types:['medium','light']},
+  {id:'reserve',lane:'west',start:6,types:['medium']}],
+ [{id:'common',lane:'north',start:4.5,interval:.6,types:['medium','heavy'],guards:1}],
+ [{id:'patrol',lane:'east',start:.5,interval:1,types:['light','medium']},
+  {id:'reserve',lane:'east',start:4.5,interval:1.1,types:['medium','light'],
+   trigger:{kind:'clear',rest:2.5,deadline:8}}],
+ [{id:'scout',lane:'east',start:.5,types:['medium']},
+  {id:'diversion',flankers:[],lane:'west',start:1.4,types:['light']},
+  {id:'pressure',lane:'north',start:6.6,interval:1,types:['light','medium']}],
+ [{id:'pressure',lane:'west',start:.5,offsets:[0,.6,3.6],types:['medium','heavy','light'],guards:1},
+  {id:'flank',lane:'east',start:2.1,interval:1,types:['light','medium']},
+  {id:'rear',lane:'north',start:5.2,interval:1,types:['light','medium']},
+  {id:'reserve',lane:'west',start:5.1,types:['medium']}],
+ [{id:'vanguard',lane:'east',start:.5,interval:1.1,types:['light','medium']},
+  {id:'flank',lane:'west',start:1.5,interval:1.2,types:['light','medium']},
+  {id:'guard',lane:'east',start:3.6,interval:.9,types:['light','medium']},boss,escort]
 ];
-// The alternate waves redistribute pressure without extra enemies or payouts.
-const ALTERNATE_WAVES={
- 5:[{id:'side',lane:'west',start:.5,interval:1.8,types:['light','medium']},
-    {id:'breather',lane:'east',start:2.5,interval:2.5,types:['medium','light']}],
- 7:[{id:'pressure',lane:'north',start:.5,interval:2,types:['light','heavy','medium','medium'],offsets:[0,.55,4,6]},
-    {id:'rear',lane:'west',start:2,interval:2.4,types:['medium','light']},
-    {id:'flank',lane:'east',start:4,interval:2,types:['light','medium']}],
- 8:[boss,{...escort,lane:'west',types:['light','light','medium']}]
-};
+const minePassage={kind:'passage',deadline:8.8};
 const SCOUTING={
- 4:[{id:'scrap',title:'Колонна снабжения',lane:'west',types:['light','light','light','light','light'],risk:'Больше быстрых целей',reward:'5 лома за лёгкие танки',start:1,interval:1.6},
-    {id:'tesla',title:'Носитель Теслы',lane:'west',types:['light','heavy:tesla'],risk:'Цепной разряд и тяжёлый корпус',reward:'Один ствол Теслы и шанс на шасси',start:1,interval:.55}],
- 6:[{id:'raid',title:'Короткий налёт',lane:'west',types:['light','light','light','light'],risk:'Быстрая смена фланга',reward:'4 лома за лёгкие танки',start:1,interval:1.5},
-    {id:'carrier',title:'Второй огнемёт',lane:'west',types:['medium','heavy:flame'],risk:'Своя точка может добить носителя до выбранного места',reward:'Ещё один огнемёт и шанс на вторую точку',start:1,interval:.55}]
+ 4:[{id:'scrap',flankers:[0,2],title:'Колонна снабжения',lane:'east',types:['light','light','light','light','light'],
+     risk:'Две пары и пятый лёгкий в 6 с',reward:'5 лома за лёгкие танки',start:.5,offsets:[0,1,2.7,3.7,5.5]},
+    {id:'tesla',title:'Носитель Теслы',lane:'east',types:['light','heavy:tesla'],guards:1,
+     risk:'За лёгким идёт тяж с цепным разрядом',reward:'Один ствол Теслы и шанс на шасси',start:.5,interval:.8}],
+ 6:[{id:'raid',flankers:[0],title:'Короткий налёт',lane:'east',types:['light','light','light','light'],
+     risk:'Две пары с паузой 1,4 с',reward:'4 лома за лёгкие танки',start:5.8,offsets:[0,1,2.4,3.4],trigger:minePassage},
+    {id:'carrier',title:'Второй огнемёт',lane:'east',types:['medium','heavy:flame'],guards:1,
+     risk:'За средним идёт огнемётный тяж',reward:'Ещё один огнемёт и шанс на вторую точку',start:5.8,interval:.6,trigger:minePassage}]
 };
-const ALTERNATE_SCOUTING={
- 4:[{...SCOUTING[4][0],lane:'east',interval:1.3,risk:'Пять лёгких идут плотной колонной'},
-    {...SCOUTING[4][1],types:['medium','heavy:tesla'],risk:'Носителя прикрывает средний танк'}],
- 6:[{...SCOUTING[6][0],interval:1.8,risk:'Лёгкие обходят с флангов, ведущий идёт к штабу'},
-    {...SCOUTING[6][1],types:['light','heavy:flame'],risk:'Лёгкий танк преследует вас, пока тяж идёт к штабу'}]
-};
-module.exports={WAVES,ALTERNATE_WAVES,SCOUTING,ALTERNATE_SCOUTING};
+module.exports={WAVES,SCOUTING};
 
 },
 "domain/run/state.js":function(module,exports,require){
@@ -839,73 +834,59 @@ module.exports={createRun};
 },
 "domain/run/waves.js":function(module,exports,require){
 'use strict';
-const {WAVES,ALTERNATE_WAVES,SCOUTING,ALTERNATE_SCOUTING}=require('../../content/waves.js');
+const {WAVES,SCOUTING}=require('../../content/waves.js');
 function random(seed){let n=Number(seed)>>>0;return()=>{n=(Math.imul(n,1664525)+1013904223)>>>0;return n/4294967296;};}
 
-// One permutation per wave keeps simultaneous groups apart. Both the tutorial
-// and its mirrored playtest use authored entrances for repeatable comparisons.
-const orders=[
- ['west','east','north'],['west','north','east'],
- ['east','west','north'],['east','north','west'],
- ['north','east','west'],['north','west','east']
-];
+// Separate draws from the upgrade deck. The paired test keys mirror only
+// the two long streets; the short northern approach never swaps places.
+const MIRROR_KEY=696;
+function automaticSeed(profile,draw){
+ if(!Object.keys(profile.records).length)return 1;
+ const seed=draw();
+ return seed===MIRROR_KEY?seed+1:seed;
+}
 function layout(seed){
  const rng=random(seed);
- rng(); // Preserve existing formation and scouting draws after the old east/west flip.
- const pattern={
-  firstScout:rng()>.5,
-  splitPatrol:rng()<.5,
-  westEscort:rng()<.5,
-  westFirst:rng()>.5,
-  secondScout:rng()>.5
- };
- pattern.lanes=WAVES.map(()=>{
-  const [west,east,north]=orders[seed===1?0:seed===696?2:Math.floor(rng()*orders.length)];
-  return {west,east,north};
- });
- return pattern;
+ rng(); // Mix adjacent keys before drawing the three-way timing variant.
+ if(seed===1 || seed===MIRROR_KEY)return {mirror:seed===MIRROR_KEY,delay:3.8};
+ return {delay:[3.6,3.8,4.2][Math.floor(rng()*3)],northReserve:rng()<.5,
+  eastReserve:rng()<.5,westEscort:rng()<.5};
 }
-function place(group,lanes){
- return {...group,lane:lanes[group.lane],types:group.types.slice()};
+function place(group,pattern){
+ const lane=id=>pattern.mirror?({west:'east',east:'west',north:'north'})[id]:id;
+ return {...group,lane:lane(group.lane),types:group.types.slice(),
+  ...(group.otherLane?{otherLane:lane(group.otherLane)}:{})};
 }
 function formations(wave,pattern){
- const alternate={5:pattern.splitPatrol,7:pattern.westFirst,8:pattern.westEscort};
- const groups=alternate[wave]?ALTERNATE_WAVES[wave]:WAVES[wave-1];
- const placed=groups.map(g=>place(g,pattern.lanes[wave-1]));
- const escort=placed.find(g=>g.whileBossAlive);
- if(escort){
-  const boss=placed.find(g=>g.id==='boss');
-  // Move the first escort to the boss gate. The loop continues with the next unit.
-  const first=escort.types.shift();
-  escort.types.push(first);
-  escort.firstDelay=escort.start-boss.start;
-  placed.push({id:'vanguard',lane:boss.lane,start:boss.start-.6,interval:0,types:[first]});
- }
- return placed;
+ const groups=WAVES[wave-1].map(g=>place(g,pattern));
+ const reserve=groups.find(g=>g.id==='reserve');
+ if(wave===2)groups.find(g=>g.id==='diversion').start=pattern.delay;
+ if(wave===3 && pattern.northReserve)Object.assign(reserve,{lane:'north',start:8.5});
+ if(wave===7 && pattern.eastReserve)reserve.lane='east';
+ if(wave===8 && pattern.westEscort)Object.assign(groups.find(g=>g.whileBossAlive),{lane:'west',otherLane:'north'});
+ return groups;
 }
 function scoutChoices(run,pattern=layout(run.seed)){
- const alternate=run.wave===4?pattern.firstScout:pattern.secondScout;
- const cards=(alternate?ALTERNATE_SCOUTING:SCOUTING)[run.wave]||[];
- return cards.map(group=>{
-  const card=place(group,pattern.lanes[run.wave-1]);
+ return (SCOUTING[run.wave]||[]).map(group=>{
+  const card=place(group,pattern);
   return {...card,gate:card.lane,composition:card.types.map(type=>type.replace(':',' / ')).join(', ')};
  });
 }
 function upgradeOrder(run){const order=['turret','acceleration','range','opening-shot','retarget','barricade'],rng=random(run.seed);for(let i=order.length-1;i>0;i--){const j=Math.floor(rng()*(i+1));[order[i],order[j]]=[order[j],order[i]];}return order;}
-function warning(wave,pattern){
+function warning(wave,pattern,groups){
  const side={west:'запад',east:'восток',north:'север'};
  if(wave===2){
-  const [main,small]=formations(3,pattern);
-  return `Третья волна: основной отряд — ${side[main.lane]}, малый — ${side[small.lane]}`;
+  const [main,small,reserve]=formations(3,pattern);
+  return `Третья волна: основной отряд — ${side[main.lane]}, малый — ${side[small.lane]}. Резерв — ${side[reserve.lane]}.`;
  }
+ if(wave===5)return 'Второй заход через 2,5 с после зачистки и последних снарядов противника, в пределах 4,5–8 с.';
  if(wave===6){
-  const [first,second,third]=formations(7,pattern).map(g=>side[g.lane]);
-  return `Седьмая волна: ${first}, затем ${second} и ${third}`;
+  const [first,second,third,reserve]=formations(7,pattern).map(g=>side[g.lane]);
+  return `Седьмая волна: ${first}, затем ${second} и ${third}. Резерв — ${reserve}.`;
  }
  if(wave===8){
-  const [boss,escort]=formations(8,pattern);
-  const first=escort.firstDelay===escort.interval?'':` через ${escort.firstDelay} с после выхода босса, затем`;
-  return `Авангард и Сверхтяж — ${side[boss.lane]}. Сопровождение — ${side[escort.lane]},${first} каждые ${escort.interval} с, пока жив сверхтяж.`;
+  const boss=groups.find(g=>g.id==='boss'),escort=groups.find(g=>g.whileBossAlive);
+  return `После шести машин Сверхтяж — ${side[boss.lane]}. Поддержка — ${side[escort.lane]} и ${side[escort.otherLane]} по очереди, не чаще раза в ${escort.interval} с, если осталось меньше двух бойцов.`;
  }
  return '';
 }
@@ -914,27 +895,51 @@ function planWave(run){
  const pattern=layout(run.seed),groups=formations(run.wave,pattern);
  const selected=scoutChoices(run,pattern).find(g=>g.id===run.choices[run.wave]);
  if(selected)groups.push({...selected,id:'scout-'+selected.id});
- // A repeating group only needs one pending spawn, including when a gate is blocked.
- const queue=groups.flatMap(g=>(g.whileBossAlive?g.types.slice(0,1):g.types).map((entry,i)=>{const [type,weaponType='cannon']=entry.split(':');return{
-  id:`${run.id}:${run.wave}:${g.id}:${i}`,groupId:g.id,at:g.start+(g.offsets?.[i]??i*g.interval),lane:g.lane,type,weaponType,carrier:entry.includes(':'),
-  ...(g.whileBossAlive?{escort:{firstDelay:g.firstDelay,interval:g.interval,types:g.types,index:0}}:{})
- };})).sort((a,b)=>a.at-b.at||a.id.localeCompare(b.id));
- // The lane connects the split rosters of waves 2 and 8. Track actual
- // departures separately from the immutable scheduled times in the journal.
- const lastByLane=new Map();
- for(const item of queue){
-  const previous=lastByLane.get(item.lane);
-  if(previous)item.after=previous.id;
-  lastByLane.set(item.lane,item);
-  if(item.type==='heavy'||item.type==='boss'){
-   for(const guard of queue){
-    if(guard.lane===item.lane && guard.at<=item.at)guard.columnId=item.id;
+ const queue=[];
+ for(const g of groups){
+  for(const [i,entry] of g.types.entries()){
+   const [type,weaponType='cannon']=entry.split(':');
+   const at=Number((g.start+(g.offsets?.[i]??i*(g.interval||0))).toFixed(2));
+   const item={id:`${run.id}:${run.wave}:${g.id}:${i}`,groupId:g.id,at,lane:g.lane,type,weaponType,carrier:entry.includes(':')};
+   // The author marks flankers in larger groups. In a mixed pair the
+   // light normally distracts while the slower vehicle presses towards HQ.
+   const flanker=type==='light' && (g.flankers?.includes(i)??true);
+   item.duty=flanker?'flank':'advance';
+   if(g.trigger && i===0)item.trigger=g.trigger;
+   if(g.whileBossAlive){
+    item.escort={firstDelay:g.firstDelay,interval:g.interval,types:g.types,lanes:[g.lane,g.otherLane],limit:g.limit,index:0};
+    queue.push(item);
+    break;
    }
+   queue.push(item);
   }
  }
- return{wave:run.wave,groups,queue,warning:warning(run.wave,pattern)};
+ queue.sort((a,b)=>a.at-b.at||a.id.localeCompare(b.id));
+ const lanes=new Map();
+ for(const item of queue){
+  if(item.escort)continue;
+  if(!lanes.has(item.lane))lanes.set(item.lane,[]);
+  const lane=lanes.get(item.lane),previous=lane.at(-1);
+  if(previous){
+   item.after=previous.id;
+   // Event reserves use their own clock. They still cannot pass an
+   // unentered predecessor or occupy an already reserved footprint.
+   item.gap=item.trigger?0:item.at-previous.at;
+  }
+  if(item.type==='heavy'||item.type==='boss'){
+   const {guards}=groups.find(g=>g.id===item.groupId);
+   item.columnId=item.id;
+   item.duty='breakthrough';
+   for(const guard of lane.slice(-guards)){
+    guard.columnId=item.id;
+    if(guard.type==='medium')guard.duty='screen';
+   }
+  }
+  lane.push(item);
+ }
+ return{wave:run.wave,groups,queue,warning:warning(run.wave,pattern,groups)};
 }
-module.exports={planWave,scoutChoices,upgradeOrder,random};
+module.exports={automaticSeed,planWave,scoutChoices,upgradeOrder,random};
 
 },
 "domain/run/equipment.js":function(module,exports,require){
@@ -1794,20 +1799,33 @@ function assignRoles(world) {
   const combat=world.enemies.filter(e=>active(e) && rank[e.type]);
   const sapper=world.enemies.find(e=>e.type==='sapper' && active(e) && !e.entry &&
     e.fields?.some(id=>world.mines.some(m=>m.id===id && m.charges)));
-  const strongest=group=>group.reduce((a,b)=>!a || rank[a.type]<rank[b.type]?b:a,null);
+  const strongest=group=>group.reduce((a,b)=>{
+    if(!a || rank[a.type]<rank[b.type])return b;
+    if(a.type===b.type && a.duty==='flank' && b.duty==='advance')return b;
+    return a;
+  },null);
   for(const unit of combat){
     const peers=combat.filter(e=>e.entryLane===unit.entryLane);
     // Keep a breakthrough vehicle as the formation anchor. During a call,
     // entry or recovery, delegate pressure to a mobile vehicle on this route.
-    let lead=strongest(peers);
+    // Keep an earlier patrol on its mission when the close screen joins.
+    // The patrol can still help if the actual guards have been destroyed.
+    const anchor=strongest(peers);
+    const screened=anchor.columnId && peers.some(e=>e!==anchor && e.columnId===anchor.id);
+    const patrol=screened && unit.columnId!==anchor.id && !anchor.waitingLane;
+    let lead=patrol?strongest(peers.filter(e=>e.columnId!==anchor.id)):anchor;
     const driver=strongest(peers.filter(e=>!e.radio && !e.entry && e.bossPhase!=='pause')) || lead;
-    if(unit.type==='medium' && !assault(lead)){
+    if(!patrol && unit.type==='medium' && !assault(lead)){
       const nearby=combat.filter(e=>assault(e) && distance(e,unit)<4);
       lead=nearby.find(e=>e.id===unit.leaderId) ||
         nearby.sort((a,b)=>distance(unit,a)-distance(unit,b))[0] || lead;
     }
     unit.leaderId=lead.id;
-    unit.onPoint=unit===driver && (peers.length>1 || !!unit.groupId);
+    const reinforcement=unit.duty==='flank' && unit.groupId==='escort' && combat.some(e=>e.type==='boss');
+    // A runner in each pair keeps advancing even if an earlier patrol
+    // has already supplied the lane's lead vehicle.
+    const runner=unit.type==='light' && unit.duty==='advance';
+    unit.onPoint=runner || (unit===driver && !reinforcement && (peers.length>1 || !!unit.groupId));
     unit.wing=peers.filter(e=>e.type===unit.type).indexOf(unit)%2 ? -1 : 1;
   }
   // Prefer one spare medium near the sapper and keep that assignment stable.
@@ -1884,7 +1902,7 @@ function formationMove(run,unit,lead,threat,geometry) {
   const sapper=run.world.enemies.find(e=>e.id===unit.supportId && active(e));
   if(!lead || unit===lead || (!sapper && (!assault(lead) || lead.entry || distance(lead,unit)>4)))return null;
   const {base}=run.world;
-  const lane=lead.sprint?.end || (['warning','charge'].includes(lead.bossPhase) && lead.chargeEnd);
+  const lane=lead.sprint?.end || lead.waitingLane || (['warning','charge'].includes(lead.bossPhase) && lead.chargeEnd);
   const reach=weaponStats(run,lead).range;
   const target=lane || (distance(lead,base)<=reach+1 && geometry.visible(run,lead,base,{excludeIds:[unit.id]}) && base) ||
     (threat && (distance(lead,threat)<=reach || sprintEnd(run,lead,threat,geometry,[unit.id])) && threat);
@@ -2570,12 +2588,15 @@ function forecast(run,boss,geometry) {
   const mined=end=>mines.some(m=>canStopBoss(m,boss) &&
     segmentDistance(boss,end,m)<=mineReach(m,boss)+1e-8);
   const tankFirst=current.hit===player && !mined(current.end);
-  const beyond=tankFirst?sweep(run,boss,boss.chargeEnd,geometry,[player.id]):current;
+  const beyond=current.hit===player?sweep(run,boss,boss.chargeEnd,geometry,[player.id]):current;
+  // Launch eligibility and contact damage are separate. A friendly hull
+  // behind the player can still move away during the warning.
+  const blockedByAlly=boss.bossPhase==='warning' && beyond.hit?.kind==='enemy';
   const tankDamage=tankFirst?impactOnTank(boss,current.end):spec.tankDamage;
   const lethalTank=tankFirst && player.hp<=tankDamage;
   const {end,hit}=lethalTank?beyond:current;
   const full=point=>distance(boss.chargeStart,point)>=spec.runUp;
-  return {kind:mined(end)?'mine':hit?.kind||'lane-end', end, lethalTank, tankDamage,
+  return {kind:mined(end)?'mine':hit?.kind||'lane-end', end, lethalTank, tankDamage, blockedByAlly,
     baseBehind:tankFirst && beyond.hit===run.world.base && !mined(beyond.end) && full(beyond.end),
     damage:full(end)?spec.structureDamage:0};
 }
@@ -2603,7 +2624,37 @@ function drive(run,boss,destination,dt,geometry,emit,reverse=false) {
   return {hit};
 }
 
+// Do not announce a charge into a friendly hull, even on a fallback
+// route that ignored moving vehicles. Show the lane to the screen first.
+function yieldToAlly(run,boss,end,geometry) {
+  const {hit}=sweep(run,boss,end,geometry,[run.world.player.id]);
+  if(hit?.kind!=='enemy')return false;
+  boss.waitingLane=end;
+  boss.retry=.25;
+  // Give the screen a stable line to clear. If the driver and its
+  // guard sidestep together, they can block each other all the way to HQ.
+  boss.waitingSince??=run.world.time;
+  if(run.world.time-boss.waitingSince<.85)return true;
+  const heading=bearing(boss,end);
+  const cross=(hit.y-boss.y)*Math.cos(heading)-(hit.x-boss.x)*Math.sin(heading);
+  const away=cross>=0?-1:1;
+  for(const turn of [0,away*.85,away*1.35,-away*1.35]){
+    const next=point(boss,heading+turn,1.25);
+    if(geometry.segmentFree(run,boss,boss,next)){
+      boss.waypoint=next;
+      boss.waitingSince=null;
+      break;
+    }
+  }
+  return true;
+}
+
 function beginWarning(run,boss,end,intent,geometry,emit) {
+  if(yieldToAlly(run,boss,end,geometry))return;
+  boss.waitingLane=null;
+  boss.waitingSince=null;
+  boss.probed=true;
+  boss.firedBeforeRam=false;
   const phaseTime=spec.warningSeconds-(boss.stage-1)*.15;
   const a=bearing(boss,end);
   Object.assign(boss,{bossPhase:'warning',phaseTime,intent,chargeStart:{x:boss.x,y:boss.y},
@@ -2677,12 +2728,28 @@ function aimGun(run,boss,dt,geometry,emit) {
   observe(run,boss,geometry);
   const turret=threateningPoint(run,boss,geometry);
   const direct=aim && {...aim,id:base.id,kind:'base'};
-  const target=finish?direct:siege || turret || (visible?player:null) || direct;
+  const inLane=visible && segmentDistance(boss,base,player)<=boss.r+player.r;
+  // Even the end of a reload belongs to the first shot of this approach.
+  // A tank that stays in the lane must still get a separate ram warning.
+  const suppress=boss.stage===2 && inLane && !disabled && !boss.firedBeforeRam;
+  // In the last third take the open line instead of starting another
+  // non-lethal lock. There is no new wind-up during committed actions.
+  if(boss.stage===3 && !disabled && !boss.gunLock && !finish && boss.bossPhase==='move' &&
+     !(run.world.time<boss.nextRam) && !(boss.retry>0)){
+    const lane=sweep(run,boss,base,geometry,[player.id]);
+    const d=distance(boss,lane.end);
+    if(lane.hit===base && d>=spec.runUp && d<spec.chargeLength-.05){
+      boss.waypoint=null;
+      beginWarning(run,boss,point(boss,bearing(boss,base),Math.min(spec.chargeLength,distance(boss,base))),'ram',geometry,emit);
+      return true;
+    }
+  }
+  const target=finish?direct:suppress?player:siege || turret || (visible?player:null) || direct;
   if (disabled) boss.gunLock=null;
   const sight=boss.gunLock||target||base;
   const aligned=turn(boss,'angle',bearing(boss,sight),vehicle.turretTurnRate*dt);
   if (!aligned || disabled || boss.cooldown>0) {
-    return !disabled && finish && !boss.gunLock;
+    return !disabled && (finish || suppress) && !boss.gunLock;
   }
   if (!boss.gunLock && target) {
     boss.gunLock={x:target.x,y:target.y,time:spec.lockSeconds,kind:target.kind};
@@ -2690,7 +2757,13 @@ function aimGun(run,boss,dt,geometry,emit) {
   } else if (boss.gunLock) {
     boss.gunLock.time-=dt;
     if (boss.gunLock.time<=1e-8) {
+      const end=point(boss,bearing(boss,boss.gunLock),gun.range);
+      if(geometry.raycast(run,boss,end)?.kind==='enemy'){
+        boss.gunLock=null;
+        return;
+      }
       fireWeapon(run,boss,boss.gunLock,geometry,emit);
+      if(boss.gunLock.kind==='player' && boss.stage===2)boss.firedBeforeRam=true;
       boss.cooldown-=.35*(boss.stage-1);
       boss.nextRam=run.world.time+.45;
       boss.gunLock=null;
@@ -2732,6 +2805,7 @@ function steer(run,boss,dt,geometry,emit) {
 // Prefer a real impact over a probe, flank or detour. The turret handles the player.
 function plan(run,boss,geometry,emit) {
   const {base,player}=run.world;
+  boss.waitingLane=null;
   const close=gap(boss,base)-boss.r<spec.runUp+.1;
   const direct=sweep(run,boss,base,geometry,[player.id]);
   const travel=distance(boss,direct.end);
@@ -2739,11 +2813,10 @@ function plan(run,boss,geometry,emit) {
       ['base','barricade','wreck','point'].includes(direct.hit?.kind)){
     boss.stopReason=null;
     boss.siegeTarget=null;
-    boss.probed=true;
     const goal=direct.hit===base?'ram':'breach';
     return beginWarning(run,boss,point(boss,bearing(boss,base),Math.min(spec.chargeLength,distance(boss,base))),goal,geometry,emit);
   }
-  if (close && (boss.intent==='corner' || boss.siegeTarget) && canReachTarget(run,boss,base,geometry)) {
+  if (close && (boss.stage===3 || boss.intent==='corner' || boss.siegeTarget) && canReachTarget(run,boss,base,geometry)) {
     // At a bend there may be no straight run-up even after reversing.
     // Stay exposed and fire normal, interceptable shells into the opening.
     boss.siegeTarget=base.id;
@@ -2772,7 +2845,6 @@ function plan(run,boss,geometry,emit) {
         boss.openingTarget=target.id;
         return;
       }
-      boss.probed=true;
       return beginWarning(run,boss,point(boss,heading,Math.min(d,spec.chargeLength)),'breach',geometry,emit);
     }
   }
@@ -2806,7 +2878,6 @@ function plan(run,boss,geometry,emit) {
   }
   let length=spec.chargeLength;
   if (initial) {
-    boss.probed=true;
     length=4;
     intent='advance';
   }
@@ -2857,6 +2928,10 @@ function advanceBoss(run,boss,dt,geometry,emit) {
     boss.phaseTime=Math.max(0,boss.phaseTime-dt);
     boss.threat=forecast(run,boss,geometry);
     if (!boss.phaseTime && aligned) {
+      if(yieldToAlly(run,boss,boss.chargeEnd,geometry)){
+        boss.bossPhase='move';
+        return;
+      }
       boss.bossPhase='charge';boss.gunLock=null;
       emit('boss-charge',{enemyId:boss.id,x:boss.x,y:boss.y,endX:boss.chargeEnd.x,endY:boss.chargeEnd.y,width:boss.r*2,intent:boss.intent});
     }
@@ -3001,6 +3076,26 @@ function stepSapper(run,actor,dt,geometry,emit) {
   applyDamage(run,actor,spec.cost,{ownerId:'player',mountId:mine.id,weaponId:null,weaponType:'mine',side:'player'},geometry,emit);
 }
 
+// A reserve only waits on reports from its own road. Check the lead
+// vehicle's approach against the known fields, never against hidden mines.
+function reportedMines(run,item) {
+  const w=run.world;
+  const caller=w.enemies.find(e=>e.entryLane===item.lane && e.radio && e.alive);
+  const sapper=w.enemies.find(e=>e.entryLane===item.lane && e.type==='sapper' && e.alive && e.hp>0)
+    || w.queue.find(q=>q.lane===item.lane && q.type==='sapper');
+  const reported=caller?.radio.fields || sapper?.fields;
+  return reported ? w.mines.filter(m=>m.charges && reported.includes(m.id)) : [];
+}
+
+function clearPassage(run,lead,lip,fields,geometry) {
+  if(!geometry.segmentFree(run,lead,lip,lead))return false;
+  const route=geometry.path(run,lead,run.world.base);
+  if(!route)return false;
+  const points=[lip,lead,...route];
+  return !fields.some(m=>points.some((p,i)=>i>0 &&
+    segmentDistance(points[i-1],p,m)<=mineReach(m,lead)+1e-8));
+}
+
 function releaseSupport(world,emit) {
   if (world.enemies.some(e=>e.type!=='sapper') || world.queue.some(q=>q.type!=='sapper')) return;
   for (const actor of world.enemies) leave(actor,emit);
@@ -3008,7 +3103,7 @@ function releaseSupport(world,emit) {
   world.queue=[];
 }
 
-module.exports={spottedFields,callForSapper,resolveCalls,stepSapper,releaseSupport};
+module.exports={spottedFields,callForSapper,resolveCalls,stepSapper,releaseSupport,reportedMines,clearPassage};
 
 },
 "domain/battle/simulation.js":function(module,exports,require){
@@ -3022,7 +3117,7 @@ const { assignRoles } = require('./tactics.js');
 const { stepEnemy } = require('./targets.js');
 const { stepBoss, pauseBoss } = require('./boss.js');
 const { stepMines } = require('./defenses.js');
-const { callForSapper, resolveCalls, stepSapper, releaseSupport } = require('./sapper.js');
+const { callForSapper, resolveCalls, stepSapper, releaseSupport, reportedMines, clearPassage } = require('./sapper.js');
 
 function updateTimers(run, dt) {
   run.world.time += dt;
@@ -3039,18 +3134,24 @@ function updateTimers(run, dt) {
 
 // Speed through the short approach, in map units per second.
 const ENTRY_SPEED = 4;
-function beginEntry(run, enemy, item, geometry, due) {
-  const gate = geometry.arena?.gates?.[item.lane];
-  if (!gate) return geometry.positionFree(run, enemy, enemy.x, enemy.y);
+function entryLine(enemy,item,geometry) {
+  const gate = geometry.arena.gates[item.lane];
   const axis = item.lane === 'north' ? 'y' : 'x';
   const across = axis === 'y' ? 'x' : 'y';
   const sign = item.lane === 'east' ? -1 : 1;
   const edge = sign < 0 ? geometry.arena.width : 0;
   const lip = edge + sign * enemy.r;
   const halfWidth = (across === 'x' ? gate.w : gate.h) / 2;
-  const closeOrder = item.after && item.columnId;
+  return {axis,across,sign,edge,lip,halfWidth,gate};
+}
+
+function beginEntry(run, enemy, item, geometry, due) {
+  if (!geometry.arena?.gates?.[item.lane]) return geometry.positionFree(run, enemy, enemy.x, enemy.y);
+  const {axis,across,sign,edge,lip,halfWidth,gate}=entryLine(enemy,item,geometry);
+  const closeOrder = !!item.after;
   const waiting = run.world.waveTime - due < (closeOrder ? .35 : 1);
-  const slots = waiting ? [gate[across]] : geometry.entrySlots(run, enemy, axis, lip, gate[across], halfWidth);
+  const slots = [item.passageSlot ?? gate[across]];
+  if(!waiting)slots.push(...geometry.entrySlots(run,enemy,axis,lip,gate[across],halfWidth));
 
   // Reserve only the first whole footprint, never the road in front of it.
   // An occupied entrance may use a side lane, but cannot spawn behind a blocker.
@@ -3097,12 +3198,44 @@ function driveIn(run, enemy, dt, geometry, emit) {
   }
 }
 
+// Record the decision separately from entering the gate. A late clear
+// shortens the break, but a blocked lane never overrides collision checks.
+function releaseReserve(run,geometry,emit) {
+  const w=run.world, item=w.queue.find(q=>q.trigger && q.readyAt==null);
+  if(!item)return;
+  const {kind,deadline,rest}=item.trigger;
+  if(w.waveTime+1e-8>=deadline)item.readyAt=deadline;
+  else if(kind==='clear'){
+    if(w.queue.some(q=>q.groupId==='patrol') || w.enemies.some(e=>e.alive && e.hp>0) ||
+       w.projectiles.some(p=>p.source.side==='enemy'))return;
+    item.readyAt=Math.min(deadline,Math.max(item.at,w.waveTime+rest));
+  } else {
+    if(w.waveTime+1e-8<item.at)return;
+    const fields=reportedMines(run,item);
+    if(fields.length){
+      const lead={...geometry.spawn(item.lane),id:item.id,type:item.type,r:ENEMIES[item.type].r};
+      const {axis,across,lip,gate,halfWidth}=entryLine(lead,item,geometry);
+      const slot=geometry.entrySlots(run,lead,axis,lip,gate[across],halfWidth).find(value=>{
+        const start={...lead,[across]:value};
+        return clearPassage(run,start,{...start,[axis]:lip},fields,geometry);
+      });
+      if(slot==null)return;
+      // The followers use the same reported opening, with normal physical
+      // fallback if another hull blocks it by the time they reach the gate.
+      for(const q of w.queue)if(q.groupId===item.groupId)q.passageSlot=slot;
+    }
+    item.readyAt=w.waveTime;
+  }
+  emit('reserve-ready',{waveTime:w.waveTime,groupId:item.groupId,lane:item.lane,kind,readyAt:item.readyAt});
+}
+
 function entryDue(world, item, geometry) {
   if (!item.after) return item.at;
   // A blocked predecessor delays its followers too. Death is different from
   // a missed slot: wait briefly for another living guard, then risk the gap.
   if (item.precededAt == null) return Infinity;
-  const due = Math.max(item.at, item.precededAt + .5);
+  if (item.trigger && (item.readyAt==null || world.waveTime<=item.precededAt)) return Infinity;
+  const due = Math.max(item.readyAt ?? item.at, item.precededAt + item.gap);
   if (item.id !== item.columnId) return due;
   const gate = geometry.spawn(item.lane);
   const covered = world.enemies.some(e => e.columnId === item.id && e.alive && e.hp > 0 &&
@@ -3111,14 +3244,24 @@ function entryDue(world, item, geometry) {
 }
 
 function spawnDue(run, geometry, emit) {
+  releaseReserve(run,geometry,emit);
+  // A delayed sixth vehicle must have begun entry on a previous tick,
+  // even when it comes from the opposite gate.
+  const vanguardPending=run.wave===8 && run.world.queue.some(q=>q.type!=='boss' && q.type!=='sapper' && !q.escort);
   const pending = [];
   for (const item of run.world.queue) {
     if (item.type==='sapper' && !run.world.mines.some(m=>item.fields.includes(m.id))) continue;
+    if (item.type==='boss' && vanguardPending) {
+      pending.push(item);
+      continue;
+    }
     if (item.escort) {
       const boss=run.world.enemies.find(e=>e.type==='boss' && e.alive);
       if (!boss) { pending.push(item); continue; }
       // Count from real entry, not scheduled entry, even if the boss gate was blocked.
       if (item.escort.index===0) item.at=boss.enteredAt+(item.escort.firstDelay??item.escort.interval);
+      const helpers=run.world.enemies.filter(e=>e.alive && e.hp>0 && e.type!=='boss' && e.type!=='sapper');
+      if(helpers.length>=item.escort.limit){pending.push(item);continue;}
     }
     const due = entryDue(run.world, item, geometry);
     if (due > run.world.waveTime + 1e-8) { pending.push(item); continue; }
@@ -3129,6 +3272,7 @@ function spawnDue(run, geometry, emit) {
     enemy.entryLane=item.lane;
     enemy.enteredAt=run.world.waveTime;
     enemy.groupId=item.groupId;
+    enemy.duty=item.duty;
     enemy.columnId=item.columnId;
     const follower=run.world.queue.find(q=>q.after===item.id);
     if (follower) follower.precededAt=enemy.enteredAt;
@@ -3137,10 +3281,11 @@ function spawnDue(run, geometry, emit) {
       Object.assign(enemy,{cooldown:3.2,plates:bossPlates()});
     }
     run.world.enemies.push(enemy);
-    emit('enemy-spawned', { waveTime:enemy.enteredAt, groupId:item.groupId, columnId:item.columnId, enemyId: enemy.id, enemyType: enemy.type, weaponType: enemy.weaponType, carrier: enemy.carrier, lane: item.lane, x: enemy.x, y: enemy.y });
+    emit('enemy-spawned', { waveTime:enemy.enteredAt, dueAt:due, duty:item.duty, groupId:item.groupId, columnId:item.columnId, enemyId: enemy.id, enemyType: enemy.type, weaponType: enemy.weaponType, carrier: enemy.carrier, lane: item.lane, x: enemy.x, y: enemy.y });
     if (item.escort) {
-      const {types,interval}=item.escort, index=item.escort.index+1;
+      const {types,interval,lanes=[item.lane]}=item.escort, index=item.escort.index+1;
       pending.push({...item,id:`${run.id}:${run.wave}:${item.groupId}:${index}`,type:types[index%types.length],
+        duty:types[index%types.length]==='light'?'flank':'advance',lane:lanes[index%lanes.length],
         at:run.world.waveTime+interval,escort:{...item.escort,index}});
     }
   }
@@ -3196,6 +3341,8 @@ function stepBattle(run, dt, input, geometry, emit) {
   resolveCalls(run,emit);
   run.world.enemies = run.world.enemies.filter(enemy => enemy.alive && enemy.hp > 0);
   releaseSupport(run.world,emit);
+  // Start the break at the end of the exact tick of the last hit.
+  if (!run.world.bossDefeated && run.world.base.hp>0) releaseReserve(run,geometry,emit);
   return finish(run);
 }
 
@@ -3377,9 +3524,9 @@ function createGeometry(core,arena){
   },
   previewPaths(run,plan){
    // A screen and its slower breakthrough vehicle share a single lane.
-   const lanes=[...new Set(plan.groups.map(group=>group.lane))];
+   const lanes=[...new Set(plan.groups.flatMap(g=>g.otherLane?[g.lane,g.otherLane]:[g.lane]))];
    return lanes.map(lane=>{
-    const types=plan.groups.filter(g=>g.lane===lane).flatMap(g=>g.types.map(t=>t.split(':')[0]));
+    const types=plan.groups.filter(g=>g.lane===lane || g.otherLane===lane).flatMap(g=>g.types.map(t=>t.split(':')[0]));
     const type=types.find(t=>t==='heavy'||t==='boss')||types[0];
     const actor={id:'preview',kind:'enemy',type,r:ENEMIES[type].r,...api.spawn(lane)};
     const target=type==='boss'?openingBlocker(run,actor,api)?.hit:directBreachTarget(run,actor,run.world.base,api);
@@ -3425,7 +3572,7 @@ module.exports={createJournal};
 const {BATTLE}=require('../content/vehicles.js');
 const {ARENAS}=require('../content/arenas.js');
 const {createRun}=require('../domain/run/state.js');
-const {planWave,scoutChoices,upgradeOrder}=require('../domain/run/waves.js');
+const {planWave,scoutChoices,upgradeOrder,automaticSeed}=require('../domain/run/waves.js');
 const {handleEquipmentEvent}=require('../domain/run/equipment.js');
 const {handleEconomyEvent,settleWave}=require('../domain/run/settlement.js');
 const workshop=require('../domain/run/workshop.js');
@@ -3559,7 +3706,7 @@ function createSession({core,store=createProfileStore(null),seed=1,arenaId='fork
   if(type==='close-hangar'){screen=null;run.paused=pausedBeforeHangar;return{ok:true};}
   if(type==='start-run'){
    if(screen!=='hangar'&&run.phase!=='result')return{ok:false,reason:'Забег уже начат'};
-   return begin({...payload,seed:payload.seed??((Math.imul(run.seed,1664525)+1013904223)>>>0)});
+   return begin({...payload,seed:payload.seed??automaticSeed(session.profile,()=>(Math.imul(run.seed,1664525)+1013904223)>>>0)});
   }
   if(type==='retry'){
    if(run.phase!=='result')return{ok:false,reason:'Дождитесь результата забега'};
@@ -3674,7 +3821,7 @@ function createSession({core,store=createProfileStore(null),seed=1,arenaId='fork
   const chosenUpgrade=run.chosenUpgrade?.wave===run.wave?run.chosenUpgrade:null;
   return{run,aim,chosenUpgrade,launch:launchStatus(run),receipt:run.phase==='prep'?receipts.get(run):null,
    quote:action=>workshop.command(run,action,session.simulation.geometry,{preview:true}),arena:ARENAS[run.arenaId],arenas:Object.values(ARENAS),profile:session.profile,profileStatus:store.status,attack,futureAttack,futurePaths:cachedFuturePaths,paths:cachedPaths,sectors:run.phase==='prep'||futureAttack?sectors(run,true):[],scoutChoices:attack?scoutChoices(run):[],upgradeOffers:getUpgradeOffers(run),result:run.result,notice,screen,sessionId,
-   tutorial:run.mode==='training'?{step:trainingStep,title:run.trainingComplete?'Тренировка завершена':trainingStep===1?'Эпизод 1: движение и защита штаба':'Эпизод 2: выберите место корпуса',text:run.trainingComplete?'Три учебные волны отбиты. Награды и потери останутся в тренировке.':trainingStep===1?(run.trainingStageCleared?'Первая атака отбита. Переходите к выбору места для трофея.':'Выезжайте из ниши и защитите штаб от настоящей колонны. Противники двигаются и стреляют.'):(run.wave===2?'Тяж с огнемётом идёт с запада. Подбейте его там, где хотите оставить точку для следующей атаки.':'По желанию установите трофей на тяжёлый корпус, штаб или танк. Можно начать бой и без обмена.'),canStart:['deployment','prep'].includes(run.phase)&&!run.trainingComplete&&!(trainingStep===1&&run.trainingStageCleared),canContinue:trainingStep===1&&!!run.trainingStageCleared,complete:!!run.trainingComplete}:run.phase==='deployment'?{step:0,title:'Первый выезд',text:'WASD — движение. Мышь — прицел. ЛКМ или пробел — огонь. Спокойно попробуйте управление и начните волну.',canContinue:false}:null};
+   tutorial:run.mode==='training'?{step:trainingStep,title:run.trainingComplete?'Тренировка завершена':trainingStep===1?'Эпизод 1: движение и защита штаба':'Эпизод 2: выберите место корпуса',text:run.trainingComplete?'Три учебные волны отбиты. Награды и потери останутся в тренировке.':trainingStep===1?(run.trainingStageCleared?'Первая атака отбита. Переходите к выбору места для трофея.':'Выезжайте из ниши и защитите штаб от настоящей колонны. Противники двигаются и стреляют.'):(run.wave===2?'С востока идут лёгкий, средний и тяж с огнемётом. На западе ждите лёгкий танк. Подбейте тяжа за воротами, чтобы сохранить корпус.':'По желанию установите трофей на тяжёлый корпус, штаб или танк. Можно начать бой и без обмена.'),canStart:['deployment','prep'].includes(run.phase)&&!run.trainingComplete&&!(trainingStep===1&&run.trainingStageCleared),canContinue:trainingStep===1&&!!run.trainingStageCleared,complete:!!run.trainingComplete}:run.phase==='deployment'?{step:0,title:'Первый выезд',text:'WASD — движение. Мышь — прицел. ЛКМ или пробел — огонь. Спокойно попробуйте управление и начните волну.',canContinue:false}:null};
  };
  session.drainEvents=()=>{const events=pending;pending=[];return events;};
  session.exportJournal=()=>journal.export({run:session.run,profile:session.profile,screen});
@@ -3942,6 +4089,7 @@ function gunSignal(lock,{base,player},holdingLane) {
       (player.alive?(player.hp>damage?' Перекройте пунктир.':'Перехват ценой танка.'):'');
   }
   if(lock.intercept)return holdingLane?'Башня целится в вас · ещё '+damage+' урона.':'Башня целится в вас. Сойдите с пунктира.';
+  if(lock.behind==='enemy')return 'Прицел перекрыт. Башня выстрелит, если танк уйдёт с линии.';
   if(lock.behind==='point')return 'Башня целится в огневую точку.';
   return 'Башня выстрелит по пунктиру.';
 }
@@ -3963,6 +4111,8 @@ function bossSignal(boss,world){
     return gun||openArmor(boss)||armorHint();
   const t=boss.threat||{};
   const prefix='НАТИСК'+(boss.bossPhase==='warning'?' · '+sec(boss.phaseTime):'')+' · ';
+  if(boss.bossPhase==='warning' && (t.blockedByAlly || t.kind==='enemy'))
+    return prefix+'Если охрана не уйдёт с полосы, Сверхтяж отменит таран.';
   const loss=t.lethalTank?'Танк погибнет, рывок продолжится. ':'';
   let action;
   if(t.kind==='player'){
@@ -4023,6 +4173,14 @@ function drawChargeLanes(ctx,view){
   }
 }
 const callLabel=radio=>'Вызов сапёра · '+(Math.ceil(radio.left*10)/10).toFixed(1).replace('.',',')+' с';
+function reserveSignal(item,world){
+  const remaining=(item.readyAt??item.trigger.deadline)-world.waveTime;
+  const seconds=(Math.ceil(remaining*10-1e-8)/10).toFixed(1).replace('.',',');
+  if(remaining<=1e-8)return 'Резерв ждёт въезда';
+  if(item.readyAt!=null)return 'Резерв через '+seconds+' с';
+  if(item.trigger.kind==='passage' && world.waveTime<item.at)return '';
+  return 'Резерв · до '+seconds+' с';
+}
 function signalText(view){
   const run=view.run,world=run.world,signals=[];
   if(world.player.respawn>0)signals.push(`Возвращение танка через ${world.player.respawn.toFixed(1)} с`);
@@ -4040,7 +4198,10 @@ function signalText(view){
     if(enemy.stuckTime>3)signals.push('Группа расчищает проход — её маршрут подсвечен.');
   }
   for(const warning of breachWarnings(view))signals.push(`ПРОЛОМ через ${warning.seconds.toFixed(1).replace('.',',')} с: тяж ударит по отмеченной преграде.`);
-  if(run.phase==='battle'&&[2,6].includes(run.wave)&&view.futureAttack){const lanes=[...new Set(view.futureAttack.groups.map(group=>group.lane))].map(directionLabel);signals.push(`Разведка · следующая волна ${view.futureAttack.wave} — ${lanes.join(', ')}. Золотой путь — следующая атака. Голубой — текущая.`);}
+  if(run.phase==='battle' && view.futureAttack){
+    const lanes=[...new Set(view.futureAttack.groups.map(group=>group.lane))].map(directionLabel);
+    signals.push(`Разведка · следующая волна ${view.futureAttack.wave} — ${lanes.join(', ')}.`);
+  }
   return signals;
 }
 function drawArrow(ctx,from,to,color,width=.055){
@@ -4088,7 +4249,14 @@ function drawSapperSignals(ctx,{arena,run}){
       if(field&&enemy.work)progress(field,field.r,enemy.work/BATTLE.sapper.cycle);
     }
   }
-  for(const item of world.queue)if(item.type==='sapper')label(arena.gates[item.lane],'Сапёр в пути',2);
+  for(const item of world.queue){
+    const gate=arena.gates[item.lane];
+    if(item.type==='sapper')label(gate,'Сапёр в пути',2);
+    if(item.trigger){
+      const text=reserveSignal(item,world);
+      if(text)label({...gate,y:gate.y+3.8},text,3.8);
+    }
+  }
   for(const fx of world.effects)if(fx.kind==='sapper-cancelled')label(fx,'Вызов сорван',2,'#83ffca');
 }
 function drawBattleSignals(ctx,view){
@@ -4650,7 +4818,7 @@ const {circle,block,badge,tank,headquarters,minefields,defenses}=require('./spri
 function gates(c,view){
   const {arena,run}=view;
   for(const [lane,g] of Object.entries(arena.gates)){
-    const group=view.attack?.groups.find(a=>a.lane===lane);
+    const group=view.attack?.groups.find(a=>a.lane===lane || a.otherLane===lane);
     const active=run.phase!=='result'&&!!group;
     const color=active?'#ba382c':'#384e49';
     c.save();c.translate(g.x,g.y);
@@ -4674,7 +4842,8 @@ function gates(c,view){
       const y=north ? .52 : g.y-2.1;
       badge(c,north&&final?g.x-1.09:g.x,y,{west:'ЗАПАД',north:'СЕВЕР',east:'ВОСТОК'}[lane],color,'#fff7e2',.36);
       if(final){
-        const label=group.whileBossAlive?`+1 / ${group.interval} с`:'→ БОСС';
+        const boss=view.attack.groups.some(a=>a.id==='boss' && a.lane===lane);
+        const label=boss?'→ БОСС':north?'ПОДДЕРЖКА':'АТАКА + ПОДД.';
         badge(c,north?g.x+1.18:g.x,north?y:y-.67,label,'#172d40','#ffdc80',.38);
       }
     }
@@ -5016,24 +5185,32 @@ function wreckMenu(view,model,body,selectedId){
 
 function gateMenu(attack,lane,pending){
   const units={light:'лёгкий',medium:'средний',heavy:'тяжёлый',boss:'сверхтяж'};
-  const escort=attack.groups.find(g=>g.lane===lane&&g.whileBossAlive);
-  if(escort)return heading(`Ворота · ${directionLabel(lane)}`,'compass')+
-    note(`Через ${escort.firstDelay} с после выхода сверхтяжа и дальше каждые ${escort.interval} с, пока он жив.`)+
-    note(`По кругу · ${escort.types.map(type=>units[type]).join(' → ')}`);
-  if(attack.groups.some(g=>g.lane===lane&&g.id==='boss'))
-    return heading(`Сверхтяж · ${directionLabel(lane)}`,'compass')+
-      note(`Первым выедет ${units[attack.groups.find(g=>g.id==='vanguard').types[0]]}. Следом — сверхтяж.`)+
-      note(`Корпус · ${ENEMIES.boss.maxHp} HP`)+note(armorHint())+
-      note('Зелёное кольцо после рывка открывает весь корпус для двойного урона.');
-  const counts=new Map();
-  for(const entry of attack.queue){
-    if(entry.lane!==lane)continue;
-    const label=units[entry.type]+(entry.carrier?` · ${weaponLabel(entry.weaponType)}`:'');
-    counts.set(label,(counts.get(label)||0)+1);
+  const escort=attack.groups.find(g=>g.whileBossAlive && (g.lane===lane || g.otherLane===lane));
+  const arrivals=attack.queue.filter(q=>q.lane===lane && !q.escort);
+  const boss=arrivals.some(q=>q.type==='boss');
+  const label=q=>units[q.type]+(q.carrier?' · '+weaponLabel(q.weaponType):'');
+  const seconds=t=>String(Number(t.toFixed(1))).replace('.',',');
+  let html=heading((boss?'Сверхтяж':'Ворота')+' · '+directionLabel(lane),'compass');
+  if(pending)html+=note('Основной отряд до выбора разведки.');
+  if(!arrivals.length && !escort)return html+note(pending?'Основных сил здесь нет.':'В этой волне атаки отсюда не будет.');
+  if(attack.wave===2 || attack.wave===6)html+=note(attack.warning);
+  const reserve=arrivals.find(q=>q.trigger);
+  const fixed=arrivals.filter(q=>q.groupId!==reserve?.groupId);
+  if(fixed.length)html+=note('План выезда, с · '+fixed.map(q=>seconds(q.at)+' '+label(q)).join(' → '));
+  if(reserve){
+    const group=arrivals.filter(q=>q.groupId===reserve.groupId);
+    html+=note('Резерв · '+seconds(reserve.at)+'–'+seconds(reserve.trigger.deadline)+' с. '+
+      (reserve.trigger.kind==='clear'?'Через 2,5 с после уничтожения пары и её последних снарядов.':
+       'Если здесь вызван сапёр, отряд ждёт прохода, срыва вызова, гибели или ухода сапёра.'));
+    html+=note(group.map((q,i)=>(i?'+'+seconds(q.gap)+' с ':'')+label(q)).join(' → '));
   }
-  return heading(`Ворота · ${directionLabel(lane)}`,'compass')+(pending?note('Основная атака. Отряд разведки может изменить состав и ворота.'):'')+(counts.size?
-    note(attack.queue.some(e=>e.lane===lane&&e.type==='heavy')?'Сначала прикрытие, следом тяж.':`Волна ${attack.wave}`)+[...counts].map(([label,n])=>note(`${n} × ${label}`)).join(''):
-    note(pending?'Основных сил здесь нет.':'В этой волне атаки отсюда не будет.'));
+  if(boss)html+=note('После шести танков. Корпус · '+ENEMIES.boss.maxHp+' HP')+note(armorHint())+
+    note('Зелёное кольцо после рывка открывает весь корпус для двойного урона.');
+  if(escort)html+=note('Поддержка по очереди · '+directionLabel(escort.lane)+' → '+directionLabel(escort.otherLane))+
+    note('По кругу · '+escort.types.map(type=>units[type]).join(' → '))+
+    note('Через '+escort.firstDelay+' с после въезда босса. Дальше не чаще раза в '+escort.interval+' с, пока он жив. При двух бойцах или больше поддержка ждёт.');
+  if(attack.wave>=6)html+=note('На плотных минах возможен вызов сапёра. Одна попытка за волну.');
+  return html+note('Затор или потеря прикрытия могут задержать выезд.');
 }
 
 function renderObjectMenu(view,id,selectedWeaponId){
@@ -5144,7 +5321,7 @@ function compositionIcons(types){
 function renderChoices(view,step){
   const {run,scoutChoices,upgradeOffers}=view;
   if(step==='scout')return `<section class="choice-section">
-    <div class="scout-lead">${icon('compass')} Выберите дополнительных врагов</div>
+    <div class="scout-lead">${icon('compass')} Выберите дополнительных врагов${run.wave===6?' · резерв в 5,8–8,8 с. Задержка при вызове сапёра на этой дороге.':''}</div>
     ${scoutChoices.map((card,i)=>`<button type="button" class="choice-card${scoutChoices[0].lane===scoutChoices[1]?.lane?(i?' pair-last':' pair-first'):''}" data-scout="${card.id}" data-lane="${card.lane}" aria-pressed="${run.choices[run.wave]===card.id}">
       <small>${icon('pin')} ${directionLabel(card.lane)}</small>
       <strong>${escape(card.title)}</strong>
@@ -5515,7 +5692,7 @@ function createGuide(storage){
     if(run.wave===4&&run.upgradeChosen)complete('upgrade');
     if(run.wave===8&&!seen.has('boss')){
       const lane=view.attack.groups.find(g=>g.id==='boss').lane;
-      return lesson('boss','gate:'+lane,'flag','Сверхтяж · '+directionLabel(lane),'Впереди прикрытие. Красная полоса — таран до 90 HP. Каждое минное поле остановит босса один раз. Перехват танком стоит до 55 HP. Бейте в корму или разбейте пластину. Зелёное кольцо — двойной урон.');
+      return lesson('boss','gate:'+lane,'flag','Сверхтяж · '+directionLabel(lane),'Сначала шесть танков с двух сторон. Красная полоса — таран до 90 HP. Каждое минное поле остановит босса один раз. Перехват танком стоит до 55 HP. Бейте в корму или разбейте пластину. Зелёное кольцо — двойной урон.');
     }
     const prize=Object.values(run.weapons).find(g=>g.source&&g.location.kind==='reserve');
     if(prize&&!seen.has('trophy'))
@@ -5771,11 +5948,11 @@ function helpPanel(view,guided){
     ${view.run.phase==='prep'?attackSummary(view.attack):''}
     <h3>В бою</h3>
     <p>WASD или стрелки — движение. Мышь — прицел. ЛКМ или пробел — огонь. Круг у танка показывает перезарядку. Пауза — Esc или P.</p>
-    <p>Лёгкие обходят с фланга. Средние прикрывают тяжей. Тяжи выбирают обход или пролом. Пунктир у ворот показывает путь при подготовке.</p>
+    <p>Лёгкие обходят с фланга. Средние прикрывают тяжей. Тяжи выбирают обход или пролом. Пунктир у ворот показывает путь при подготовке. Нажмите на ворота, чтобы узнать порядок выезда.</p>
     <p>Оранжевая полоса — разгон огнемётного тяжа. Уходите вбок, он не свернёт.</p>
     <p>Перед Сверхтяжем выезжает прикрытие. Он идёт на штаб и ускоряет атаки. Пунктир показывает, куда полетит снаряд, если вы отъедете. Башня может добить штаб.</p>
     <p>${armorHint()} Трещины показывают износ пластин. Пока горит зелёное кольцо, попадания из ваших орудий обходят броню и наносят двойной урон корпусу.</p>
-    <p>Красная полоса — таран. Штаб теряет ${BATTLE.boss.structureDamage} HP. Каждое минное поле останавливает сверхтяжа один раз. Повторные подрывы только наносят урон. Можно встать на пути, если у танка больше ${BATTLE.boss.tankDamage} HP. С разгоном удар снимет ${BATTLE.boss.tankDamage} HP, а погибший танк не остановит босса. Сопровождение выходит до гибели сверхтяжа.</p>
+    <p>Сначала идут шесть танков, затем Сверхтяж. Предупреждение о таране длится 1,55 с, с 1200 HP — 1,4 с, с 600 HP — 1,25 с. Красная полоса — таран. Штаб теряет ${BATTLE.boss.structureDamage} HP. Каждое минное поле останавливает сверхтяжа один раз. Повторные подрывы только наносят урон. Можно встать на пути, если у танка больше ${BATTLE.boss.tankDamage} HP. С разгоном удар снимет ${BATTLE.boss.tankDamage} HP, а погибший танк не остановит босса. Сопровождение выходит до гибели сверхтяжа.</p>
     <h3>Между волнами</h3>
     <p>Нажмите на корпус, танк, штаб, постройку или ворота. С клавиатуры используйте Tab и Enter. Наведение или фокус показывает результат. На сенсорном экране коснитесь действия для просмотра и нажмите ещё раз для подтверждения. Esc закроет меню. До старта можно отменить операции мастерской вместе с расстановкой. Отряд можно сменить отдельно, бонус останется.</p>
     <p>Из среднего корпуса получатся мины или баррикада. Броню штаба, турели и баррикады можно усилить за лом.</p>
@@ -6532,8 +6709,9 @@ module.exports={createUI};
 const {createSession}=require('./application/session.js');
 const {createProfileStore}=require('./adapters/profile-store.js');
 const {createUI}=require('./ui/index.js');
+const {automaticSeed}=require('./domain/run/waves.js');
 function initialSeed(profile,random=Math.random){
- return Object.keys(profile.records).length?Math.floor(random()*0x100000000):1;
+ return automaticSeed(profile,()=>Math.floor(random()*0x100000000));
 }
 function serializeStandalone(doc){
  const snapshot=doc.documentElement.cloneNode(true);snapshot.querySelector('#app').replaceChildren();
@@ -6587,8 +6765,8 @@ const {createGeometry}=require('../adapters/tank-core.js');
 const {createProfileStore}=require('../adapters/profile-store.js');
 const DIAGNOSTIC_SCENES=Object.values(ARENAS).flatMap(arena=>[
  {id:`${arena.id}-difficult-preparation`,arenaId:arena.id,kind:'difficult-preparation',seed:1,title:`${arena.name} · сложная подготовка`,description:'Штаб повреждён. Доступно 35 HP ремонта. На карте стоит турель, на складе два орудия. Проверьте демонтаж, переполнение, траты и отмену перед продолжением.'},
- {id:`${arena.id}-second-scout`,arenaId:arena.id,kind:'second-scout',seed:1,title:`${arena.name} · второй носитель с запада`,description:'Перед шестой волной выберите дополнительный отряд и бонус. Проверьте маршруты на карте и наметьте место для новой турели.'},
- {id:`${arena.id}-second-scout-opposite`,arenaId:arena.id,kind:'second-scout',seed:696,title:`${arena.name} · второй носитель с востока`,description:'Та же арена и та же позиция турели. Подходы противника поменялись местами. Состав и время групп, оснащение, здоровье, лом и пара улучшений сохранены.'},
+ {id:`${arena.id}-second-scout`,arenaId:arena.id,kind:'second-scout',seed:1,title:`${arena.name} · второй носитель с востока`,description:'Перед шестой волной выберите дополнительный отряд и бонус. Проверьте маршруты на карте и наметьте место для новой турели.'},
+ {id:`${arena.id}-second-scout-opposite`,arenaId:arena.id,kind:'second-scout',seed:696,title:`${arena.name} · второй носитель с запада`,description:'Та же арена и та же позиция турели. Подходы противника поменялись местами. Состав и время групп, оснащение, здоровье, лом и пара улучшений сохранены.'},
  {id:`${arena.id}-finale`,arenaId:arena.id,kind:'finale',seed:17,title:`${arena.name} · таран и 74 HP`,description:'Финальная подготовка. Сравните дальность орудий на карте и на складе. Проверьте ремонт, мины и перехват на восьмой волне с сопровождением.'},
  {id:`${arena.id}-open-hangar`,arenaId:arena.id,kind:'open-hangar',seed:1,title:`${arena.name} · открытый ангар`,description:'Все стартовые платформы и стволы доступны в отдельном профиле в памяти. Можно проверить новый замысел после знакомства с игрой. Обычный сохранённый профиль не читается.'}
 ]);

@@ -110,6 +110,26 @@ function stepSapper(run,actor,dt,geometry,emit) {
   applyDamage(run,actor,spec.cost,{ownerId:'player',mountId:mine.id,weaponId:null,weaponType:'mine',side:'player'},geometry,emit);
 }
 
+// A reserve only waits on reports from its own road. Check the lead
+// vehicle's approach against the known fields, never against hidden mines.
+function reportedMines(run,item) {
+  const w=run.world;
+  const caller=w.enemies.find(e=>e.entryLane===item.lane && e.radio && e.alive);
+  const sapper=w.enemies.find(e=>e.entryLane===item.lane && e.type==='sapper' && e.alive && e.hp>0)
+    || w.queue.find(q=>q.lane===item.lane && q.type==='sapper');
+  const reported=caller?.radio.fields || sapper?.fields;
+  return reported ? w.mines.filter(m=>m.charges && reported.includes(m.id)) : [];
+}
+
+function clearPassage(run,lead,lip,fields,geometry) {
+  if(!geometry.segmentFree(run,lead,lip,lead))return false;
+  const route=geometry.path(run,lead,run.world.base);
+  if(!route)return false;
+  const points=[lip,lead,...route];
+  return !fields.some(m=>points.some((p,i)=>i>0 &&
+    segmentDistance(points[i-1],p,m)<=mineReach(m,lead)+1e-8));
+}
+
 function releaseSupport(world,emit) {
   if (world.enemies.some(e=>e.type!=='sapper') || world.queue.some(q=>q.type!=='sapper')) return;
   for (const actor of world.enemies) leave(actor,emit);
@@ -117,4 +137,4 @@ function releaseSupport(world,emit) {
   world.queue=[];
 }
 
-module.exports={spottedFields,callForSapper,resolveCalls,stepSapper,releaseSupport};
+module.exports={spottedFields,callForSapper,resolveCalls,stepSapper,releaseSupport,reportedMines,clearPassage};

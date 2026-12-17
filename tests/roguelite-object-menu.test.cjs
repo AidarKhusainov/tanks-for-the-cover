@@ -20,11 +20,11 @@ function setup(){
 test('gate shows the actual lane, selected scouting branch, carrier and boss',()=>{
   const {menu,r}=setup();
   Object.assign(r,{wave:4,choices:{4:'tesla'}});
-  assert.match(text(menu('gate:west')),/Тесла/);
+  assert.match(text(menu('gate:east')),/Тесла/);
   assert.doesNotMatch(text(menu('gate:north')),/Тесла/);
-  assert.match(text(menu('gate:east')),/нет|не будет/);
+  assert.match(text(menu('gate:west')),/нет|не будет/);
   r.wave=8;
-  assert.match(text(menu('gate:north')),/сверхтяж/i);
+  assert.match(text(menu('gate:east')),/сверхтяж/i);
   r.phase='battle';
   assert.equal(menu('gate:north'),'');
   assert.equal(menu('hull'),'');

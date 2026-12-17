@@ -10,7 +10,7 @@ const {circle,block,badge,tank,headquarters,minefields,defenses}=require('./spri
 function gates(c,view){
   const {arena,run}=view;
   for(const [lane,g] of Object.entries(arena.gates)){
-    const group=view.attack?.groups.find(a=>a.lane===lane);
+    const group=view.attack?.groups.find(a=>a.lane===lane || a.otherLane===lane);
     const active=run.phase!=='result'&&!!group;
     const color=active?'#ba382c':'#384e49';
     c.save();c.translate(g.x,g.y);
@@ -34,7 +34,8 @@ function gates(c,view){
       const y=north ? .52 : g.y-2.1;
       badge(c,north&&final?g.x-1.09:g.x,y,{west:'ЗАПАД',north:'СЕВЕР',east:'ВОСТОК'}[lane],color,'#fff7e2',.36);
       if(final){
-        const label=group.whileBossAlive?`+1 / ${group.interval} с`:'→ БОСС';
+        const boss=view.attack.groups.some(a=>a.id==='boss' && a.lane===lane);
+        const label=boss?'→ БОСС':north?'ПОДДЕРЖКА':'АТАКА + ПОДД.';
         badge(c,north?g.x+1.18:g.x,north?y:y-.67,label,'#172d40','#ffdc80',.38);
       }
     }

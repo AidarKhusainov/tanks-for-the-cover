@@ -19,8 +19,8 @@ test('gate, help and tutorial identify the actual boss and repeating escort befo
   const lanes=new Set();
   for(let seed=1;seed<25;seed++){
     r.seed=seed;
-    const view=s.view(),[boss,escort]=view.attack.groups;
-    lanes.add(boss.lane);
+    const view=s.view(),boss=view.attack.groups.find(g=>g.id==='boss'),escort=view.attack.groups.find(g=>g.whileBossAlive);
+    lanes.add(escort.lane);assert.equal(boss.lane,'east');
     const tip=createGuide(null).show(view);
     assert.equal(tip.target,'gate:'+boss.lane);
     assert.match(tip.title,new RegExp({west:'запад',east:'восток',north:'север'}[boss.lane]));
@@ -32,64 +32,54 @@ test('gate, help and tutorial identify the actual boss and repeating escort befo
     assert.match(bossMenu,/корма/i);
     assert.equal(escort.firstDelay,escort.start-boss.start);
     assert.match(renderObjectMenu(view,'gate:'+escort.lane),new RegExp('Через '+escort.firstDelay+' с'));
-    const interval=new RegExp('каждые '+escort.interval+' с','i');
+    const interval=new RegExp('не чаще раза в '+escort.interval+' с','i');
     assert.match(renderObjectMenu(view,'gate:'+escort.lane),interval);
     assert.match(attackSummary(view.attack),interval);
     assert.doesNotMatch(attackSummary(view.attack),/\d+ враг/);
     assert.equal(view.paths[0].lane,boss.lane);
-    assert.equal(view.paths[1].lane,escort.lane);
+    assert.deepEqual(view.paths.map(p=>p.lane).sort(),['east','north','west']);
+    assert.match(renderObjectMenu(view,'gate:west'),/1,5 лёгкий.*2,7 средний.*Поддержка/);
   }
-  assert.equal(lanes.size,3);
+  assert.deepEqual(lanes,new Set(['north','west']));
 });
 
 test('blocked entrances delay the first and following escorts without a backlog',()=>{
   const {stepBattle}=require('../experiments/tank-roguelite/src/domain/battle/simulation.js');
   const r=makeRun(),w=r.world,events=[];
-  r.wave=8;w.queue=plan(1,8).queue;w.waveTime=10;
-  const {firstDelay,interval}=plan(1,8).groups[1];
-  const geom=makeGeometry({positionFree:(_run,e)=>e.type==='boss'?w.waveTime>=12:events.length!==2||w.waveTime>=25});
+  r.wave=8;w.queue=plan(1,8).queue;w.waveTime=0;
+  const geom=makeGeometry({positionFree:(_run,e)=>e.type==='boss'?w.waveTime>=12:events.length!==8||w.waveTime>=25});
   const until=t=>{while(w.waveTime<t-1e-8){
     stepBattle(r,1/60,{},geom,(type,e)=>{if(type==='enemy-spawned')events.push([e.enemyType,w.waveTime]);});
     w.enemies=w.enemies.filter(e=>e.type==='boss');
     w.base.hp=w.base.maxHp;
   }};
-  until(11.9);assert.equal(events.length,1);assert.notEqual(events.shift()[0],'boss');
-  until(12.1);assert.equal(events.length,1);assert.equal(events[0][0],'boss');
-  until(24.9);assert.equal(events.length,2);
-  assert.ok(Math.abs(events[1][1]-events[0][1]-firstDelay)<1/60);
-  until(25.3);assert.equal(events.length,3);
-  until(events[2][1]+interval+.05);assert.equal(events.length,4);
-  assert.ok(Math.abs(events[3][1]-events[2][1]-interval)<1/60);
+  until(11.9);assert.equal(events.length,6);assert.ok(events.every(e=>e[0]!=='boss'));
+  until(12.1);assert.equal(events[6][0],'boss');
+  until(24.9);assert.equal(events.length,8);
+  assert.ok(Math.abs(events[7][1]-events[6][1]-5)<1/60);
+  until(25.3);assert.equal(events.length,9);
+  until(events[8][1]+5.05);assert.equal(events.length,10);
+  assert.ok(Math.abs(events[9][1]-events[8][1]-5)<1/60);
 });
 
-test('each wave can change entrance independently, without rerolling its preview',()=>{
-  const gates=['east','north','west'];
-  for(let wave=1;wave<=8;wave++){
-    const lanes=new Set(),pairs=new Set();
-    for(let seed=1;seed<=96;seed++){
+test('preview never permutes short and long approaches or reacts to remaining HP',()=>{
+  for(let seed=1;seed<=96;seed++){
+    const expected=['north','east','west','east','east','east','west','east'];
+    for(let wave=1;wave<=8;wave++){
       const preview=plan(seed,wave);
-      const lane=preview.groups[0].lane;
-      lanes.add(lane);
-      if(wave>1)pairs.add(plan(seed,wave-1).groups[0].lane+'-'+lane);
-      assert.deepEqual(plan(seed,wave),preview);
-      if(wave===8){
-        assert.notEqual(lane,preview.groups[1].lane);
-        assert.ok(preview.warning.includes({east:'восток',west:'запад',north:'север'}[lane]));
-      }
+      assert.equal(preview.queue[0].lane,expected[wave-1]);
+      assert.deepEqual(planWave({id:1,seed,wave,choices:{4:'tesla',6:'carrier'},
+        world:{player:{hp:1},base:{hp:1},emplacements:[{kind:'point'}]}}),preview);
     }
-    assert.deepEqual([...lanes].sort(),gates,'wave '+wave);
-    if(wave>1)assert.equal(pairs.size,9,'adjacent waves '+wave);
   }
-  assert.deepEqual([1,2,3,4,5,6,7,8].map(n=>plan(1,n).groups[0].lane),
-    ['west','west','east','north','east','east','north','north']);
 });
 
 test('both scouting options and seventh wave create overlapping threats at three gates',()=>{
   for(let seed=1;seed<=64;seed++)for(const wave of [6,7])for(const choice of ['raid','carrier']){
-    const {groups,queue}=plan(seed,wave,choice);
-    assert.deepEqual(groups.map(g=>g.lane).sort(),['east','north','west']);
-    assert.ok(groups.every(g=>g.start<=4));
-    assert.ok(queue.filter(e=>e.at<=6).length>=5);
+    const {queue}=plan(seed,wave,choice);
+    assert.deepEqual([...new Set(queue.map(g=>g.lane))].sort(),['east','north','west']);
+    assert.equal(queue.find(e=>e.lane==='north').at,wave===6?6.6:5.2);
+    assert.equal(queue.filter(e=>e.type==='heavy').length,wave===6 && choice==='raid'?0:1);
   }
 });
 
@@ -129,8 +119,14 @@ test('a fortified Tesla HQ and five fields no longer win the introductory finale
   const boss=events.find(e=>e.type==='enemy-spawned'&&e.enemyType==='boss');
   const hits=events.filter(e=>e.type==='mine-triggered'&&e.enemyId===boss.enemyId);
   const pauses=events.filter(e=>e.type==='boss-pause'&&e.reason==='mine');
-  assert.ok(pauses.length>0);
-  assert.ok(events.some(e=>e.type==='base-damaged'&&e.source.mountId===boss.enemyId&&e.source.weaponType==='charge'));
+  // The six vehicles can consume charges and call the sapper before
+  // the boss reaches these fields. Every spent charge must be accounted for.
+  const spent=events.filter(e=>e.type==='sapper-cleared'||e.type==='mine-triggered');
+  assert.ok(spent.length>0);
+  assert.equal(13-w.mines.reduce((n,m)=>n+m.charges,0),spent.length);
+  assert.ok(events.some(e=>e.type==='boss-charge' && e.enemyId===boss.enemyId));
+  assert.equal(pauses.length,2);
+  assert.ok(events.some(e=>e.type==='base-damaged'&&e.source.mountId.includes(':guard:')));
   assert.equal(pauses.length,new Set(hits.map(e=>e.mineId)).size);
 });
 
@@ -156,7 +152,7 @@ test('escort repeats while the boss lives, even after its first cycle, and ends 
   const group=preview.groups.find(g=>g.id==='escort');
   assert.ok(group.interval<=5);
   for(const [i,e] of escorts.entries()){
-    assert.equal(e.lane,group.lane);
+    assert.equal(e.lane,i%2?group.otherLane:group.lane);
     assert.equal(e.enemyType,group.types[i%group.types.length]);
     assert.ok(Math.abs(e.battleTime-entered-group.firstDelay-i*group.interval)<dt);
   }

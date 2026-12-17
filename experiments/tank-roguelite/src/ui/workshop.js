@@ -166,24 +166,32 @@ function wreckMenu(view,model,body,selectedId){
 
 function gateMenu(attack,lane,pending){
   const units={light:'лёгкий',medium:'средний',heavy:'тяжёлый',boss:'сверхтяж'};
-  const escort=attack.groups.find(g=>g.lane===lane&&g.whileBossAlive);
-  if(escort)return heading(`Ворота · ${directionLabel(lane)}`,'compass')+
-    note(`Через ${escort.firstDelay} с после выхода сверхтяжа и дальше каждые ${escort.interval} с, пока он жив.`)+
-    note(`По кругу · ${escort.types.map(type=>units[type]).join(' → ')}`);
-  if(attack.groups.some(g=>g.lane===lane&&g.id==='boss'))
-    return heading(`Сверхтяж · ${directionLabel(lane)}`,'compass')+
-      note(`Первым выедет ${units[attack.groups.find(g=>g.id==='vanguard').types[0]]}. Следом — сверхтяж.`)+
-      note(`Корпус · ${ENEMIES.boss.maxHp} HP`)+note(armorHint())+
-      note('Зелёное кольцо после рывка открывает весь корпус для двойного урона.');
-  const counts=new Map();
-  for(const entry of attack.queue){
-    if(entry.lane!==lane)continue;
-    const label=units[entry.type]+(entry.carrier?` · ${weaponLabel(entry.weaponType)}`:'');
-    counts.set(label,(counts.get(label)||0)+1);
+  const escort=attack.groups.find(g=>g.whileBossAlive && (g.lane===lane || g.otherLane===lane));
+  const arrivals=attack.queue.filter(q=>q.lane===lane && !q.escort);
+  const boss=arrivals.some(q=>q.type==='boss');
+  const label=q=>units[q.type]+(q.carrier?' · '+weaponLabel(q.weaponType):'');
+  const seconds=t=>String(Number(t.toFixed(1))).replace('.',',');
+  let html=heading((boss?'Сверхтяж':'Ворота')+' · '+directionLabel(lane),'compass');
+  if(pending)html+=note('Основной отряд до выбора разведки.');
+  if(!arrivals.length && !escort)return html+note(pending?'Основных сил здесь нет.':'В этой волне атаки отсюда не будет.');
+  if(attack.wave===2 || attack.wave===6)html+=note(attack.warning);
+  const reserve=arrivals.find(q=>q.trigger);
+  const fixed=arrivals.filter(q=>q.groupId!==reserve?.groupId);
+  if(fixed.length)html+=note('План выезда, с · '+fixed.map(q=>seconds(q.at)+' '+label(q)).join(' → '));
+  if(reserve){
+    const group=arrivals.filter(q=>q.groupId===reserve.groupId);
+    html+=note('Резерв · '+seconds(reserve.at)+'–'+seconds(reserve.trigger.deadline)+' с. '+
+      (reserve.trigger.kind==='clear'?'Через 2,5 с после уничтожения пары и её последних снарядов.':
+       'Если здесь вызван сапёр, отряд ждёт прохода, срыва вызова, гибели или ухода сапёра.'));
+    html+=note(group.map((q,i)=>(i?'+'+seconds(q.gap)+' с ':'')+label(q)).join(' → '));
   }
-  return heading(`Ворота · ${directionLabel(lane)}`,'compass')+(pending?note('Основная атака. Отряд разведки может изменить состав и ворота.'):'')+(counts.size?
-    note(attack.queue.some(e=>e.lane===lane&&e.type==='heavy')?'Сначала прикрытие, следом тяж.':`Волна ${attack.wave}`)+[...counts].map(([label,n])=>note(`${n} × ${label}`)).join(''):
-    note(pending?'Основных сил здесь нет.':'В этой волне атаки отсюда не будет.'));
+  if(boss)html+=note('После шести танков. Корпус · '+ENEMIES.boss.maxHp+' HP')+note(armorHint())+
+    note('Зелёное кольцо после рывка открывает весь корпус для двойного урона.');
+  if(escort)html+=note('Поддержка по очереди · '+directionLabel(escort.lane)+' → '+directionLabel(escort.otherLane))+
+    note('По кругу · '+escort.types.map(type=>units[type]).join(' → '))+
+    note('Через '+escort.firstDelay+' с после въезда босса. Дальше не чаще раза в '+escort.interval+' с, пока он жив. При двух бойцах или больше поддержка ждёт.');
+  if(attack.wave>=6)html+=note('На плотных минах возможен вызов сапёра. Одна попытка за волну.');
+  return html+note('Затор или потеря прикрытия могут задержать выезд.');
 }
 
 function renderObjectMenu(view,id,selectedWeaponId){

@@ -52,15 +52,25 @@ for (const mount of ['tank', 'base', 'point']) {
     const mountId = mount === 'tank' ? 'player' : mount === 'base' ? 'base' : session.run.weapons[trophy.id].location.id;
     assert.equal(session.action('start-wave').ok, true);
     for (let i = 0; i < 600 && session.run.phase === 'battle'; i++) {
-      session.step(step, mount === 'tank' ? policy.input() : {});
+      session.step(step, mount === 'base' ? {} : policy.input());
       if (session.profile.weapons.includes('flame')) break;
+    }
+    // The third wave bypasses the eastern turret. The next actual
+    // target on its road is the fourth wave's scouting detachment.
+    if(mount==='point'){
+      for(let i=0;i<600 && session.run.wave===3 && session.run.phase==='battle';i++)session.step(step,policy.input());
+      assert.equal(session.run.wave,4);
+      assert.ok(!session.profile.weapons.includes('flame'));
+      policy.prepare({4:'scrap'});
+      assert.ok(session.action('start-wave').ok);
+      for(let i=0;i<600 && !session.profile.weapons.includes('flame') && session.run.phase==='battle';i++)session.step(step,{});
     }
     const hits = session.exportJournal().events;
     const hit = hits.find(event => event.type === 'weapon-hit' && event.weaponId === trophy.id && event.targetKind === 'enemy');
     const unlock = hits.find(event => event.type === 'profile-unlocked' && event.id === 'flame');
     assert.equal(hit?.mountId, mountId);
     assert.equal(unlock?.battleTime, hit.battleTime);
-    assert.equal(unlock?.wave, 3);
+    assert.equal(unlock?.wave, mount==='point'?4:3);
     assert.equal(session.run.phase, 'battle');
     assert.deepEqual(createHeadlessSession({store: createProfileStore(storage)}).profile.weapons, ['cannon', 'flame']);
   });

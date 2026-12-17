@@ -246,13 +246,18 @@ function bossScene({ arenaId, weaponType = 'cannon', vehicle = 'tracks', defense
   run.scrap = 4;
   run.world.base.hp = hqHp;
   run.world.enemies = [];
+  const plan = planWave(run);
+  if (withEscort) lane = plan.queue.find(e=>e.type==='boss').lane;
   const north = session.simulation.geometry.spawn('north');
-  const defenses = defense === 'none' ? [] : [{ x: north.x, y: 4.8 }, { x: north.x, y: 7.2 }];
+  const road = session.simulation.geometry.spawn(lane);
+  const defenses = defense === 'none' ? [] : withEscort
+    ? [3.3,5.7].map(offset=>({x:road.x+(lane==='east'?-offset:offset),y:road.y}))
+    : [{ x: north.x, y: 4.8 }, { x: north.x, y: 7.2 }];
   for (const [i, position] of defenses.entries()) buildDefense(session, position, defense, i);
   const playerStart = tactic === 'hold-lane' || tactic === 'evade-lane' ? { x: north.x, y: run.world.base.y - 4.2 }
+    : withEscort ? {x:run.world.base.x+4,y:road.y+2}
     : lane === 'north' ? { x: north.x - 2, y: 7 } : { x: 7, y: 7 };
   placePlayer(session, { ...playerStart, angle: -Math.PI * 3 / 4 });
-  const plan = planWave(run);
   act(session, 'start-wave');
   const bossId = withEscort ? plan.queue.find(e=>e.type==='boss').id : `${run.id}:calibration-boss`;
   run.world.queue = withEscort ? plan.queue : [{ at: .1, lane, type: 'boss', weaponType: 'cannon', carrier: false, id: bossId }];

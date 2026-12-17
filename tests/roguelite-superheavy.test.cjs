@@ -193,9 +193,10 @@ for(const arenaId of ['fork','courtyard']) {
   test(arenaId+' has a usable entrance behind three legal barricades',()=>{
     const s=finale(arenaId);
     Object.assign(s.run,{phase:'prep',scrap:30,upgradeChosen:true});
-    const center=s.simulation.geometry.arena.gates.north.x;
-    for(const x of [center-1.44,center,center+1.44]){
-      const wreck={kind:'wreck',id:'w'+x,type:'medium',r:.45,x,y:2.55,hp:45};
+    const center=s.simulation.geometry.arena.gates.east.y;
+    for(const y of [center-1.44,center,center+1.44]){
+      const x=27.45;
+      const wreck={kind:'wreck',id:'w'+y,type:'medium',r:.45,x,y,hp:45};
       assert.equal(s.simulation.geometry.inGate(x,wreck.y),false);
       assert.ok(s.simulation.geometry.positionFree(s.run,wreck,x,wreck.y));
       s.run.world.wrecks.push(wreck);
@@ -203,7 +204,7 @@ for(const arenaId of ['fork','courtyard']) {
     }
     const w=s.run.world;assert.equal(w.emplacements.length,3);
     s.action('start-wave');
-    for(let i=0;i<35;i++)s.step(.1,{});
+    for(let i=0;i<100&&!w.enemies.some(e=>e.type==='boss');i++)s.step(.1,{});
     const boss=w.enemies.find(e=>e.type==='boss');
     assert.ok(boss,'boss must find a free position inside the gate');
     assert.ok(s.simulation.geometry.positionFree(s.run,boss,boss.x,boss.y));
