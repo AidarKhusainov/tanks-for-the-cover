@@ -14,6 +14,7 @@ const ENEMIES = {
 };
 
 const BATTLE = {
+  sprint: { warning: .6, length: 4.5, speed: 3.4, cooldown: 6 },
   sapper: { firstWave: 6, fields: 2, charges: 5, sight: 4.5, call: 2.2, delay: .2, cycle: .8, cost: 45, perLane: 1, perWave: 1 },
   respawnSeconds: 4, stuckWarningSeconds: 1.5, clearanceDelay: 2.5,
   breachWarningSeconds: .9, breachDamage: 65, breachPauseSeconds: .75,

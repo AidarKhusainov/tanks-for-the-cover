@@ -64,6 +64,15 @@ function bossSignal(boss,world){
 }
 function drawChargeLanes(ctx,view){
   for(const b of view.run.world.enemies){
+    if(b.sprint){
+      const {start,end,left}=b.sprint;
+      ctx.save();
+      ctx.strokeStyle=left>0?'#ffae338c':'#ff751fa6';
+      ctx.lineWidth=b.r*2;
+      ctx.beginPath();ctx.moveTo(start.x,start.y);ctx.lineTo(end.x,end.y);ctx.stroke();
+      drawArrow(ctx,b,end,'#fff5b9',.095);
+      ctx.restore();
+    }
     if(b.type!=='boss')continue;
     ctx.save();
     if(b.chargeEnd&&['warning','charge'].includes(b.bossPhase)){
@@ -99,7 +108,8 @@ function signalText(view){
   for(const enemy of world.enemies){
     if(enemy.radio)signals.push(callLabel(enemy.radio)+'. Сорвите вызов, уничтожив отмеченный танк.');
     if(enemy.type==='sapper')signals.push('Сапёр расчищает путь через минные поля.');
-    if(enemy.carrier){
+    if(enemy.sprint)signals.unshift('РАЗГОН · Сойдите с оранжевой полосы и атакуйте сбоку.');
+    else if(enemy.carrier){
       const tip=enemy.weaponType==='flame'&&run.weapons[world.player.weaponId]?.type==='flame'
         ?'Дайте тяжу выйти и обойдите сбоку. Его башня медленная.'
         :'Дайте ему выйти из ворот, чтобы получить и корпус.';
@@ -171,6 +181,16 @@ function drawBattleSignals(ctx,view){
     ctx.beginPath();ctx.arc(target.x,target.y,radius,0,Math.PI*2);ctx.fill();ctx.restore();
   }
   for(const enemy of world.enemies){
+    if(enemy.sprint?.left>0){
+      const x=Math.max(2,Math.min(view.arena.width-2,enemy.x));
+      badge(ctx,x,enemy.y<2?enemy.y+1.4:enemy.y-1.45,'РАЗГОН · '+(Math.ceil(enemy.sprint.left*10)/10).toFixed(1).replace('.',','),'#803a12','#fff5b9',.4);
+    }
+    if(enemy.type==='boss' && enemy.gunLock?.behind==='base' && world.base.hp<=ENEMIES.boss.damage){
+      const lock=enemy.gunLock;
+      const x=Math.max(3,Math.min(view.arena.width-3,lock.end.x));
+      const text=lock.intercept?'Уйдёте — штаб падёт':'Штаб под ударом';
+      badge(ctx,x,world.base.y+1.65,text+' · '+ENEMIES.boss.damage,'#781b19','#fff0bb',.4);
+    }
     if(enemy.type==='boss'&&enemy.plateHitAt){
       const recentBreak=openArmor(enemy,world.time);
       if(recentBreak){

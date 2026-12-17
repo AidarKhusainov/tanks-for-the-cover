@@ -16,14 +16,17 @@ function createSession({core,store=createProfileStore(null),seed=1,arenaId='fork
  const journal=createJournal(sessionId,clock,buildId);let serial=0,pending=[],notice='',screen=null,previousTraining=null,trainingStep=0,pausedBeforeHangar=false,hidden=false,pathKey='',cachedPaths=[],cachedFuturePaths=[];
  // Keep a receipt per run. Training can suspend a preparation and later restore it.
  const receipts=new WeakMap();
- let opening;
+ let opening,frameStart;
  const unlocksAtStart=new Map();
  // Keep the actual entry lane until the last projectile has landed, even after its shooter is gone.
  const attackLanes=new Map();
  const session={profile:store.load()||createProfile(),run:null,simulation:null};
  function publish(type,detail={}){
   const run=session.run;
-  const event=journal.record({...detail,type,runId:run.id,mode:run.mode,wave:run.wave,arenaId:run.arenaId,seed:run.seed,branches:{...run.choices},phase:run.phase,preparationTime:run.preparationTime,battleTime:run.time,hidden,confirmed:true},run.time+run.preparationTime);
+  // The simulation splits a frame into smaller steps. Preserve their times,
+  // including follow-up journal events emitted during the same callback.
+  const battleTime=frameStart==null?run.time:frameStart+run.world.waveTime;
+  const event=journal.record({...detail,type,runId:run.id,mode:run.mode,wave:run.wave,arenaId:run.arenaId,seed:run.seed,branches:{...run.choices},phase:run.phase,preparationTime:run.preparationTime,battleTime,hidden,confirmed:true},battleTime+run.preparationTime);
   pending.push(event);
   if(type==='wave-start'||type==='run-start')attackLanes.clear();
   if(type==='enemy-killed'&&opening&&event.inGate&&['medium','heavy'].includes(event.enemyType))opening.atGate++;
@@ -195,7 +198,10 @@ function createSession({core,store=createProfileStore(null),seed=1,arenaId='fork
   const battle=run.phase==='battle';
   if(battle)run.time+=dt;else run.preparationTime+=dt;
   const position={x:run.world.player.x,y:run.world.player.y};
-  const result=session.simulation.step(run,dt,input,publish);
+  if(battle)frameStart=run.time-dt-(run.world.waveTime||0);
+  let result;
+  try {result=session.simulation.step(run,dt,input,publish);}
+  finally {frameStart=null;}
   if(run.phase==='deployment')run.world.enemies=run.world.enemies.filter(e=>e.alive);
   if(!run.firstMovement&&Math.hypot(run.world.player.x-position.x,run.world.player.y-position.y)>1e-5){run.firstMovement=true;publish('first-movement');}
   const moved=Math.hypot(run.world.player.x-position.x,run.world.player.y-position.y)>1e-5;
@@ -233,7 +239,7 @@ function createSession({core,store=createProfileStore(null),seed=1,arenaId='fork
  }
  session.view=()=>{
   const run=session.run,attack=run.trainingComplete?null:planWave(run),futureAttack=[2,6].includes(run.wave)?planWave({...run,wave:run.wave+1}):null;
-  const key=JSON.stringify([run.id,run.seed,run.wave,run.choices,run.world.wrecks.map(w=>[w.id,w.x,w.y,w.r]),run.world.emplacements.map(p=>[p.id,p.x,p.y,p.r])]);
+  const key=JSON.stringify([run.id,run.seed,run.wave,run.choices,run.world.wrecks.map(w=>[w.id,w.x,w.y,w.r,w.hp]),run.world.emplacements.map(p=>[p.id,p.x,p.y,p.r,p.hp])]);
   if(key!==pathKey){
    cachedPaths=attack?session.simulation.geometry.previewPaths(run,attack):[];
    cachedFuturePaths=futureAttack?session.simulation.geometry.previewPaths(run,futureAttack):[];

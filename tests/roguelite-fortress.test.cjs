@@ -18,7 +18,7 @@ test('fortress settings and forecast match the tested formations',()=>{
     assert.equal(escort.interval,5);
     orders.add(escort.types.join('/'));
   }
-  assert.deepEqual(orders,new Set(['light/light/medium','medium/light/light']));
+  assert.deepEqual(orders,new Set(['light/medium/light','light/light/medium']));
 });
 function scene(){
   const r=makeRun(),w=r.world,g=makeGeometry(),events=[];

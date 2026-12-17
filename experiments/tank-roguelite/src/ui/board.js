@@ -34,7 +34,7 @@ function gates(c,view){
       const y=north ? .52 : g.y-2.1;
       badge(c,north&&final?g.x-1.09:g.x,y,{west:'ЗАПАД',north:'СЕВЕР',east:'ВОСТОК'}[lane],color,'#fff7e2',.36);
       if(final){
-        const label=group.whileBossAlive?`+1 / ${group.interval} с`:'БОСС';
+        const label=group.whileBossAlive?`+1 / ${group.interval} с`:'→ БОСС';
         badge(c,north?g.x+1.18:g.x,north?y:y-.67,label,'#172d40','#ffdc80',.38);
       }
     }

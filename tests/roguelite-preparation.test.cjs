@@ -172,11 +172,17 @@ test('the fourth wave only breaches a surviving hull or a barricade built on it'
     assert.ok(s.action('undo').ok);
     if(barricade)apply(s,{type:'build',kind:'barricade',wreckId:wreck.id});
     const obstacle=barricade?r.world.emplacements[0]:wreck;
-    assert.equal(north(s.view()).targetId,obstacle.id);
+    // Three blows against a new barricade are slower than a clear side lane.
+    assert.equal(north(s.view()).targetId,barricade?null:obstacle.id);
     assert.ok(s.action('start-wave').ok);
     assert.deepEqual(r.world.wrecks,barricade?[]:[wreck]);
     for(let i=0;i<100;i++)s.step(.1);
     const events=s.drainEvents();
+    if(barricade){
+      assert.ok(!events.some(e=>e.type==='breach-warning'&&e.targetId===obstacle.id));
+      assert.ok(r.world.enemies.some(e=>e.type==='heavy'&&Math.abs(e.x-base.x)>.45));
+      continue;
+    }
     assert.ok(events.some(e=>e.type==='breach-warning'&&e.targetId===obstacle.id));
     assert.ok(events.some(e=>e.type==='weapon-hit'&&e.weaponType==='breach'&&e.targetId===obstacle.id));
   }

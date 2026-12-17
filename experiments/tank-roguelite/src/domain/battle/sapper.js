@@ -1,6 +1,6 @@
 'use strict';
 const { BATTLE } = require('../../content/vehicles.js');
-const { cachedPath, followPath } = require('./targets.js');
+const { cachedPath, followPath, canFinishHQ } = require('./targets.js');
 const { applyDamage } = require('./weapons.js');
 const { mineReach, segmentDistance } = require('./defenses.js');
 
@@ -34,7 +34,7 @@ function callForSapper(run, actor, dt, geometry, emit) {
   if (calls.length>=spec.perWave || calls.filter(l=>l===lane).length>=spec.perLane) return false;
   actor.scanAt=w.waveTime+.25;
   const fields=spottedFields(run,actor,geometry);
-  if (!fields.length) return false;
+  if (!fields.length || canFinishHQ(run,actor,geometry)) return false;
   // A cancelled attempt uses the slot too, so another tank cannot immediately re-call.
   calls.push(lane);
   actor.radio={left:spec.call,fields};
@@ -72,7 +72,12 @@ function leave(actor,emit) {
 
 function stepSapper(run,actor,dt,geometry,emit) {
   const w=run.world;
-  const mine=actor.fields.map(id=>w.mines.find(m=>m.id===id && m.charges>0)).find(Boolean);
+  const fields=actor.fields.map(id=>w.mines.find(m=>m.id===id && m.charges>0)).filter(Boolean);
+  // Only reprioritise reported fields, and finish a charge already in progress.
+  const lead=w.enemies.find(e=>e.alive && e.entryLane===actor.entryLane && e.onPoint);
+  const route=lead && fields.length>1 ? cachedPath(run,lead,w.base,geometry) : null;
+  const onRoute=mine=>route?.some((p,i)=>segmentDistance(i?route[i-1]:lead,p,mine)<=mineReach(mine,lead));
+  const mine=(actor.work && fields.find(m=>m.id===actor.fieldId)) || fields.find(onRoute) || fields[0];
   if (!mine) return leave(actor,emit);
   if (actor.fieldId!==mine.id) {
     actor.fieldId=mine.id;

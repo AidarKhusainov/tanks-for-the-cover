@@ -60,7 +60,21 @@ function createGeometry(core,arena){
    const actor={id:'exit-probe',r:.45,...arena.playerStart};
    return [0,-4,4].some(dx=>api.path(copy,actor,{x:arena.base.x+dx,y:arena.base.y+2.5}));
   },
-  previewPaths(run,plan){return plan.groups.map(group=>{const type=group.types[0].split(':')[0];const actor={id:'preview',kind:'enemy',type,r:ENEMIES[type].r,...api.spawn(group.lane)};const target=type==='boss'?openingBlocker(run,actor,api)?.hit:directBreachTarget(run,actor,run.world.base,api);let points=api.path(run,actor,target||run.world.base);const clear=!!points;if(!points)points=api.path(run,actor,run.world.base,{ignoreWrecks:true});return{lane:group.lane,type,points:points||[],targetId:target?.id??null,decision:target?'breach':clear?'advance':points?'clear-wreck':'blocked'};});}
+  previewPaths(run,plan){
+   // A screen and its slower breakthrough vehicle share a single lane.
+   const lanes=[...new Set(plan.groups.map(group=>group.lane))];
+   return lanes.map(lane=>{
+    const types=plan.groups.filter(g=>g.lane===lane).flatMap(g=>g.types.map(t=>t.split(':')[0]));
+    const type=types.find(t=>t==='heavy'||t==='boss')||types[0];
+    const actor={id:'preview',kind:'enemy',type,r:ENEMIES[type].r,...api.spawn(lane)};
+    const target=type==='boss'?openingBlocker(run,actor,api)?.hit:directBreachTarget(run,actor,run.world.base,api);
+    let points=api.path(run,actor,target||run.world.base);
+    const clear=!!points;
+    if(!points)points=api.path(run,actor,run.world.base,{ignoreWrecks:true});
+    return {lane,type,points:points||[],targetId:target?.id??null,
+      decision:target?'breach':clear?'advance':points?'clear-wreck':'blocked'};
+   });
+  }
  };
  return api;
 }

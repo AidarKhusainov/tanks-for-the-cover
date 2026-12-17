@@ -254,9 +254,8 @@ function bossScene({ arenaId, weaponType = 'cannon', vehicle = 'tracks', defense
   placePlayer(session, { ...playerStart, angle: -Math.PI * 3 / 4 });
   const plan = planWave(run);
   act(session, 'start-wave');
-  const bossId = `${run.id}:calibration-boss`;
-  run.world.queue = [{ at: .1, lane, type: 'boss', weaponType: 'cannon', carrier: false, id: bossId }];
-  if (withEscort) run.world.queue.push(...plan.queue.filter(enemy => enemy.type !== 'boss'));
+  const bossId = withEscort ? plan.queue.find(e=>e.type==='boss').id : `${run.id}:calibration-boss`;
+  run.world.queue = withEscort ? plan.queue : [{ at: .1, lane, type: 'boss', weaponType: 'cannon', carrier: false, id: bossId }];
   const policy = createPolicy(session, { circleBehind: true, intercept: !['evade-lane', 'hold-lane'].includes(tactic) });
   const events = [];
   const trajectory = { samples: 0, maxSideways: 0, maxPastEndpoint: 0, maxBeforeStart: 0, maxBackward: 0, maxStepOverrun: 0 };
@@ -323,13 +322,14 @@ function bossScene({ arenaId, weaponType = 'cannon', vehicle = 'tracks', defense
     firstWarningToDamageSeconds: eventTime(bossHits.find(event => event.sequence > warnings[0]?.sequence), warnings[0]?.battleTime),
     warningAndChargeAgree, hqRunUps,
     chargeMotion: Object.fromEntries(Object.entries(trajectory).map(([key, value]) => [key, Number(value.toFixed(7))])),
+    hqHits: bossHits.filter(e=>e.targetKind==='base').map(e=>({weapon:e.weaponType,damage:e.damage,time:round(e.battleTime)})),
     warnings: warnings.length, charges: charges.length, pauseReasons, tankImpacts,
     chargeContactsWithPlayer: rams.filter(event => event.targetKind === 'player').length,
     chargeContactsWithHq: rams.filter(event => event.targetKind === 'base').length,
     mineTriggers: count(events, 'mine-triggered'),
     maxTransverseTravelForWestGate: lane === 'west' ? round(furthestLateral) : null,
-    spawnedEscort: count(events, 'enemy-spawned', event => event.enemyType !== 'boss'),
-    killedEscort: count(events, 'enemy-killed', event => event.enemyType !== 'boss')
+    spawnedEscort: count(events, 'enemy-spawned', event => event.enemyType !== 'boss' && event.enemyType !== 'sapper'),
+    killedEscort: count(events, 'enemy-killed', event => event.enemyType !== 'boss' && event.enemyType !== 'sapper')
   };
 }
 
@@ -397,7 +397,7 @@ function runFinaleCalibration() {
       barricadeFlanksEndAtHq: comparisons.bossFlankRoute.every(result =>
         result.outcome === 'lost' && result.chargeContactsWithHq >= 2),
       hqLethalAt90: comparisons.bossHqThreshold.every(result =>
-        result.outcome === 'lost' && result.chargeContactsWithHq === (result.hqHp > 90 ? 2 : 1)),
+        result.outcome === 'lost' && result.hqHits.length === (result.hqHp > 90 ? 2 : 1) && result.hqHits[0].weapon==='charge'),
       everyHqHitHadARunUp: bossCases.every(result => result.chargeContactsWithHq === result.hqRunUps.length &&
         result.hqRunUps.every(cells => cells >= BATTLE.boss.runUp - 1e-5)),
       bossInterruptedByMines: comparisons.bossDefenses.find(result => result.defense === 'mine').pauseReasons.includes('mine'),

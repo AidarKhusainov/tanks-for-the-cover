@@ -1,5 +1,6 @@
 'use strict';
 
+const { recognised } = require('./tactics.js');
 const { angleDifference } = require('./vehicles.js');
 
 const EPS = 1e-8;
@@ -57,10 +58,11 @@ function chooseDodge(run, actor, next, speed, dt, geometry) {
   const agile = actor.type === 'light';
   // Finish the return turn before another dodge. Otherwise successive
   // long shots can reverse the tank repeatedly without letting it advance.
-  if (actor.returning) return null;
+  if (actor.returning || !recognised(run.world,actor,run.world.player.id)) return null;
   const dodgeSpeed = agile ? 3 : speed;
   for (const shot of run.world.projectiles) {
     if (shot.source.mountId !== run.world.player.id || !(shot.speed > 0) || !(shot.remaining > 0)) continue;
+    if(!geometry.visible(run,actor,shot,{excludeIds:shot.excludeIds}))continue;
     const fresh = shot.source.origin && Math.hypot(shot.x - shot.source.origin.x, shot.y - shot.source.origin.y) < EPS;
     if (fresh && !agile) continue;
     const x = actor.x - shot.x, y = actor.y - shot.y;
