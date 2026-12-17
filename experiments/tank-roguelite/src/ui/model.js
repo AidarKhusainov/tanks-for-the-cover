@@ -1,4 +1,10 @@
 'use strict';
+const {BATTLE}=require('../content/vehicles.js');
+function armorHint(){
+  const {frontPlateHp,plateHp,frontalDamage,sideDamage}=BATTLE.boss;
+  const percent=ratio=>Math.round((1-ratio)*100)+'%';
+  return `Лобовая пластина (${frontPlateHp} HP) гасит ${percent(frontalDamage)} урона, бортовые (по ${plateHp} HP) — ${percent(sideDamage)}. Без пластины урон полный. Корма открыта.`;
+}
 const WEAPON_LABELS={cannon:'Пушка',flame:'Огнемёт',tesla:'Тесла'};
 const VEHICLE_LABELS={tracks:'Гусеницы',wheels:'Колёса'};
 const DIRECTIONS={west:'запад',east:'восток',north:'север',south:'юг'};
@@ -72,4 +78,4 @@ const REASONS={
  'upgrade-already-owned':'Это улучшение уже установлено.'
 };
 function reasonLabel(reason){return REASONS[reason]||reason||'Действие недоступно.';}
-module.exports={preparationNavigation,preferredWeapon,preparationStep,breachMarker,visibleSectors,fieldInputActive,pathLayers,reasonLabel,weaponLabel,vehicleLabel,directionLabel,formatTime,healthSegments,locationLabel,workshopModel,resultModel};
+module.exports={armorHint,preparationNavigation,preferredWeapon,preparationStep,breachMarker,visibleSectors,fieldInputActive,pathLayers,reasonLabel,weaponLabel,vehicleLabel,directionLabel,formatTime,healthSegments,locationLabel,workshopModel,resultModel};

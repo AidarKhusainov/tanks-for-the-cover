@@ -1,12 +1,13 @@
 'use strict';
 
-const { ENEMIES } = require('../../content/vehicles.js');
+const { ENEMIES, BATTLE, bossPlates } = require('../../content/vehicles.js');
 const { updatePlayer } = require('./vehicles.js');
 const { fireWeapon, stepProjectiles } = require('./weapons.js');
 const { stepEmplacements } = require('./emplacements.js');
 const { stepEnemy } = require('./targets.js');
 const { stepBoss, pauseBoss } = require('./boss.js');
 const { stepMines } = require('./defenses.js');
+const { callForSapper, resolveCalls, stepSapper, releaseSupport } = require('./sapper.js');
 
 function updateTimers(run, dt) {
   run.world.time += dt;
@@ -67,7 +68,7 @@ function driveIn(run, enemy, dt, geometry, emit) {
       enemy.returning = true;
     }
   }
-  if (stepMines(run, enemy, from, geometry, emit) && enemy.type === 'boss' && enemy.alive) {
+  if (enemy.type!=='sapper' && stepMines(run, enemy, from, geometry, emit) && enemy.type === 'boss' && enemy.alive) {
     // A mine by the outer edge can even catch a partially visible boss.
     // Resume the remaining approach after the stun, before normal navigation.
     pauseBoss(enemy, 'mine', emit);
@@ -77,14 +78,30 @@ function driveIn(run, enemy, dt, geometry, emit) {
 function spawnDue(run, geometry, emit) {
   const pending = [];
   for (const item of run.world.queue) {
+    if (item.type==='sapper' && !run.world.mines.some(m=>item.fields.includes(m.id))) continue;
+    if (item.escort) {
+      const boss=run.world.enemies.find(e=>e.type==='boss' && e.alive);
+      if (!boss) { pending.push(item); continue; }
+      // Count from real entry, not scheduled entry, even if the boss gate was blocked.
+      if (item.escort.index===0) item.at=boss.enteredAt+(item.escort.firstDelay??item.escort.interval);
+    }
     if (item.at > run.world.waveTime + 1e-8) { pending.push(item); continue; }
     const spec = ENEMIES[item.type], spot = geometry.spawn(item.lane);
     const heading = ({ west: 0, east: Math.PI, north: Math.PI / 2 })[item.lane];
     const enemy = { id: item.id, kind: 'enemy', side: 'enemy', type: item.type, weaponType: item.weaponType || spec.weaponType, carrier: !!item.carrier, ...spot, r: spec.r, hp: spec.maxHp, maxHp: spec.maxHp, speed: spec.speed, alive: true, angle: heading, bodyAngle: heading, cooldown: .8, stuckTime: 0 };
     if (!beginEntry(run, enemy, item, geometry)) { pending.push(item); continue; }
-    if (item.type === 'boss') Object.assign(enemy, {entryLane:item.lane, cooldown:3.2});
+    enemy.entryLane=item.lane;
+    if (item.type==='sapper') enemy.fields=item.fields;
+    if (item.type === 'boss') {
+      Object.assign(enemy,{enteredAt:run.world.waveTime,cooldown:3.2,plates:bossPlates()});
+    }
     run.world.enemies.push(enemy);
     emit('enemy-spawned', { enemyId: enemy.id, enemyType: enemy.type, weaponType: enemy.weaponType, carrier: enemy.carrier, lane: item.lane, x: enemy.x, y: enemy.y });
+    if (item.escort) {
+      const {types,interval}=item.escort, index=item.escort.index+1;
+      pending.push({...item,id:`${run.id}:${run.wave}:${item.groupId}:${index}`,type:types[index%types.length],
+        at:run.world.waveTime+interval,escort:{...item.escort,index}});
+    }
   }
   run.world.queue = pending;
 }
@@ -129,10 +146,14 @@ function stepBattle(run, dt, input, geometry, emit) {
     const previous = { x: enemy.x, y: enemy.y };
     if (enemy.entry && enemy.bossPhase !== 'pause') driveIn(run, enemy, dt, geometry, emit);
     else if (enemy.type === 'boss') stepBoss(run, enemy, dt, geometry, emit);
+    else if (enemy.type === 'sapper') stepSapper(run,enemy,dt,geometry,emit);
+    else if (callForSapper(run,enemy,dt,geometry,emit)) continue;
     else { stepEnemy(run, enemy, dt, geometry, emit); stepMines(run, enemy, previous, geometry, emit); }
   }
   stepProjectiles(run, dt, geometry, emit);
+  resolveCalls(run,emit);
   run.world.enemies = run.world.enemies.filter(enemy => enemy.alive && enemy.hp > 0);
+  releaseSupport(run.world,emit);
   return finish(run);
 }
 

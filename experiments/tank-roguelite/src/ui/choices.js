@@ -60,6 +60,8 @@ function renderChoices(view,step){
 }
 function attackSummary(attack){
   if(!attack)return '';
+  if(attack.groups.some(g=>g.whileBossAlive))
+    return `<div class="attack-summary">${icon('compass')}<span>${escape(attack.warning)}</span></div>`;
   const lanes=[...new Set(attack.groups.map(g=>g.lane))];
   return `<div class="attack-summary">${icon('compass')}<span>Атака · ${lanes.map(directionLabel).join(', ')}${attack.queue?` · ${attack.queue.length} враг${attack.queue.length===1?'':attack.queue.length<5?'а':'ов'}`:''}</span></div>${attack.warning?`<p class="forecast">${escape(attack.warning)}</p>`:''}`;
 }

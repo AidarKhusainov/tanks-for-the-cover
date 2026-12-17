@@ -82,10 +82,10 @@ test('seeds change actual later attacks and scout offers beyond swapping east an
  assert.ok(offers[4].size>1&&offers[6].size>1,'both scouting forks offer different convoys');
 });
 
-test('the paired sixth-wave playtest scenes change only the side of each scheduled enemy',()=>{
+test('paired openings and late playtest scenes change only the side of each scheduled enemy',()=>{
  const {planWave}=require('../experiments/tank-roguelite/src/domain/run/waves.js');
  const opposite={west:'east',east:'west',north:'north'};
- for(const choice of ['raid','carrier'])for(const wave of [6,7]){
+ for(const choice of ['raid','carrier'])for(const wave of [1,2,3,6,7]){
   const queue=seed=>planWave({id:1,seed,wave,choices:{6:choice}}).queue;
   assert.deepEqual(queue(696),queue(1).map(e=>({...e,lane:opposite[e.lane]})));
  }

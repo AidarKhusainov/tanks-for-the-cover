@@ -5,7 +5,7 @@ const { DEFENSES } = require('../../content/economy.js');
 const { applyDamage, fireWeapon, canReachTarget } = require('./weapons.js');
 const { angleDifference } = require('./vehicles.js');
 const { blockingObject } = require('./targets.js');
-const { stepMines, segmentDistance, mineReach } = require('./defenses.js');
+const { stepMines, segmentDistance, mineReach, canStopBoss } = require('./defenses.js');
 
 const spec = BATTLE.boss, vehicle = ENEMIES.boss;
 const distance = (a,b) => Math.hypot(a.x-b.x,a.y-b.y);
@@ -58,7 +58,7 @@ function impactOnTank(boss,contact) {
 function forecast(run,boss,geometry) {
   const {player,mines}=run.world;
   const current=sweep(run,boss,boss.chargeEnd,geometry);
-  const mined=end=>mines.some(m=>m.charges>0 && !m.occupants?.includes(boss.id) &&
+  const mined=end=>mines.some(m=>canStopBoss(m,boss) &&
     segmentDistance(boss,end,m)<=mineReach(m,boss)+1e-8);
   const tankFirst=current.hit===player && !mined(current.end);
   const beyond=tankFirst?sweep(run,boss,boss.chargeEnd,geometry,[player.id]):current;
@@ -198,7 +198,7 @@ function plan(run,boss,geometry,emit) {
     boss.retry=.45;
     return;
   }
-  const reset=close || (boss.stopReason && ['advance','hunt','flank'].includes(boss.intent) && boss.entryLane==='north' && distance(boss,base)<6) || ['base','barricade','wreck','point','player','wall','enemy'].includes(boss.stopReason);
+  const reset=close || (boss.stopReason && ['advance','hunt','flank'].includes(boss.intent) && boss.entryLane && distance(boss,base)<6) || ['base','barricade','wreck','point','player','wall','enemy'].includes(boss.stopReason);
   boss.stopReason=null;
   if (reset) {
     const end=retreat(run,boss,geometry);
@@ -240,14 +240,14 @@ function plan(run,boss,geometry,emit) {
     return;
   }
   boss.siegeTarget=null;
-  const initial=boss.entryLane==='north' && !boss.probed;
+  const initial=boss.entryLane && !boss.probed;
   let target=corner?next:goal, intent=corner?'corner':'ram';
   // A clear path to an exposed edge need not be clear to the centre.
   if (!corner && next && sweep(run,boss,goal,geometry,[player.id]).hit?.id!==goal.id) {
     target=point(boss,bearing(boss,next),distance(boss,next)+.2);
   }
   let length=spec.chargeLength;
-  const hunt=boss.entryLane==='north' && boss.stage===2 && !boss.hunted &&
+  const hunt=boss.entryLane && boss.stage===2 && !boss.hunted &&
     player.alive && distance(boss,player)>2.5 && distance(boss,player)<8 &&
     geometry.visible(run,boss,player) && sweep(run,boss,player,geometry).hit===player;
   if (initial) {
@@ -285,7 +285,7 @@ function plan(run,boss,geometry,emit) {
       boss.waypoint=point(boss,bearing(boss,target),d-length+.25);
       return;
     }
-    if (goal===base && boss.entryLane==='north') boss.crossfire=true;
+    if (goal===base && boss.entryLane) boss.crossfire=true;
   }
   const end=point(boss,bearing(boss,target),Math.min(length,distance(boss,target)));
   beginWarning(run,boss,end,intent,geometry,emit);
@@ -301,7 +301,7 @@ function advanceBoss(run,boss,dt,geometry,emit) {
   if (!boss.bossPhase) {
     boss.bossPhase='move';
     if (boss.entryLane) {
-      const block=boss.entryLane==='north' && openingBlocker(run,boss,geometry);
+      const block=openingBlocker(run,boss,geometry);
       if (block) boss.openingTarget=block.hit.id;
       const length=block?Math.min(1.1,distance(boss,block.end)-spec.runUp-.04):1.1;
       const end=point(boss,boss.bodyAngle,length);

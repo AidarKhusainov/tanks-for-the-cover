@@ -41,6 +41,9 @@ test('boss clock starts on actual spawn, separating charges, shots and deaths fr
     {type:'enemy-spawned',enemyType:'boss',enemyId:'b',battleTime:104.5,wave:8},
     {type:'boss-warning',enemyId:'b'},{type:'boss-warning',enemyId:'b'},{type:'boss-charge',enemyId:'b'},
     {type:'enemy-spawned',enemyType:'medium',enemyId:'m',wave:8},
+    {type:'enemy-spawned',enemyType:'sapper',enemyId:'s',wave:8},
+    {type:'enemy-killed',enemyType:'sapper',enemyId:'s',wave:8},
+    {type:'boss-plate-broken',enemyId:'b',plate:'right',wave:8},
     {type:'shot',mountId:'b'},{type:'shot',mountId:'m'},
     {type:'weapon-hit',mountId:'b',weaponType:'charge',targetKind:'player'},
     {type:'weapon-hit',mountId:'b',weaponType:'cannon',targetKind:'player'},
@@ -55,6 +58,8 @@ test('boss clock starts on actual spawn, separating charges, shots and deaths fr
   assert.equal(metrics.tankContacts,1);
   assert.equal(metrics.deaths,1);
   assert.equal(metrics.escortSpawned,1);
+  assert.equal(metrics.escortKilled,0);
+  assert.deepEqual(metrics.brokenPlates,['right']);
   assert.equal(metrics.weaponId,'trophy');
 });
 

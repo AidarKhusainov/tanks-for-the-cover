@@ -66,7 +66,7 @@ function createSession({core,store=createProfileStore(null),seed=1,arenaId='fork
   const lane=attackLanes.get(loss?.source?.mountId)??null;
   const gateName={west:'западных',east:'восточных',north:'северных'};
   const advice=loss?.source?.weaponType==='charge'
-   ?`Таран нанёс ${loss.damage} урона. У штаба было ${Math.ceil(loss.hpBefore)} HP. Рывок остановят мина или танк с запасом больше ${BATTLE.boss.tankDamage} HP.`
+   ?`Таран нанёс ${loss.damage} урона. У штаба было ${Math.ceil(loss.hpBefore)} HP. Рывок остановит танк с запасом больше ${BATTLE.boss.tankDamage} HP. Каждое минное поле останавливает босса один раз.`
    :gateName[lane]
    ?`Противник вышел из ${gateName[lane]} ворот. При повторе займите позицию у этих ворот до начала волны.`
    :'До начала волны проверьте пути противников на карте и выберите место для перехвата.';
@@ -164,7 +164,7 @@ function createSession({core,store=createProfileStore(null),seed=1,arenaId='fork
    if(run.phase==='deployment'){
     run.world.projectiles=[];run.world.effects=[];run.world.player.cooldown=0;
    }
-   const plan=planWave(run);run.world.queue=plan.queue.map(e=>({...e}));run.world.waveTime=0;run.world.enemies=run.world.enemies.filter(e=>e.kind!=='target');run.waveDamage=0;run.phase='battle';run.history=[];
+   const plan=planWave(run);run.world.queue=plan.queue.map(e=>({...e}));run.world.waveTime=0;run.world.sapperCalls=[];run.world.enemies=run.world.enemies.filter(e=>e.kind!=='target');run.waveDamage=0;run.phase='battle';run.history=[];
    publish('wave-start',{plan});return{ok:true};
   }
   if(type==='workshop'){
@@ -233,7 +233,7 @@ function createSession({core,store=createProfileStore(null),seed=1,arenaId='fork
  }
  session.view=()=>{
   const run=session.run,attack=run.trainingComplete?null:planWave(run),futureAttack=[2,6].includes(run.wave)?planWave({...run,wave:run.wave+1}):null;
-  const key=JSON.stringify([run.id,run.wave,run.choices,run.world.wrecks.map(w=>[w.id,w.x,w.y,w.r]),run.world.emplacements.map(p=>[p.id,p.x,p.y,p.r])]);
+  const key=JSON.stringify([run.id,run.seed,run.wave,run.choices,run.world.wrecks.map(w=>[w.id,w.x,w.y,w.r]),run.world.emplacements.map(p=>[p.id,p.x,p.y,p.r])]);
   if(key!==pathKey){
    cachedPaths=attack?session.simulation.geometry.previewPaths(run,attack):[];
    cachedFuturePaths=futureAttack?session.simulation.geometry.previewPaths(run,futureAttack):[];

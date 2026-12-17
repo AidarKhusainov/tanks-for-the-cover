@@ -1,7 +1,7 @@
 'use strict';
 
 const { WEAPONS, CARRIER_WEAPONS, UPGRADE_EFFECTS } = require('../../content/weapons.js');
-const { ENEMIES, BATTLE } = require('../../content/vehicles.js');
+const { ENEMIES, BATTLE, bossPlates } = require('../../content/vehicles.js');
 const { killPlayer, angleDifference } = require('./vehicles.js');
 
 const EPS = 1e-8;
@@ -40,19 +40,39 @@ function killEnemy(run, enemy, source, geometry, emit) {
   emit('enemy-killed', { enemyId: enemy.id, enemyType: enemy.type, carrier: enemy.carrier, weaponType: enemy.weaponType, x: enemy.x, y: enemy.y, inGate, wreck: wreck && { ...wreck }, source: { ...source } });
 }
 
+function bossDamage(boss,damage,source,time,emit) {
+  const spec=BATTLE.boss;
+  // Use the hull at impact, even for a shot fired before the charge ended.
+  if (boss.bossPhase==='pause') return damage*spec.pauseMultiplier;
+  if (!source.origin) return damage;
+  const bearing=Math.atan2(source.origin.y-boss.y,source.origin.x-boss.x);
+  const angle=angleDifference(boss.bodyAngle,bearing),arc=Math.abs(angle);
+  if (arc>2*Math.PI/3) return damage;
+  const front=arc<=Math.PI/3;
+  const plate=front?'front':angle<0?'left':'right';
+  const plates=boss.plates??=bossPlates();
+  if (!plates[plate]) return damage;
+  // Only the amount actually absorbed is lost. Excess hits the hull immediately.
+  const ratio=front?spec.frontalDamage:spec.sideDamage;
+  const absorbed=Math.min(plates[plate],damage*(1-ratio));
+  plates[plate]-=absorbed;
+  boss.plateHitAt??={};
+  boss.plateHitAt[plate]=time;
+  if (plates[plate]<EPS) {
+    plates[plate]=0;
+    emit('boss-plate-broken',{enemyId:boss.id,plate,x:boss.x,y:boss.y});
+  }
+  return damage-absorbed;
+}
+
 function applyDamage(run, target, damage, source, geometry, emit) {
   if (run.phase !== 'battle' && (run.phase !== 'deployment' || (target.kind !== 'target' && !(run.mode === 'training' && target.kind === 'enemy')))) return 0;
   if (!active(target) || !(damage > 0) || target.kind === 'wall' || target.kind === 'mine' || target.side === source.side) return 0;
-  // Hits count at impact. A shell fired during the charge can catch the recovery.
   if (target.type === 'boss' && source.side === 'player' && WEAPONS[source.weaponType]) {
-    if (target.bossPhase === 'pause') damage *= 2;
-    else if (source.origin) {
-      const bearing = Math.atan2(source.origin.y - target.y, source.origin.x - target.x);
-      const arc = Math.abs(angleDifference(target.bodyAngle, bearing));
-      if (arc <= Math.PI / 3) damage *= BATTLE.boss.frontalDamage;
-      else if (arc <= 2 * Math.PI / 3) damage *= BATTLE.boss.sideDamage;
-    }
+    damage=bossDamage(target,damage,source,run.world.time,emit);
   }
+  // Fractional hits through armour can leave a rounding remainder at zero HP.
+  if (target.type === 'boss' && Math.abs(target.hp-damage)<EPS) damage=target.hp;
   const amount = Math.min(target.hp, damage);
   target.hp = Math.max(0, target.hp - damage);
   const targetKind = target.kind === 'barricade' ? 'point' : target.kind;
