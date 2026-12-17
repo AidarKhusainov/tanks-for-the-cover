@@ -140,7 +140,9 @@ function runOpening({arenaId, seed, vehicle, weaponType}) {
 
 function runOpeningMatrix() {
   const results = [];
-  for (const [seed, lane] of [[1, 'west'], [1000, 'east']]) {
+  // The staged route needs the carrier to follow wave one, then the main
+  // group to switch sides. Use the tutorial and its mirrored playtest.
+  for (const [seed, lane] of [[1, 'west'], [696, 'east']]) {
     for (const arenaId of ['fork', 'courtyard']) {
       for (const vehicle of ['tracks', 'wheels']) {
         for (const weaponType of ['cannon', 'tesla', 'flame']) {

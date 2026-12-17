@@ -4,6 +4,33 @@ const {BATTLE}=require('../content/vehicles.js');
 const {DEFENSES}=require('../content/economy.js');
 const INK='#191d2b',STEEL='#667186',GOLD='#ffbb32';
 
+// Draw in the plate's local frame. Debris always flies away from the hull.
+function armorPlate(box,o,side,time){
+  const max=side==='front'?BATTLE.boss.frontPlateHp:BATTLE.boss.plateHp;
+  const hp=o.plates?.[side]??max,age=time-(o.plateHitAt?.[side]??-1);
+  if(hp<=0){
+    if(age<.4){
+      for(const x of [-7,0,6]){
+        const size=4*(1-age/.4);
+        box(x+age*x,10+age*(16+Math.abs(x)),size,size,age<.12?'#fff5b4':STEEL);
+      }
+    }
+    return;
+  }
+  const fraction=hp/max;
+  box(-11,7,20,6,INK);
+  box(-10,8,18,4,age<.13?'#fffce5':'#acb8c5');
+  box(-10,8,18,1,'#e3f0fa');
+  box(-10,11,18,1,STEEL);
+  for(const x of [-9,6])box(x,9,1,1,INK);
+  if(fraction<1){
+    box(-4,8,2,2,INK);box(-5,10,2,2,INK);
+    if(fraction<=.55){box(2,8,2,2,INK);box(3,10,2,2,INK);}
+  }
+  box(-11,13,20,2,INK);
+  box(-10,13,18*fraction,1.5,fraction<=.35?'#ff8541':GOLD);
+}
+
 // 24 art pixels across the collider. The nose and treads overhang in the
 // same proportion as the regular tank. Both pivots are in world space.
 function superheavy(c,o,time){
@@ -43,17 +70,19 @@ function superheavy(c,o,time){
   for(const d of [-1,1]){
     c.save();c.scale(1,d);
     box(-11,7,19,3,INK);box(-10,7,17,2,'#ef4e39');
+    armorPlate(box,o,d<0?'left':'right',time);
     box(-13,6,3,3,braking?'#ff684f':'#9d2831');
     box(6,5,4,3,warning&&pulse?'#fff':'#ffe987');
-    // Heavy plated prow, facing the direction of the ram.
-    box(8,0,6,11,INK);box(11,0,4,6,INK);
-    box(9,0,4,10,STEEL);box(10,0,4,5,'#c7c9be');
-    const light=charge||warning&&pulse?'#ffffc8':GOLD;
-    box(11,0,3,4,light);box(10,4,3,3,light);box(9,7,3,3,light);
-    if(warning||charge)box(14,3,1,7,light);
+    // The ram still works when the plate is gone.
+    box(8,0,5,10,INK);box(9,0,3,9,'#ba3042');
+    box(10,0,2,4,'#ef4e39');box(9,6,2,2,INK);
+    if(warning||charge)box(9,10,5,2,charge||pulse?'#ffffc8':GOLD);
     if(charge)box(-23,9,10,1,'#fff6b8bf');
     c.restore();
   }
+  c.save();c.rotate(-Math.PI/2);c.translate(1,1);
+  armorPlate(box,o,'front',time);
+  c.restore();
   c.restore();
 
   c.rotate(o.angle||0);

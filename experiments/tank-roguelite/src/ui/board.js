@@ -10,7 +10,8 @@ const {circle,block,badge,tank,headquarters,minefields,defenses}=require('./spri
 function gates(c,view){
   const {arena,run}=view;
   for(const [lane,g] of Object.entries(arena.gates)){
-    const active=run.phase!=='result'&&(view.attack?.groups||[]).some(a=>a.lane===lane);
+    const group=view.attack?.groups.find(a=>a.lane===lane);
+    const active=run.phase!=='result'&&!!group;
     const color=active?'#ba382c':'#384e49';
     c.save();c.translate(g.x,g.y);
     c.rotate({west:0,east:Math.PI,north:Math.PI/2}[lane]);
@@ -28,7 +29,14 @@ function gates(c,view){
     }
     c.restore();
     if(run.phase!=='battle'){
-      badge(c,g.x,lane==='north'?3.26:g.y-2.1,{west:'ЗАПАД',north:'СЕВЕР',east:'ВОСТОК'}[lane],color,'#fff7e2',.36);
+      // The approach can contain mines or wrecks. Keep both signs at the gate.
+      const north=lane==='north', final=active&&run.wave===8;
+      const y=north ? .52 : g.y-2.1;
+      badge(c,north&&final?g.x-1.09:g.x,y,{west:'ЗАПАД',north:'СЕВЕР',east:'ВОСТОК'}[lane],color,'#fff7e2',.36);
+      if(final){
+        const label=group.whileBossAlive?`+1 / ${group.interval} с`:'БОСС';
+        badge(c,north?g.x+1.18:g.x,north?y:y-.67,label,'#172d40','#ffdc80',.38);
+      }
     }
   }
 }
@@ -40,7 +48,7 @@ function drawEffects(c,world){
     circle(c,shot.x,shot.y,.125,enemy?'#ffe87e':'#f1ffff',color,.08);
   }
   for(const fx of world.effects){
-    if(fx.kind==='mine')continue;
+    if(fx.kind==='mine'||fx.kind==='sapper-cancelled')continue;
     c.save();c.globalAlpha=Math.min(1,fx.ttl*6);c.translate(fx.x,fx.y);
     if(fx.kind==='flame'){
       c.rotate(fx.angle);

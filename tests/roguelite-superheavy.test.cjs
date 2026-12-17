@@ -114,7 +114,8 @@ test('moving armour uses the firing bearing, the rear is open and recovery expos
   Object.assign(b,{hp:b.maxHp,bodyAngle:0});
   const hit=a=>applyDamage(s.run,b,10,{side:'player',weaponType:'cannon',mountId:'player',
     origin:{x:b.x+Math.cos(a),y:b.y+Math.sin(a)}},s.simulation.geometry,()=>{});
-  assert.deepEqual([hit(0),hit(Math.PI/2),hit(Math.PI)],[4,5,10]);
+  assert.deepEqual([hit(0),hit(Math.PI/2),hit(Math.PI)],[10*BATTLE.boss.frontalDamage,10*BATTLE.boss.sideDamage,10]);
+  assert.equal(b.plates.right,BATTLE.boss.plateHp-10*(1-BATTLE.boss.sideDamage));
   b.bossPhase='pause';
   assert.deepEqual([hit(0),hit(Math.PI/2),hit(Math.PI)],[20,20,20]);
 });

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#101724">
-<meta name="roguelite-build" content="bb3382787486">
+<meta name="roguelite-build" content="25b943d8378c">
 <title>Танчики — Трофейная оборона</title>
 <style>
 *{box-sizing:border-box}
@@ -318,7 +318,9 @@ button.spot.mine-preview i{visibility:hidden}
 .risk{position:absolute;z-index:6;left:calc(50% + var(--field) * .047);top:calc(50% - var(--field) * .055)}
 .risk-key{height:32px;min-height:32px;color:#adf1d6;padding:4px 7px;font:700 13px monospace}
 .lethal .risk-key{background:#842e20;color:#fff4cf;border-color:#ffb475}
-.final-prep{display:grid;grid-auto-rows:max-content;gap:8px;position:absolute;left:0;top:42px;width:min(302px,39vw);font-size:14px}
+.final-prep{display:grid;grid-auto-rows:max-content;gap:8px;position:absolute;left:0;top:42px;width:min(302px,39vw);font-size:14px;
+  pointer-events:auto;max-height:calc(50dvh + var(--field) * .055 - 54px);overflow:auto}
+.arena:has(.risk-key[aria-expanded=true]) :is(.wave-key,.undo-key){visibility:hidden}
 .final-prep button{color:var(--gold);background:#28465c;padding:7px;flex-wrap:wrap}
 .final-prep small{color:var(--text);font-size:13px}
 .scout-lead{top:var(--edge)}
@@ -339,6 +341,9 @@ button.spot.mine-preview i{visibility:hidden}
 [data-lane=north]{left:calc(50% + var(--field) * .081);top:15%;transform:none}
 .choice-card.pair-first{transform:translateY(calc(-100% - 7px))}
 .choice-card.pair-last{transform:translateY(7px)}
+@media(min-width:511px), (orientation:landscape){
+  .choice-card[data-lane=north]:is(.pair-first,.pair-last){top:48%;left:min(calc(50% + var(--field) * .081),100% - 230px)}
+}
 .inspect{position:absolute;z-index:8;bottom:var(--edge);right:var(--edge)}
 @media(max-width:740px),(max-height:510px){
   .ring button{width:44px;height:44px}
@@ -351,9 +356,8 @@ button.spot.mine-preview i{visibility:hidden}
   .scout-lead{font-size:13px;padding:7px}
   .final-prep{width:min(270px,90vw);font-size:13px}
   .risk>div{position:absolute;left:calc(-1 * (50vw + var(--field) * .047));top:calc(var(--field) * .055 + 42px);width:100vw;display:grid;justify-content:center;pointer-events:none}
-  .risk .final-prep{pointer-events:auto;max-height:calc(50dvh - 60px);overflow:auto}
+  .risk .final-prep{max-height:calc(50dvh - 60px)}
   .final-prep{position:relative;top:0}
-  .arena:has(.risk-key[aria-expanded=true]) :is(.wave-key,.undo-key){visibility:hidden}
 }
 @media(max-width:510px) and (orientation:portrait){
   .choice-card{top:calc(50% - var(--field) * .34);transform:translateY(-100%);width:min(220px,74vw)}
@@ -704,21 +708,29 @@ const VEHICLES = {
 };
 
 const ENEMIES = {
+  sapper: { maxHp: 135, r: .45, speed: .7, weaponType: null },
   light: { maxHp: 30, r: .45, speed: 1.65, weaponType: 'cannon', damage: 9, range: 4.5, cooldown: 1.6 },
   medium: { maxHp: 65, r: .45, speed: 1.05, weaponType: 'cannon', damage: 15, range: 5.4, cooldown: 1.8, wreckHp: 45, wreckWaves: 1 },
   heavy: { maxHp: 125, r: .45, speed: .78, turretTurnRate: 1.8, weaponType: 'cannon', damage: 21, range: 5.8, cooldown: 2, wreckHp: 75, wreckWaves: 2 },
-  boss: { maxHp: 1260, r: .70, speed: 1.4, turretTurnRate: 2.4, weaponType: 'cannon', damage: 14, range: 8, cooldown: 3.6 }
+  boss: { maxHp: 1800, r: .70, speed: 1.4, turretTurnRate: 2.4, weaponType: 'cannon', damage: 14, range: 8, cooldown: 3.6 }
 };
 
 const BATTLE = {
+  sapper: { firstWave: 6, fields: 2, charges: 5, sight: 4.5, call: 2.2, delay: .2, cycle: .8, cost: 45, perLane: 1, perWave: 1 },
   respawnSeconds: 4, stuckWarningSeconds: 1.5, clearanceDelay: 2.5,
   breachWarningSeconds: .9, breachDamage: 65, breachPauseSeconds: .75,
   retargetSeconds: .22,
   boss: { warningSeconds: 1.55, pauseSeconds: 1.65, chargeSpeed: 8.5, chargeLength: 8, minimumLane: 2.2,
-    tankDamage: 55, structureDamage: 90, runUp: 1.5, turnRate: 4.6, lockSeconds: .65, frontalDamage: .4, sideDamage: .5 }
+    tankDamage: 55, structureDamage: 90, runUp: 1.5, turnRate: 4.6, lockSeconds: .65,
+    frontalDamage: .1, sideDamage: .2, frontPlateHp: 430, plateHp: 180, pauseMultiplier: 2 }
 };
 
-module.exports = { VEHICLES, ENEMIES, BATTLE };
+function bossPlates() {
+  const {frontPlateHp,plateHp}=BATTLE.boss;
+  return {front:frontPlateHp,left:plateHp,right:plateHp};
+}
+
+module.exports = { VEHICLES, ENEMIES, BATTLE, bossPlates };
 
 },
 "content/weapons.js":function(module,exports,require){
@@ -756,6 +768,10 @@ module.exports={ECONOMY,DEFENSES,ARMOR};
 "content/waves.js":function(module,exports,require){
 'use strict';
 // Each entry is one authored group. Times are seconds since the wave began.
+const boss={id:'boss',lane:'north',start:2,interval:0,types:['boss']};
+const escortInterval=5;
+const escort={id:'escort',lane:'east',start:boss.start+escortInterval,interval:escortInterval,
+  types:['medium','light','light'],whileBossAlive:true};
 const WAVES=[
  [{id:'first',lane:'west',start:1,interval:1.35,types:['light','light','medium','light']}],
  // Leave the player a full duel with the carrier, then send its escort together.
@@ -767,21 +783,21 @@ const WAVES=[
  // On the longer approaches, bring the patrol and late flanks in sooner.
  [{id:'breather',lane:'east',start:.5,interval:1.8,types:['medium','light','medium']},
   {id:'side',lane:'west',start:3.5,interval:0,types:['light']}],
- [{id:'common',lane:'east',start:2,interval:3.2,types:['medium','light']}],
- [{id:'pressure',lane:'north',start:.5,interval:2.2,types:['heavy','medium','light']},
-  {id:'flank',lane:'east',start:4,interval:2.3,types:['medium','light','medium']},
-  {id:'rear',lane:'west',start:8,interval:2.2,types:['light','medium']}],
- [{id:'boss',lane:'north',start:2,interval:0,types:['boss']},
-  {id:'escort',lane:'east',start:8,interval:11,types:['medium','light','medium']}]
+ [{id:'common',lane:'east',start:2,interval:2,types:['medium','light']},
+  {id:'pressure',lane:'north',start:3.5,interval:2.5,types:['medium','light']}],
+ [{id:'pressure',lane:'north',start:.5,interval:2.2,types:['heavy','medium','light','medium']},
+  {id:'flank',lane:'east',start:2,interval:2.3,types:['medium','light']},
+  {id:'rear',lane:'west',start:4,interval:2.2,types:['light','medium']}],
+ [boss,escort]
 ];
 // The alternate waves redistribute pressure without extra enemies or payouts.
 const ALTERNATE_WAVES={
  5:[{id:'side',lane:'west',start:.5,interval:1.8,types:['light','medium']},
     {id:'breather',lane:'east',start:2.5,interval:2.5,types:['medium','light']}],
- 7:[{id:'pressure',lane:'north',start:.5,interval:2,types:['heavy','light','medium']},
-    {id:'rear',lane:'west',start:3.5,interval:2.4,types:['medium','light']},
-    {id:'flank',lane:'east',start:7,interval:2,types:['light','medium','medium']}],
- 8:[WAVES[7][0],{id:'escort',lane:'west',start:8.5,interval:10.5,types:['light','medium','medium']}]
+ 7:[{id:'pressure',lane:'north',start:.5,interval:2,types:['heavy','light','medium','medium']},
+    {id:'rear',lane:'west',start:2,interval:2.4,types:['medium','light']},
+    {id:'flank',lane:'east',start:4,interval:2,types:['light','medium']}],
+ 8:[boss,{...escort,lane:'west',types:['light','light','medium']}]
 };
 const SCOUTING={
  4:[{id:'scrap',title:'Колонна снабжения',lane:'west',types:['light','light','light','light','light'],risk:'Больше быстрых целей',reward:'5 лома за лёгкие танки',start:1,interval:1.6},
@@ -792,7 +808,7 @@ const SCOUTING={
 const ALTERNATE_SCOUTING={
  4:[{...SCOUTING[4][0],lane:'east',interval:1.3,risk:'Пять лёгких идут плотной колонной'},
     {...SCOUTING[4][1],types:['heavy:tesla','medium'],interval:4,risk:'За носителем идёт средний танк к штабу'}],
- 6:[{...SCOUTING[6][0],lane:'north',interval:1.8,risk:'Короткий путь к штабу с севера'},
+ 6:[{...SCOUTING[6][0],interval:1.8,risk:'Четыре лёгких танка преследуют вас'},
     {...SCOUTING[6][1],types:['heavy:flame','light'],interval:2.5,risk:'Лёгкий танк преследует вас, пока тяж идёт к штабу'}]
 };
 module.exports={WAVES,ALTERNATE_WAVES,SCOUTING,ALTERNATE_SCOUTING};
@@ -821,34 +837,45 @@ module.exports={createRun};
 const {WAVES,ALTERNATE_WAVES,SCOUTING,ALTERNATE_SCOUTING}=require('../../content/waves.js');
 function random(seed){let n=Number(seed)>>>0;return()=>{n=(Math.imul(n,1664525)+1013904223)>>>0;return n/4294967296;};}
 
-// Read every draw in the same order. Looking ahead and changing a scout choice
-// never advance a shared generator or change another wave.
+// One permutation per wave keeps simultaneous groups apart. Both the tutorial
+// and its mirrored playtest use authored entrances for repeatable comparisons.
+const orders=[
+ ['west','east','north'],['west','north','east'],
+ ['east','west','north'],['east','north','west'],
+ ['north','east','west'],['north','west','east']
+];
 function layout(seed){
  const rng=random(seed);
- return {
-  mirror:rng()>.5,
+ rng(); // Preserve existing formation and scouting draws after the old east/west flip.
+ const pattern={
   firstScout:rng()>.5,
   splitPatrol:rng()<.5,
   westEscort:rng()<.5,
   westFirst:rng()>.5,
   secondScout:rng()>.5
  };
+ pattern.lanes=WAVES.map(()=>{
+  const [west,east,north]=orders[seed===1?0:seed===696?2:Math.floor(rng()*orders.length)];
+  return {west,east,north};
+ });
+ return pattern;
 }
-function place(group,pattern){
- const {lane}=group;
- const entrance=pattern.mirror&&lane!=='north'?(lane==='west'?'east':'west'):lane;
- return {...group,lane:entrance,types:group.types.slice()};
+function place(group,lanes){
+ return {...group,lane:lanes[group.lane],types:group.types.slice()};
 }
 function formations(wave,pattern){
  const alternate={5:pattern.splitPatrol,7:pattern.westFirst,8:pattern.westEscort};
  const groups=alternate[wave]?ALTERNATE_WAVES[wave]:WAVES[wave-1];
- return groups.map(g=>place(g,pattern));
+ const placed=groups.map(g=>place(g,pattern.lanes[wave-1]));
+ const escort=placed.find(g=>g.whileBossAlive);
+ if(escort)escort.firstDelay=escort.start-placed.find(g=>g.id==='boss').start;
+ return placed;
 }
 function scoutChoices(run,pattern=layout(run.seed)){
  const alternate=run.wave===4?pattern.firstScout:pattern.secondScout;
  const cards=(alternate?ALTERNATE_SCOUTING:SCOUTING)[run.wave]||[];
  return cards.map(group=>{
-  const card=place(group,pattern);
+  const card=place(group,pattern.lanes[run.wave-1]);
   return {...card,gate:card.lane,composition:card.types.map(type=>type.replace(':',' / ')).join(', ')};
  });
 }
@@ -863,15 +890,22 @@ function warning(wave,pattern){
   const [first,second,third]=formations(7,pattern).map(g=>side[g.lane]);
   return `Седьмая волна: ${first}, затем ${second} и ${third}`;
  }
- return wave===8?'Сверхтяж с севера. Натиск фиксируется после предупреждения':'';
+ if(wave===8){
+  const [boss,escort]=formations(8,pattern);
+  const first=escort.firstDelay===escort.interval?'':` через ${escort.firstDelay} с после выхода босса, затем`;
+  return `Сверхтяж — ${side[boss.lane]}. Сопровождение — ${side[escort.lane]},${first} каждые ${escort.interval} с, пока жив сверхтяж.`;
+ }
+ return '';
 }
 function planWave(run){
  if(!Number.isInteger(run.wave)||run.wave<1||run.wave>8)throw new RangeError('Волна должна быть от 1 до 8');
  const pattern=layout(run.seed),groups=formations(run.wave,pattern);
  const selected=scoutChoices(run,pattern).find(g=>g.id===run.choices[run.wave]);
  if(selected)groups.push({...selected,id:'scout-'+selected.id});
- const queue=groups.flatMap(g=>g.types.map((entry,i)=>{const [type,weaponType='cannon']=entry.split(':');return{
-  id:`${run.id}:${run.wave}:${g.id}:${i}`,groupId:g.id,at:g.start+i*g.interval,lane:g.lane,type,weaponType,carrier:entry.includes(':')
+ // A repeating group only needs one pending spawn, including when a gate is blocked.
+ const queue=groups.flatMap(g=>(g.whileBossAlive?g.types.slice(0,1):g.types).map((entry,i)=>{const [type,weaponType='cannon']=entry.split(':');return{
+  id:`${run.id}:${run.wave}:${g.id}:${i}`,groupId:g.id,at:g.start+i*g.interval,lane:g.lane,type,weaponType,carrier:entry.includes(':'),
+  ...(g.whileBossAlive?{escort:{firstDelay:g.firstDelay,interval:g.interval,types:g.types,index:0}}:{})
  };})).sort((a,b)=>a.at-b.at||a.id.localeCompare(b.id));
  return{wave:run.wave,groups,queue,warning:warning(run.wave,pattern)};
 }
@@ -1269,7 +1303,7 @@ module.exports = { vehicleStats, updatePlayer, restorePlayer, killPlayer, angleD
 'use strict';
 
 const { WEAPONS, CARRIER_WEAPONS, UPGRADE_EFFECTS } = require('../../content/weapons.js');
-const { ENEMIES, BATTLE } = require('../../content/vehicles.js');
+const { ENEMIES, BATTLE, bossPlates } = require('../../content/vehicles.js');
 const { killPlayer, angleDifference } = require('./vehicles.js');
 
 const EPS = 1e-8;
@@ -1308,19 +1342,39 @@ function killEnemy(run, enemy, source, geometry, emit) {
   emit('enemy-killed', { enemyId: enemy.id, enemyType: enemy.type, carrier: enemy.carrier, weaponType: enemy.weaponType, x: enemy.x, y: enemy.y, inGate, wreck: wreck && { ...wreck }, source: { ...source } });
 }
 
+function bossDamage(boss,damage,source,time,emit) {
+  const spec=BATTLE.boss;
+  // Use the hull at impact, even for a shot fired before the charge ended.
+  if (boss.bossPhase==='pause') return damage*spec.pauseMultiplier;
+  if (!source.origin) return damage;
+  const bearing=Math.atan2(source.origin.y-boss.y,source.origin.x-boss.x);
+  const angle=angleDifference(boss.bodyAngle,bearing),arc=Math.abs(angle);
+  if (arc>2*Math.PI/3) return damage;
+  const front=arc<=Math.PI/3;
+  const plate=front?'front':angle<0?'left':'right';
+  const plates=boss.plates??=bossPlates();
+  if (!plates[plate]) return damage;
+  // Only the amount actually absorbed is lost. Excess hits the hull immediately.
+  const ratio=front?spec.frontalDamage:spec.sideDamage;
+  const absorbed=Math.min(plates[plate],damage*(1-ratio));
+  plates[plate]-=absorbed;
+  boss.plateHitAt??={};
+  boss.plateHitAt[plate]=time;
+  if (plates[plate]<EPS) {
+    plates[plate]=0;
+    emit('boss-plate-broken',{enemyId:boss.id,plate,x:boss.x,y:boss.y});
+  }
+  return damage-absorbed;
+}
+
 function applyDamage(run, target, damage, source, geometry, emit) {
   if (run.phase !== 'battle' && (run.phase !== 'deployment' || (target.kind !== 'target' && !(run.mode === 'training' && target.kind === 'enemy')))) return 0;
   if (!active(target) || !(damage > 0) || target.kind === 'wall' || target.kind === 'mine' || target.side === source.side) return 0;
-  // Hits count at impact. A shell fired during the charge can catch the recovery.
   if (target.type === 'boss' && source.side === 'player' && WEAPONS[source.weaponType]) {
-    if (target.bossPhase === 'pause') damage *= 2;
-    else if (source.origin) {
-      const bearing = Math.atan2(source.origin.y - target.y, source.origin.x - target.x);
-      const arc = Math.abs(angleDifference(target.bodyAngle, bearing));
-      if (arc <= Math.PI / 3) damage *= BATTLE.boss.frontalDamage;
-      else if (arc <= 2 * Math.PI / 3) damage *= BATTLE.boss.sideDamage;
-    }
+    damage=bossDamage(target,damage,source,run.world.time,emit);
   }
+  // Fractional hits through armour can leave a rounding remainder at zero HP.
+  if (target.type === 'boss' && Math.abs(target.hp-damage)<EPS) damage=target.hp;
   const amount = Math.min(target.hp, damage);
   target.hp = Math.max(0, target.hp - damage);
   const targetKind = target.kind === 'barricade' ? 'point' : target.kind;
@@ -1529,8 +1583,13 @@ function segmentDistance(from, to, target) {
   return Math.hypot(from.x + dx * t - target.x, from.y + dy * t - target.y);
 }
 
+function canStopBoss(mine, boss) {
+  return mine.charges>0 && mine.stoppedBossId!==boss.id && !mine.occupants?.includes(boss.id);
+}
+
+// Return whether to interrupt the boss. Re-entering a spent trap still deals damage.
 function stepMines(run, actor, previous, geometry, emit) {
-  let triggered = false;
+  let interrupt = false;
   for (const mine of run.world.mines) {
     if (mine.charges <= 0 || !actor.alive) continue;
     mine.occupants = mine.occupants || [];
@@ -1538,20 +1597,24 @@ function stepMines(run, actor, previous, geometry, emit) {
     const inside = Math.hypot(actor.x - mine.x, actor.y - mine.y) <= reach;
     const crossing = segmentDistance(previous, actor, mine) <= reach;
     if (!mine.occupants.includes(actor.id) && crossing) {
+      if (actor.type==='boss' && canStopBoss(mine,actor)) {
+        mine.stoppedBossId=actor.id;
+        interrupt=true;
+      }
       mine.charges--;
       mine.occupants.push(actor.id);
       applyDamage(run, actor, mine.damage, { ownerId: 'player', mountId: mine.id, weaponId: null, weaponType: 'mine', side: 'player' }, geometry, emit);
       emit('mine-triggered', { mineId: mine.id, enemyId: actor.id, x: mine.x, y: mine.y, charges: mine.charges });
       run.world.effects.push({ kind: 'mine', x: mine.x, y: mine.y, ttl: .3 });
-      triggered = true;
+      if (actor.type!=='boss' || !actor.alive) interrupt=true;
     }
     if (!inside) mine.occupants = mine.occupants.filter(id => id !== actor.id);
   }
   run.world.mines = run.world.mines.filter(mine => mine.charges > 0);
-  return triggered;
+  return interrupt;
 }
 
-module.exports = { stepMines, segmentDistance, mineReach };
+module.exports = { stepMines, segmentDistance, mineReach, canStopBoss };
 
 },
 "domain/battle/evasion.js":function(module,exports,require){
@@ -2008,7 +2071,7 @@ const { DEFENSES } = require('../../content/economy.js');
 const { applyDamage, fireWeapon, canReachTarget } = require('./weapons.js');
 const { angleDifference } = require('./vehicles.js');
 const { blockingObject } = require('./targets.js');
-const { stepMines, segmentDistance, mineReach } = require('./defenses.js');
+const { stepMines, segmentDistance, mineReach, canStopBoss } = require('./defenses.js');
 
 const spec = BATTLE.boss, vehicle = ENEMIES.boss;
 const distance = (a,b) => Math.hypot(a.x-b.x,a.y-b.y);
@@ -2061,7 +2124,7 @@ function impactOnTank(boss,contact) {
 function forecast(run,boss,geometry) {
   const {player,mines}=run.world;
   const current=sweep(run,boss,boss.chargeEnd,geometry);
-  const mined=end=>mines.some(m=>m.charges>0 && !m.occupants?.includes(boss.id) &&
+  const mined=end=>mines.some(m=>canStopBoss(m,boss) &&
     segmentDistance(boss,end,m)<=mineReach(m,boss)+1e-8);
   const tankFirst=current.hit===player && !mined(current.end);
   const beyond=tankFirst?sweep(run,boss,boss.chargeEnd,geometry,[player.id]):current;
@@ -2201,7 +2264,7 @@ function plan(run,boss,geometry,emit) {
     boss.retry=.45;
     return;
   }
-  const reset=close || (boss.stopReason && ['advance','hunt','flank'].includes(boss.intent) && boss.entryLane==='north' && distance(boss,base)<6) || ['base','barricade','wreck','point','player','wall','enemy'].includes(boss.stopReason);
+  const reset=close || (boss.stopReason && ['advance','hunt','flank'].includes(boss.intent) && boss.entryLane && distance(boss,base)<6) || ['base','barricade','wreck','point','player','wall','enemy'].includes(boss.stopReason);
   boss.stopReason=null;
   if (reset) {
     const end=retreat(run,boss,geometry);
@@ -2243,14 +2306,14 @@ function plan(run,boss,geometry,emit) {
     return;
   }
   boss.siegeTarget=null;
-  const initial=boss.entryLane==='north' && !boss.probed;
+  const initial=boss.entryLane && !boss.probed;
   let target=corner?next:goal, intent=corner?'corner':'ram';
   // A clear path to an exposed edge need not be clear to the centre.
   if (!corner && next && sweep(run,boss,goal,geometry,[player.id]).hit?.id!==goal.id) {
     target=point(boss,bearing(boss,next),distance(boss,next)+.2);
   }
   let length=spec.chargeLength;
-  const hunt=boss.entryLane==='north' && boss.stage===2 && !boss.hunted &&
+  const hunt=boss.entryLane && boss.stage===2 && !boss.hunted &&
     player.alive && distance(boss,player)>2.5 && distance(boss,player)<8 &&
     geometry.visible(run,boss,player) && sweep(run,boss,player,geometry).hit===player;
   if (initial) {
@@ -2288,7 +2351,7 @@ function plan(run,boss,geometry,emit) {
       boss.waypoint=point(boss,bearing(boss,target),d-length+.25);
       return;
     }
-    if (goal===base && boss.entryLane==='north') boss.crossfire=true;
+    if (goal===base && boss.entryLane) boss.crossfire=true;
   }
   const end=point(boss,bearing(boss,target),Math.min(length,distance(boss,target)));
   beginWarning(run,boss,end,intent,geometry,emit);
@@ -2304,7 +2367,7 @@ function advanceBoss(run,boss,dt,geometry,emit) {
   if (!boss.bossPhase) {
     boss.bossPhase='move';
     if (boss.entryLane) {
-      const block=boss.entryLane==='north' && openingBlocker(run,boss,geometry);
+      const block=openingBlocker(run,boss,geometry);
       if (block) boss.openingTarget=block.hit.id;
       const length=block?Math.min(1.1,distance(boss,block.end)-spec.runUp-.04):1.1;
       const end=point(boss,boss.bodyAngle,length);
@@ -2355,16 +2418,135 @@ function stepBoss(run,boss,dt,geometry,emit) {
 module.exports={stepBoss,pauseBoss,openingBlocker};
 
 },
+"domain/battle/sapper.js":function(module,exports,require){
+'use strict';
+const { BATTLE } = require('../../content/vehicles.js');
+const { cachedPath, followPath } = require('./targets.js');
+const { applyDamage } = require('./weapons.js');
+const { mineReach, segmentDistance } = require('./defenses.js');
+
+const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+const spec=BATTLE.sapper;
+
+// Only report fields that the caller can see on the approach to HQ. Moving
+// vehicles are transient, but walls, wrecks and buildings can hide a field.
+function spottedFields(run, actor, geometry) {
+  const {mines,base,player,enemies}=run.world;
+  const nearby=mines.filter(m=>m.charges>0 && distance(actor,m)<=spec.sight);
+  if (nearby.length<spec.fields) return [];
+  const path=geometry.path(run,actor,base);
+  if (!path) return [];
+  const excludeIds=[player.id,...enemies.map(e=>e.id)];
+  const fields=nearby.filter(m=>path.some((p,i)=>i>0 && segmentDistance(path[i-1],p,m)<=mineReach(m,actor))
+    && geometry.visible(run,actor,m,{excludeIds}));
+  if (fields.length<spec.fields || fields.reduce((n,m)=>n+m.charges,0)<spec.charges) return [];
+  return fields.sort((a,b)=>distance(actor,a)-distance(actor,b)).map(m=>m.id);
+}
+
+function callForSapper(run, actor, dt, geometry, emit) {
+  const w=run.world,lane=actor.entryLane;
+  if (!lane || run.wave<spec.firstWave || actor.type==='boss' || actor.type==='sapper') return false;
+  if (actor.radio) {
+    actor.radio.left-=dt;
+    return true;
+  }
+  if (actor.called || w.mines.length<spec.fields || w.waveTime<actor.scanAt) return false;
+  const calls=w.sapperCalls??=[];
+  if (calls.length>=spec.perWave || calls.filter(l=>l===lane).length>=spec.perLane) return false;
+  actor.scanAt=w.waveTime+.25;
+  const fields=spottedFields(run,actor,geometry);
+  if (!fields.length) return false;
+  // A cancelled attempt uses the slot too, so another tank cannot immediately re-call.
+  calls.push(lane);
+  actor.radio={left:spec.call,fields};
+  actor.called=true;
+  actor.driveSpeed=0;
+  emit('sapper-call',{enemyId:actor.id,lane,seconds:spec.call,fields});
+  return true;
+}
+
+// Resolve after projectile hits. A hit on the last tick can still cancel the call.
+function resolveCalls(run,emit) {
+  const w=run.world;
+  for (const actor of w.enemies) {
+    if (!actor.radio) continue;
+    const {left,fields}=actor.radio,lane=actor.entryLane;
+    const cancelled=!actor.alive || w.bossDefeated || w.base.hp<=0 ||
+      !w.mines.some(m=>m.charges>0 && fields.includes(m.id));
+    if (!cancelled && left>1e-8) continue;
+    delete actor.radio;
+    if (cancelled) {
+      w.effects.push({kind:'sapper-cancelled',x:actor.x,y:actor.y,ttl:1});
+      emit('sapper-cancelled',{enemyId:actor.id,lane});
+      continue;
+    }
+    const id=actor.id+':sapper';
+    w.queue.push({id,lane,type:'sapper',fields,at:w.waveTime+spec.delay});
+    emit('sapper-called',{enemyId:actor.id,sapperId:id,lane,seconds:spec.delay});
+  }
+}
+
+function leave(actor,emit) {
+  actor.alive=false;
+  emit('sapper-left',{enemyId:actor.id,lane:actor.entryLane});
+}
+
+function stepSapper(run,actor,dt,geometry,emit) {
+  const w=run.world;
+  const mine=actor.fields.map(id=>w.mines.find(m=>m.id===id && m.charges>0)).find(Boolean);
+  if (!mine) return leave(actor,emit);
+  if (actor.fieldId!==mine.id) {
+    actor.fieldId=mine.id;
+    actor.work=0;
+    actor.progressPoint=null;
+  }
+  // Aim slightly inside the field so a path ending next to a wreck still
+  // brings the extended roller within reach.
+  if (distance(actor,mine)>mineReach(mine,actor)+.15) {
+    const path=cachedPath(run,actor,{...mine,r:mine.r-.1},geometry);
+    const moved=followPath(run,actor,path,dt,geometry,actor.speed);
+    actor.driveSpeed=moved?actor.speed:0;
+    // Tiny collision corrections are not progress through a crowded gate.
+    if (!actor.progressPoint || distance(actor,actor.progressPoint)>=.05) {
+      actor.progressPoint={x:actor.x,y:actor.y};
+      actor.stalled=0;
+    } else actor.stalled+=dt;
+    if (actor.stalled>3) leave(actor,emit);
+    return;
+  }
+  actor.driveSpeed=0;
+  actor.bodyAngle=Math.atan2(mine.y-actor.y,mine.x-actor.x);
+  actor.work+=dt;
+  if (actor.work+1e-8<spec.cycle) return;
+  actor.work=0;
+  mine.charges--;
+  if (!mine.charges) w.mines=w.mines.filter(m=>m!==mine);
+  w.effects.push({kind:'mine',x:mine.x,y:mine.y,ttl:.3});
+  emit('sapper-cleared',{enemyId:actor.id,mineId:mine.id,charges:mine.charges,x:mine.x,y:mine.y});
+  applyDamage(run,actor,spec.cost,{ownerId:'player',mountId:mine.id,weaponId:null,weaponType:'mine',side:'player'},geometry,emit);
+}
+
+function releaseSupport(world,emit) {
+  if (world.enemies.some(e=>e.type!=='sapper') || world.queue.some(q=>q.type!=='sapper')) return;
+  for (const actor of world.enemies) leave(actor,emit);
+  world.enemies=[];
+  world.queue=[];
+}
+
+module.exports={spottedFields,callForSapper,resolveCalls,stepSapper,releaseSupport};
+
+},
 "domain/battle/simulation.js":function(module,exports,require){
 'use strict';
 
-const { ENEMIES } = require('../../content/vehicles.js');
+const { ENEMIES, BATTLE, bossPlates } = require('../../content/vehicles.js');
 const { updatePlayer } = require('./vehicles.js');
 const { fireWeapon, stepProjectiles } = require('./weapons.js');
 const { stepEmplacements } = require('./emplacements.js');
 const { stepEnemy } = require('./targets.js');
 const { stepBoss, pauseBoss } = require('./boss.js');
 const { stepMines } = require('./defenses.js');
+const { callForSapper, resolveCalls, stepSapper, releaseSupport } = require('./sapper.js');
 
 function updateTimers(run, dt) {
   run.world.time += dt;
@@ -2425,7 +2607,7 @@ function driveIn(run, enemy, dt, geometry, emit) {
       enemy.returning = true;
     }
   }
-  if (stepMines(run, enemy, from, geometry, emit) && enemy.type === 'boss' && enemy.alive) {
+  if (enemy.type!=='sapper' && stepMines(run, enemy, from, geometry, emit) && enemy.type === 'boss' && enemy.alive) {
     // A mine by the outer edge can even catch a partially visible boss.
     // Resume the remaining approach after the stun, before normal navigation.
     pauseBoss(enemy, 'mine', emit);
@@ -2435,14 +2617,30 @@ function driveIn(run, enemy, dt, geometry, emit) {
 function spawnDue(run, geometry, emit) {
   const pending = [];
   for (const item of run.world.queue) {
+    if (item.type==='sapper' && !run.world.mines.some(m=>item.fields.includes(m.id))) continue;
+    if (item.escort) {
+      const boss=run.world.enemies.find(e=>e.type==='boss' && e.alive);
+      if (!boss) { pending.push(item); continue; }
+      // Count from real entry, not scheduled entry, even if the boss gate was blocked.
+      if (item.escort.index===0) item.at=boss.enteredAt+(item.escort.firstDelay??item.escort.interval);
+    }
     if (item.at > run.world.waveTime + 1e-8) { pending.push(item); continue; }
     const spec = ENEMIES[item.type], spot = geometry.spawn(item.lane);
     const heading = ({ west: 0, east: Math.PI, north: Math.PI / 2 })[item.lane];
     const enemy = { id: item.id, kind: 'enemy', side: 'enemy', type: item.type, weaponType: item.weaponType || spec.weaponType, carrier: !!item.carrier, ...spot, r: spec.r, hp: spec.maxHp, maxHp: spec.maxHp, speed: spec.speed, alive: true, angle: heading, bodyAngle: heading, cooldown: .8, stuckTime: 0 };
     if (!beginEntry(run, enemy, item, geometry)) { pending.push(item); continue; }
-    if (item.type === 'boss') Object.assign(enemy, {entryLane:item.lane, cooldown:3.2});
+    enemy.entryLane=item.lane;
+    if (item.type==='sapper') enemy.fields=item.fields;
+    if (item.type === 'boss') {
+      Object.assign(enemy,{enteredAt:run.world.waveTime,cooldown:3.2,plates:bossPlates()});
+    }
     run.world.enemies.push(enemy);
     emit('enemy-spawned', { enemyId: enemy.id, enemyType: enemy.type, weaponType: enemy.weaponType, carrier: enemy.carrier, lane: item.lane, x: enemy.x, y: enemy.y });
+    if (item.escort) {
+      const {types,interval}=item.escort, index=item.escort.index+1;
+      pending.push({...item,id:`${run.id}:${run.wave}:${item.groupId}:${index}`,type:types[index%types.length],
+        at:run.world.waveTime+interval,escort:{...item.escort,index}});
+    }
   }
   run.world.queue = pending;
 }
@@ -2487,10 +2685,14 @@ function stepBattle(run, dt, input, geometry, emit) {
     const previous = { x: enemy.x, y: enemy.y };
     if (enemy.entry && enemy.bossPhase !== 'pause') driveIn(run, enemy, dt, geometry, emit);
     else if (enemy.type === 'boss') stepBoss(run, enemy, dt, geometry, emit);
+    else if (enemy.type === 'sapper') stepSapper(run,enemy,dt,geometry,emit);
+    else if (callForSapper(run,enemy,dt,geometry,emit)) continue;
     else { stepEnemy(run, enemy, dt, geometry, emit); stepMines(run, enemy, previous, geometry, emit); }
   }
   stepProjectiles(run, dt, geometry, emit);
+  resolveCalls(run,emit);
   run.world.enemies = run.world.enemies.filter(enemy => enemy.alive && enemy.hp > 0);
+  releaseSupport(run.world,emit);
   return finish(run);
 }
 
@@ -2770,7 +2972,7 @@ function createSession({core,store=createProfileStore(null),seed=1,arenaId='fork
   const lane=attackLanes.get(loss?.source?.mountId)??null;
   const gateName={west:'западных',east:'восточных',north:'северных'};
   const advice=loss?.source?.weaponType==='charge'
-   ?`Таран нанёс ${loss.damage} урона. У штаба было ${Math.ceil(loss.hpBefore)} HP. Рывок остановят мина или танк с запасом больше ${BATTLE.boss.tankDamage} HP.`
+   ?`Таран нанёс ${loss.damage} урона. У штаба было ${Math.ceil(loss.hpBefore)} HP. Рывок остановит танк с запасом больше ${BATTLE.boss.tankDamage} HP. Каждое минное поле останавливает босса один раз.`
    :gateName[lane]
    ?`Противник вышел из ${gateName[lane]} ворот. При повторе займите позицию у этих ворот до начала волны.`
    :'До начала волны проверьте пути противников на карте и выберите место для перехвата.';
@@ -2868,7 +3070,7 @@ function createSession({core,store=createProfileStore(null),seed=1,arenaId='fork
    if(run.phase==='deployment'){
     run.world.projectiles=[];run.world.effects=[];run.world.player.cooldown=0;
    }
-   const plan=planWave(run);run.world.queue=plan.queue.map(e=>({...e}));run.world.waveTime=0;run.world.enemies=run.world.enemies.filter(e=>e.kind!=='target');run.waveDamage=0;run.phase='battle';run.history=[];
+   const plan=planWave(run);run.world.queue=plan.queue.map(e=>({...e}));run.world.waveTime=0;run.world.sapperCalls=[];run.world.enemies=run.world.enemies.filter(e=>e.kind!=='target');run.waveDamage=0;run.phase='battle';run.history=[];
    publish('wave-start',{plan});return{ok:true};
   }
   if(type==='workshop'){
@@ -2937,7 +3139,7 @@ function createSession({core,store=createProfileStore(null),seed=1,arenaId='fork
  }
  session.view=()=>{
   const run=session.run,attack=run.trainingComplete?null:planWave(run),futureAttack=[2,6].includes(run.wave)?planWave({...run,wave:run.wave+1}):null;
-  const key=JSON.stringify([run.id,run.wave,run.choices,run.world.wrecks.map(w=>[w.id,w.x,w.y,w.r]),run.world.emplacements.map(p=>[p.id,p.x,p.y,p.r])]);
+  const key=JSON.stringify([run.id,run.seed,run.wave,run.choices,run.world.wrecks.map(w=>[w.id,w.x,w.y,w.r]),run.world.emplacements.map(p=>[p.id,p.x,p.y,p.r])]);
   if(key!==pathKey){
    cachedPaths=attack?session.simulation.geometry.previewPaths(run,attack):[];
    cachedFuturePaths=futureAttack?session.simulation.geometry.previewPaths(run,futureAttack):[];
@@ -3017,6 +3219,12 @@ module.exports={viewport,worldPoint,movement,createInput};
 },
 "ui/model.js":function(module,exports,require){
 'use strict';
+const {BATTLE}=require('../content/vehicles.js');
+function armorHint(){
+  const {frontPlateHp,plateHp,frontalDamage,sideDamage}=BATTLE.boss;
+  const percent=ratio=>Math.round((1-ratio)*100)+'%';
+  return `Лобовая пластина (${frontPlateHp} HP) гасит ${percent(frontalDamage)} урона, бортовые (по ${plateHp} HP) — ${percent(sideDamage)}. Без пластины урон полный. Корма открыта.`;
+}
 const WEAPON_LABELS={cannon:'Пушка',flame:'Огнемёт',tesla:'Тесла'};
 const VEHICLE_LABELS={tracks:'Гусеницы',wheels:'Колёса'};
 const DIRECTIONS={west:'запад',east:'восток',north:'север',south:'юг'};
@@ -3090,7 +3298,7 @@ const REASONS={
  'upgrade-already-owned':'Это улучшение уже установлено.'
 };
 function reasonLabel(reason){return REASONS[reason]||reason||'Действие недоступно.';}
-module.exports={preparationNavigation,preferredWeapon,preparationStep,breachMarker,visibleSectors,fieldInputActive,pathLayers,reasonLabel,weaponLabel,vehicleLabel,directionLabel,formatTime,healthSegments,locationLabel,workshopModel,resultModel};
+module.exports={armorHint,preparationNavigation,preferredWeapon,preparationStep,breachMarker,visibleSectors,fieldInputActive,pathLayers,reasonLabel,weaponLabel,vehicleLabel,directionLabel,formatTime,healthSegments,locationLabel,workshopModel,resultModel};
 
 },
 "ui/art.js":function(module,exports,require){
@@ -3189,8 +3397,9 @@ module.exports={scrapMark,escape,button,commandButton,weaponBadge,origin};
 },
 "ui/signals.js":function(module,exports,require){
 'use strict';
-const {directionLabel,weaponLabel}=require('./model.js');
+const {armorHint,directionLabel,weaponLabel}=require('./model.js');
 const {BATTLE,ENEMIES}=require('../content/vehicles.js');
+const {badge}=require('./sprites.js');
 function breachWarnings(view){
   if(view.run.phase!=='battle')return [];
   const world=view.run.world,objects=[...world.wrecks,...world.emplacements];
@@ -3213,6 +3422,14 @@ function gunSignal(lock,{base,player},holdingLane) {
   if(lock.behind==='point')return 'Башня целится в огневую точку.';
   return 'Башня выстрелит по пунктиру.';
 }
+function openArmor(boss,now){
+  const open=side=>boss.plates?.[side]===0&&(now===undefined||now-boss.plateHitAt?.[side]<1.1);
+  const front=open('front'),left=open('left'),right=open('right');
+  if(left&&right)return front?'Вся броня разбита':'Оба борта открыты';
+  if(left)return front?'Лоб и левый борт открыты':'Левый борт открыт';
+  if(right)return front?'Лоб и правый борт открыты':'Правый борт открыт';
+  return front?'Лоб открыт':'';
+}
 function bossSignal(boss,world){
   const tankDamage=boss.threat?.tankDamage??BATTLE.boss.tankDamage;
   const {player,base}=world;
@@ -3220,7 +3437,7 @@ function bossSignal(boss,world){
   if(boss.bossPhase==='pause')return 'Сверхтяж уязвим · Урон орудий ×2 ещё '+sec(boss.phaseTime);
   const gun=gunSignal(boss.gunLock,world,boss.bossPhase==='warning');
   if(!['warning','charge'].includes(boss.bossPhase))
-    return gun||'Бейте в корму. Лоб гасит 60% урона, борта — 50%.';
+    return gun||openArmor(boss)||armorHint();
   const t=boss.threat||{};
   const prefix='НАТИСК'+(boss.bossPhase==='warning'?' · '+sec(boss.phaseTime):'')+' · ';
   const loss=t.lethalTank?'Танк погибнет, рывок продолжится. ':'';
@@ -3273,10 +3490,13 @@ function drawChargeLanes(ctx,view){
     ctx.restore();
   }
 }
+const callLabel=radio=>'Вызов сапёра · '+(Math.ceil(radio.left*10)/10).toFixed(1).replace('.',',')+' с';
 function signalText(view){
   const run=view.run,world=run.world,signals=[];
   if(world.player.respawn>0)signals.push(`Возвращение танка через ${world.player.respawn.toFixed(1)} с`);
   for(const enemy of world.enemies){
+    if(enemy.radio)signals.push(callLabel(enemy.radio)+'. Сорвите вызов, уничтожив отмеченный танк.');
+    if(enemy.type==='sapper')signals.push('Сапёр расчищает путь через минные поля.');
     if(enemy.carrier){
       const tip=enemy.weaponType==='flame'&&run.weapons[world.player.weaponId]?.type==='flame'
         ?'Дайте тяжу выйти и обойдите сбоку. Его башня медленная.'
@@ -3313,8 +3533,34 @@ function drawPaths(ctx,paths,{color,dash}){
   }
   ctx.restore();
 }
+function drawSapperSignals(ctx,{arena,run}){
+  const {world}=run;
+  function label(actor,text,halfWidth,color='#ffdc70'){
+    const x=Math.max(halfWidth,Math.min(arena.width-halfWidth,actor.x));
+    badge(ctx,x,actor.y<2?actor.y+1.35:actor.y-1.42,text,'#2d1f24',color,.45);
+  }
+  function progress(at,r,fraction){
+    ctx.save();ctx.beginPath();ctx.arc(at.x,at.y,r,-Math.PI/2,Math.PI*(2*fraction-.5));
+    ctx.strokeStyle='#342127';ctx.lineWidth=.17;ctx.stroke();
+    ctx.strokeStyle='#ffcf42';ctx.lineWidth=.09;ctx.stroke();ctx.restore();
+  }
+  for(const enemy of world.enemies){
+    if(enemy.radio){
+      progress(enemy,enemy.r+.3,1-enemy.radio.left/BATTLE.sapper.call);
+      label(enemy,callLabel(enemy.radio),3);
+    }
+    if(enemy.type==='sapper'&&!enemy.entry){
+      label(enemy,'САПЁР',1.25);
+      const field=world.mines.find(m=>m.id===enemy.fieldId);
+      if(field&&enemy.work)progress(field,field.r,enemy.work/BATTLE.sapper.cycle);
+    }
+  }
+  for(const item of world.queue)if(item.type==='sapper')label(arena.gates[item.lane],'Сапёр в пути',2);
+  for(const fx of world.effects)if(fx.kind==='sapper-cancelled')label(fx,'Вызов сорван',2,'#83ffca');
+}
 function drawBattleSignals(ctx,view){
   const world=view.run.world;
+  if(view.run.phase==='battle')drawSapperSignals(ctx,view);
   for(const warning of breachWarnings(view)){
     const target={x:warning.targetX,y:warning.targetY},radius=warning.targetRadius+.27;
     ctx.save();ctx.strokeStyle='#ffae73';ctx.lineWidth=.07;ctx.setLineDash([.1,.1]);ctx.beginPath();ctx.arc(target.x,target.y,radius,0,Math.PI*2);ctx.stroke();ctx.setLineDash([]);
@@ -3323,6 +3569,13 @@ function drawBattleSignals(ctx,view){
     ctx.beginPath();ctx.arc(target.x,target.y,radius,0,Math.PI*2);ctx.fill();ctx.restore();
   }
   for(const enemy of world.enemies){
+    if(enemy.type==='boss'&&enemy.plateHitAt){
+      const recentBreak=openArmor(enemy,world.time);
+      if(recentBreak){
+        const x=Math.max(3.4,Math.min(view.arena.width-3.4,enemy.x));
+        badge(ctx,x,enemy.y<2.2?enemy.y+1.6:enemy.y-1.6,recentBreak,'#21283a','#ffde79',.44);
+      }
+    }
     if(enemy.type==='boss'&&enemy.bossPhase==='pause'){
       const {x,y,r}=enemy;
       ctx.save();
@@ -3519,6 +3772,33 @@ const {BATTLE}=require('../content/vehicles.js');
 const {DEFENSES}=require('../content/economy.js');
 const INK='#191d2b',STEEL='#667186',GOLD='#ffbb32';
 
+// Draw in the plate's local frame. Debris always flies away from the hull.
+function armorPlate(box,o,side,time){
+  const max=side==='front'?BATTLE.boss.frontPlateHp:BATTLE.boss.plateHp;
+  const hp=o.plates?.[side]??max,age=time-(o.plateHitAt?.[side]??-1);
+  if(hp<=0){
+    if(age<.4){
+      for(const x of [-7,0,6]){
+        const size=4*(1-age/.4);
+        box(x+age*x,10+age*(16+Math.abs(x)),size,size,age<.12?'#fff5b4':STEEL);
+      }
+    }
+    return;
+  }
+  const fraction=hp/max;
+  box(-11,7,20,6,INK);
+  box(-10,8,18,4,age<.13?'#fffce5':'#acb8c5');
+  box(-10,8,18,1,'#e3f0fa');
+  box(-10,11,18,1,STEEL);
+  for(const x of [-9,6])box(x,9,1,1,INK);
+  if(fraction<1){
+    box(-4,8,2,2,INK);box(-5,10,2,2,INK);
+    if(fraction<=.55){box(2,8,2,2,INK);box(3,10,2,2,INK);}
+  }
+  box(-11,13,20,2,INK);
+  box(-10,13,18*fraction,1.5,fraction<=.35?'#ff8541':GOLD);
+}
+
 // 24 art pixels across the collider. The nose and treads overhang in the
 // same proportion as the regular tank. Both pivots are in world space.
 function superheavy(c,o,time){
@@ -3558,17 +3838,19 @@ function superheavy(c,o,time){
   for(const d of [-1,1]){
     c.save();c.scale(1,d);
     box(-11,7,19,3,INK);box(-10,7,17,2,'#ef4e39');
+    armorPlate(box,o,d<0?'left':'right',time);
     box(-13,6,3,3,braking?'#ff684f':'#9d2831');
     box(6,5,4,3,warning&&pulse?'#fff':'#ffe987');
-    // Heavy plated prow, facing the direction of the ram.
-    box(8,0,6,11,INK);box(11,0,4,6,INK);
-    box(9,0,4,10,STEEL);box(10,0,4,5,'#c7c9be');
-    const light=charge||warning&&pulse?'#ffffc8':GOLD;
-    box(11,0,3,4,light);box(10,4,3,3,light);box(9,7,3,3,light);
-    if(warning||charge)box(14,3,1,7,light);
+    // The ram still works when the plate is gone.
+    box(8,0,5,10,INK);box(9,0,3,9,'#ba3042');
+    box(10,0,2,4,'#ef4e39');box(9,6,2,2,INK);
+    if(warning||charge)box(9,10,5,2,charge||pulse?'#ffffc8':GOLD);
     if(charge)box(-23,9,10,1,'#fff6b8bf');
     c.restore();
   }
+  c.save();c.rotate(-Math.PI/2);c.translate(1,1);
+  armorPlate(box,o,'front',time);
+  c.restore();
   c.restore();
 
   c.rotate(o.angle||0);
@@ -3638,6 +3920,19 @@ function turret(c,actor,type,angle,time,scale=1){
   }
   c.restore();
 }
+function sapperHull(c,time){
+  // Striped yellow roller and a pulsing amber roof light in place of a turret.
+  block(c,.39,-.59,.34,1.18,INK);
+  block(c,.46,-.53,.21,1.06,'#ffd13c');
+  c.strokeStyle=INK;c.lineWidth=.11;
+  for(let i=0;i<4;i++){
+    const y=-.54+i*.28;
+    c.beginPath();c.moveTo(.45,y);c.lineTo(.68,y+.2);c.stroke();
+  }
+  circle(c,-.02,0,.24,INK);
+  circle(c,-.02,0,.17,'#fe740f');
+  circle(c,-.02,0,.11+.045*Math.sin(time*10),'#fff7b2');
+}
 function tank(c,o,run){
   if(!o.alive||o.hp<=0)return;
   if(o.type==='boss'){
@@ -3646,7 +3941,8 @@ function tank(c,o,run){
     return;
   }
   const player=o.kind==='player',heavy=o.type==='heavy',light=o.type==='light';
-  const colors=player?BLUE:RED,s=light?.88:heavy?1.16:1;
+  const sapper=o.type==='sapper';
+  const colors=player?BLUE:sapper?['#8f421d','#ed8e10','#ffb627','#ffeb8c']:RED,s=light?.88:heavy?1.16:1;
   const wheeled=player&&run.vehicle==='wheels';
   c.save();c.translate(o.x,o.y);c.scale(s,s);
   circle(c,.045,.095,.64,'#15262555');
@@ -3675,11 +3971,12 @@ function tank(c,o,run){
     if(heavy)block(c,-.34,d*.35-.065,.73,.13,colors[2]);
     block(c,.41,d*.23-.05,.12,.1,'#fff4b7');
   }
+  if(sapper)sapperHull(c,run.world.time);
   c.restore();
-  turret(c,o,player?run.weapons[o.weaponId]?.type:o.weaponType,o.angle||0,run.world.time,s);
+  if(!sapper)turret(c,o,player?run.weapons[o.weaponId]?.type:o.weaponType,o.angle||0,run.world.time,s);
   if(light&&o.pressure)badge(c,o.x,o.y-1.11,'!','#a52b23','#fff5a8',.36);
   if(o.intent==='dodge')badge(c,o.x,o.y+.91,'»',INK,'#ffe899');
-  health(c,o,1.15*s,o.y-.9*s,player);
+  health(c,o,1.15*s,o.y-.9*s,player||sapper);
 }
 function headquarters(c,o,run){
   c.save();c.translate(o.x,o.y);c.scale(1/16,1/16);
@@ -3810,7 +4107,8 @@ const {circle,block,badge,tank,headquarters,minefields,defenses}=require('./spri
 function gates(c,view){
   const {arena,run}=view;
   for(const [lane,g] of Object.entries(arena.gates)){
-    const active=run.phase!=='result'&&(view.attack?.groups||[]).some(a=>a.lane===lane);
+    const group=view.attack?.groups.find(a=>a.lane===lane);
+    const active=run.phase!=='result'&&!!group;
     const color=active?'#ba382c':'#384e49';
     c.save();c.translate(g.x,g.y);
     c.rotate({west:0,east:Math.PI,north:Math.PI/2}[lane]);
@@ -3828,7 +4126,14 @@ function gates(c,view){
     }
     c.restore();
     if(run.phase!=='battle'){
-      badge(c,g.x,lane==='north'?3.26:g.y-2.1,{west:'ЗАПАД',north:'СЕВЕР',east:'ВОСТОК'}[lane],color,'#fff7e2',.36);
+      // The approach can contain mines or wrecks. Keep both signs at the gate.
+      const north=lane==='north', final=active&&run.wave===8;
+      const y=north ? .52 : g.y-2.1;
+      badge(c,north&&final?g.x-1.09:g.x,y,{west:'ЗАПАД',north:'СЕВЕР',east:'ВОСТОК'}[lane],color,'#fff7e2',.36);
+      if(final){
+        const label=group.whileBossAlive?`+1 / ${group.interval} с`:'БОСС';
+        badge(c,north?g.x+1.18:g.x,north?y:y-.67,label,'#172d40','#ffdc80',.38);
+      }
     }
   }
 }
@@ -3840,7 +4145,7 @@ function drawEffects(c,world){
     circle(c,shot.x,shot.y,.125,enemy?'#ffe87e':'#f1ffff',color,.08);
   }
   for(const fx of world.effects){
-    if(fx.kind==='mine')continue;
+    if(fx.kind==='mine'||fx.kind==='sapper-cancelled')continue;
     c.save();c.globalAlpha=Math.min(1,fx.ttl*6);c.translate(fx.x,fx.y);
     if(fx.kind==='flame'){
       c.rotate(fx.angle);
@@ -4001,10 +4306,10 @@ module.exports={drawBoard,renderArena,drawWorld};
 },
 "ui/workshop.js":function(module,exports,require){
 'use strict';
-const {workshopModel,weaponLabel,vehicleLabel,directionLabel,reasonLabel}=require('./model.js');
+const {armorHint,workshopModel,weaponLabel,vehicleLabel,directionLabel,reasonLabel}=require('./model.js');
 const {escape,commandButton,origin,button}=require('./dom.js');
 const {ECONOMY,DEFENSES}=require('../content/economy.js');
-const {ENEMIES}=require('../content/vehicles.js');
+const {ENEMIES,BATTLE}=require('../content/vehicles.js');
 const {mineReach}=require('../domain/battle/defenses.js');
 const {weaponStats}=require('../domain/battle/weapons.js');
 const {armorOffer,connectionCost}=require('../domain/run/workshop.js');
@@ -4017,7 +4322,8 @@ const note=message=>`<p class="muted">${escape(message)}</p>`;
 const stack=content=>`<div class="stack">${content}</div>`;
 const gunUse={cannon:'Одиночный выстрел.',flame:'Бьёт по группе вблизи.',tesla:'Разряд до трёх целей.'};
 const extraPause=kind=>String(DEFENSES[kind].extraPause).replace('.',',')+' с';
-const delay=kind=>kind==='mine'?`Мина сорвёт таран сверхтяжа. Уязвимость +${extraPause(kind)}.`:
+const sapperHint=run=>run.wave<BATTLE.sapper.firstWave?'':' Два поля на пути с суммарным запасом от пяти зарядов могут привлечь Сапёра.';
+const delay=kind=>kind==='mine'?`Только первый подрыв сверхтяжа на этом поле остановит его. Уязвимость +${extraPause(kind)}. Дальше только урон.`:
   `При столкновении сверхтяж остановится на ${extraPause(kind)} дольше.`;
 function mineLegend(mine){
   const radius=actor=>mineReach(mine,actor).toFixed(2).replace('.',',');
@@ -4159,7 +4465,7 @@ function wreckMenu(view,model,body,selectedId){
     ?(model.mounts.length>=4?note('Уже стоят две турели. Сначала уберите одну.'):
       branch('equipment','point','Турель',heading('Турель','point')+installation(view,model,selectedId,null,body)))
     :build('barricade','Баррикада','Перекроет путь вместо корпуса. '+delay('barricade'))+
-      build('mine','Мины',`Проход открыт · ${DEFENSES.mine.charges} × ${DEFENSES.mine.damage} урона за отдельные въезды. ${delay('mine')}`);
+      build('mine','Мины',`Проход открыт · ${DEFENSES.mine.charges} × ${DEFENSES.mine.damage} урона за отдельные въезды. ${delay('mine')}${sapperHint(view.run)}`);
   return heading(heavy?'Тяжёлый корпус':'Средний корпус','tool')+
     note(`До конца волны ${body.expiresAfterWave}. ${heavy?'Для турели.':''}`)+
     stack(actions+purchase(view,'Разобрать',{type:'scrap-wreck',wreckId:body.id},'salvage','Убрать корпус и открыть проход.',true));
@@ -4167,6 +4473,14 @@ function wreckMenu(view,model,body,selectedId){
 
 function gateMenu(attack,lane,pending){
   const units={light:'лёгкий',medium:'средний',heavy:'тяжёлый',boss:'сверхтяж'};
+  const escort=attack.groups.find(g=>g.lane===lane&&g.whileBossAlive);
+  if(escort)return heading(`Ворота · ${directionLabel(lane)}`,'compass')+
+    note(`Через ${escort.firstDelay} с после выхода сверхтяжа и дальше каждые ${escort.interval} с, пока он жив.`)+
+    note(`По кругу · ${escort.types.map(type=>units[type]).join(' → ')}`);
+  if(attack.groups.some(g=>g.lane===lane&&g.id==='boss'))
+    return heading(`Сверхтяж · ${directionLabel(lane)}`,'compass')+
+      note(`Корпус · ${ENEMIES.boss.maxHp} HP`)+note(armorHint())+
+      note('Зелёное кольцо после рывка открывает весь корпус для двойного урона.');
   const counts=new Map();
   for(const entry of attack.queue){
     if(entry.lane!==lane)continue;
@@ -4220,7 +4534,7 @@ function renderObjectMenu(view,id,selectedWeaponId){
     stack(fortify(view,barricade)+remove(view,id,'Убрать баррикаду'));
   const mine=run.world.mines.find(m=>m.id===id);
   if(mine)return heading(`Мины №${run.world.mines.indexOf(mine)+1}`,'mine')+note(`Заряды · ${mine.charges} из ${DEFENSES.mine.charges} · по ${mine.damage} за вход`)+
-    note(mineLegend(mine))+note(delay('mine'))+stack(remove(view,id,'Убрать мины'));
+    note(mineLegend(mine))+note(delay('mine')+sapperHint(run))+stack(remove(view,id,'Убрать мины'));
   return '';
 }
 
@@ -4315,6 +4629,8 @@ function renderChoices(view,step){
 }
 function attackSummary(attack){
   if(!attack)return '';
+  if(attack.groups.some(g=>g.whileBossAlive))
+    return `<div class="attack-summary">${icon('compass')}<span>${escape(attack.warning)}</span></div>`;
   const lanes=[...new Set(attack.groups.map(g=>g.lane))];
   return `<div class="attack-summary">${icon('compass')}<span>Атака · ${lanes.map(directionLabel).join(', ')}${attack.queue?` · ${attack.queue.length} враг${attack.queue.length===1?'':attack.queue.length<5?'а':'ов'}`:''}</span></div>${attack.warning?`<p class="forecast">${escape(attack.warning)}</p>`:''}`;
 }
@@ -4653,8 +4969,10 @@ function createGuide(storage){
       return null;
     }
     if(run.wave===4&&run.upgradeChosen)complete('upgrade');
-    if(run.wave===8&&!seen.has('boss'))
-      return lesson('boss','gate:north','flag','Сверхтяж с севера','Красная полоса — таран до 90 HP. Его остановят мина или выживший танк. Перехват стоит до 55 HP. После рывка бейте в зелёное кольцо — двойной урон.');
+    if(run.wave===8&&!seen.has('boss')){
+      const lane=view.attack.groups.find(g=>g.id==='boss').lane;
+      return lesson('boss','gate:'+lane,'flag','Сверхтяж · '+directionLabel(lane),'Красная полоса — таран до 90 HP. Каждое минное поле остановит босса один раз. Перехват танком стоит до 55 HP. Бейте в корму или разбейте пластину. Зелёное кольцо — двойной урон.');
+    }
     const prize=Object.values(run.weapons).find(g=>g.source&&g.location.kind==='reserve');
     if(prize&&!seen.has('trophy'))
       return lesson('trophy','base','medal',`${weaponLabel(prize.type)} на складе`,run.freeConnections?'Штаб → Склад. Первое подключение бесплатно.':'Штаб → Склад. Выберите орудие.');
@@ -4738,6 +5056,8 @@ function createAudio(){
         if(e.type==='weapon-hit')tone(420,120,.1);
         if(e.type==='wave-cleared'||e.type==='upgrade-chosen')for(const [i,n] of [392,494,587,784].entries())tone(n,n,.23,.05,i*.08);
         if(e.type==='base-damaged')tone(220,130,.4,.09);
+        if(e.type==='sapper-call'){tone(620,880,.14,.08);tone(620,1050,.2,.08,.19);}
+        if(e.type==='boss-plate-broken'){tone(1250,350,.16,.08);tone(470,90,.32,.11,.08);}
       }
     },
     destroy(){audio?.close();}
@@ -4750,7 +5070,7 @@ module.exports={createAudio};
 'use strict';
 const {icon,landscape}=require('./art.js');
 const {button,escape,scrapMark}=require('./dom.js');
-const {workshopModel,weaponLabel,directionLabel}=require('./model.js');
+const {armorHint,workshopModel,weaponLabel,directionLabel}=require('./model.js');
 const {BATTLE}=require('../content/vehicles.js');
 const {ECONOMY,ARMOR}=require('../content/economy.js');
 const {renderChoices,attackSummary}=require('./choices.js');
@@ -4808,9 +5128,11 @@ function finalPreparation(view){
   const outcome=lethal?'штаб падёт. Нужно ещё '+(Math.floor(structureDamage-base.hp)+1)+' HP':
     'у штаба останется '+Math.ceil(base.hp-structureDamage)+' HP без другого урона';
   return `<div class="final-prep${lethal?' danger':''}">
+    <small>${escape(view.attack.warning)}</small>
+    <small>Разбейте пластину на лбу или борту. Эта сторона останется открытой до конца боя.</small>
     <strong>Таран с разгона ${String(runUp).replace('.',',')} кл. · −${structureDamage} HP — ${outcome}</strong>
     ${options.join(' или ')}
-    <small>${mine?'Мина на пути остановит рывок. ':canMine?'Мины на пути · средний корпус '+scrapMark(-ECONOMY.mine)+'. ':''}Перехват танком — больше ${tankDamage} HP при ударе.</small></div>`;
+    <small>${mine?'Каждое минное поле остановит босса один раз. ':canMine?'Мины на пути · средний корпус '+scrapMark(-ECONOMY.mine)+'. ':''}Перехват танком — больше ${tankDamage} HP при ударе.</small></div>`;
 }
 
 function receiptLine(r){
@@ -4906,11 +5228,13 @@ function helpPanel(view,guided){
     <h3>В бою</h3>
     <p>WASD или стрелки — движение. Мышь — прицел. ЛКМ или пробел — огонь. Круг у танка показывает перезарядку. Пауза — Esc или P.</p>
     <p>Лёгкие преследуют вас. Средние уклоняются и отстреливаются. Тяжёлые ломают преграды. Пунктир у ворот показывает путь при подготовке.</p>
-    <p>Сверхтяж сначала прощупывает оборону, затем охотится на танк и ускоряет атаки. Пунктир показывает, куда полетит снаряд, если вы отъедете. Лоб гасит 60% урона, борта — 50%. Корма открыта. В тесноте башня может стрелять по штабу. После рывка попадания из ваших орудий наносят двойной урон.</p>
-    <p>Красная полоса — таран. Штаб теряет ${BATTLE.boss.structureDamage} HP. Мина прерывает рывок. Можно встать на пути, если у танка больше ${BATTLE.boss.tankDamage} HP. С разгоном удар снимет ${BATTLE.boss.tankDamage} HP, а погибший танк не остановит босса. Учитывайте огонь сопровождения.</p>
+    <p>Сверхтяж меняет направление и ускоряет атаки. Пунктир показывает, куда полетит снаряд, если вы отъедете. В тесноте башня может стрелять по штабу.</p>
+    <p>${armorHint()} Трещины показывают износ пластин. Пока горит зелёное кольцо, попадания из ваших орудий обходят броню и наносят двойной урон корпусу.</p>
+    <p>Красная полоса — таран. Штаб теряет ${BATTLE.boss.structureDamage} HP. Каждое минное поле останавливает сверхтяжа один раз. Повторные подрывы только наносят урон. Можно встать на пути, если у танка больше ${BATTLE.boss.tankDamage} HP. С разгоном удар снимет ${BATTLE.boss.tankDamage} HP, а погибший танк не остановит босса. Сопровождение выходит до гибели сверхтяжа.</p>
     <h3>Между волнами</h3>
     <p>Нажмите на корпус, танк, штаб, постройку или ворота. С клавиатуры используйте Tab и Enter. Наведение или фокус показывает результат. На сенсорном экране коснитесь действия для просмотра и нажмите ещё раз для подтверждения. Esc закроет меню. До старта можно отменить операции мастерской вместе с расстановкой. Отряд можно сменить отдельно, бонус останется.</p>
     <p>Из среднего корпуса получатся мины или баррикада. Броню штаба, турели и баррикады можно усилить за лом.</p>
+    <p>С ${BATTLE.sapper.firstWave}-й волны танк может вызвать Сапёра, если видит на пути два поля с пятью зарядами в сумме или больше. Уничтожьте танк до конца отсчёта. Попытка одна на волну. Жёлтый Сапёр не стреляет и теряет ${BATTLE.sapper.cost} HP за каждый снятый заряд.</p>
     <p>Дайте носителю с золотой отделкой башни выехать из ворот. Подбейте его там, где хотите установить турель. Чтобы автоогонь не помешал, в меню турели или штаба прикажите орудию пропускать носителей. Трофей попадёт на склад даже при потере корпуса.</p>
     <p>Штаб → Склад. Поставьте трофей на танк, в штаб или на тяжёлый корпус. Первое подключение автоогня бесплатно. Зелёная область показывает зону автоогня.</p>
     <h3>Развитие</h3>

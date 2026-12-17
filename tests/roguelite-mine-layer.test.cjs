@@ -31,8 +31,9 @@ test('swept mine contact counts the tangent once and ignores near misses',()=>{
     assert.equal(enter(10,edge),true);
     assert.equal(enter(10,edge),false);
     assert.equal(enter(7,edge),false);
-    assert.equal(enter(13,edge),true);
+    assert.equal(enter(13,edge),type!=='boss','same field interrupts the boss only once');
     assert.equal(mine.charges,1);
+    assert.equal(actor.hp,500-2*DEFENSES.mine.damage);
     assert.equal(events.filter(type=>type==='mine-triggered').length,2);
     assert.deepEqual(run.world.effects.map(fx=>fx.kind),['mine','mine']);
   }

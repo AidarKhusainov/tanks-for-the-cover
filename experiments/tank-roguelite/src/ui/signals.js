@@ -1,6 +1,7 @@
 'use strict';
-const {directionLabel,weaponLabel}=require('./model.js');
+const {armorHint,directionLabel,weaponLabel}=require('./model.js');
 const {BATTLE,ENEMIES}=require('../content/vehicles.js');
+const {badge}=require('./sprites.js');
 function breachWarnings(view){
   if(view.run.phase!=='battle')return [];
   const world=view.run.world,objects=[...world.wrecks,...world.emplacements];
@@ -23,6 +24,14 @@ function gunSignal(lock,{base,player},holdingLane) {
   if(lock.behind==='point')return 'Башня целится в огневую точку.';
   return 'Башня выстрелит по пунктиру.';
 }
+function openArmor(boss,now){
+  const open=side=>boss.plates?.[side]===0&&(now===undefined||now-boss.plateHitAt?.[side]<1.1);
+  const front=open('front'),left=open('left'),right=open('right');
+  if(left&&right)return front?'Вся броня разбита':'Оба борта открыты';
+  if(left)return front?'Лоб и левый борт открыты':'Левый борт открыт';
+  if(right)return front?'Лоб и правый борт открыты':'Правый борт открыт';
+  return front?'Лоб открыт':'';
+}
 function bossSignal(boss,world){
   const tankDamage=boss.threat?.tankDamage??BATTLE.boss.tankDamage;
   const {player,base}=world;
@@ -30,7 +39,7 @@ function bossSignal(boss,world){
   if(boss.bossPhase==='pause')return 'Сверхтяж уязвим · Урон орудий ×2 ещё '+sec(boss.phaseTime);
   const gun=gunSignal(boss.gunLock,world,boss.bossPhase==='warning');
   if(!['warning','charge'].includes(boss.bossPhase))
-    return gun||'Бейте в корму. Лоб гасит 60% урона, борта — 50%.';
+    return gun||openArmor(boss)||armorHint();
   const t=boss.threat||{};
   const prefix='НАТИСК'+(boss.bossPhase==='warning'?' · '+sec(boss.phaseTime):'')+' · ';
   const loss=t.lethalTank?'Танк погибнет, рывок продолжится. ':'';
@@ -83,10 +92,13 @@ function drawChargeLanes(ctx,view){
     ctx.restore();
   }
 }
+const callLabel=radio=>'Вызов сапёра · '+(Math.ceil(radio.left*10)/10).toFixed(1).replace('.',',')+' с';
 function signalText(view){
   const run=view.run,world=run.world,signals=[];
   if(world.player.respawn>0)signals.push(`Возвращение танка через ${world.player.respawn.toFixed(1)} с`);
   for(const enemy of world.enemies){
+    if(enemy.radio)signals.push(callLabel(enemy.radio)+'. Сорвите вызов, уничтожив отмеченный танк.');
+    if(enemy.type==='sapper')signals.push('Сапёр расчищает путь через минные поля.');
     if(enemy.carrier){
       const tip=enemy.weaponType==='flame'&&run.weapons[world.player.weaponId]?.type==='flame'
         ?'Дайте тяжу выйти и обойдите сбоку. Его башня медленная.'
@@ -123,8 +135,34 @@ function drawPaths(ctx,paths,{color,dash}){
   }
   ctx.restore();
 }
+function drawSapperSignals(ctx,{arena,run}){
+  const {world}=run;
+  function label(actor,text,halfWidth,color='#ffdc70'){
+    const x=Math.max(halfWidth,Math.min(arena.width-halfWidth,actor.x));
+    badge(ctx,x,actor.y<2?actor.y+1.35:actor.y-1.42,text,'#2d1f24',color,.45);
+  }
+  function progress(at,r,fraction){
+    ctx.save();ctx.beginPath();ctx.arc(at.x,at.y,r,-Math.PI/2,Math.PI*(2*fraction-.5));
+    ctx.strokeStyle='#342127';ctx.lineWidth=.17;ctx.stroke();
+    ctx.strokeStyle='#ffcf42';ctx.lineWidth=.09;ctx.stroke();ctx.restore();
+  }
+  for(const enemy of world.enemies){
+    if(enemy.radio){
+      progress(enemy,enemy.r+.3,1-enemy.radio.left/BATTLE.sapper.call);
+      label(enemy,callLabel(enemy.radio),3);
+    }
+    if(enemy.type==='sapper'&&!enemy.entry){
+      label(enemy,'САПЁР',1.25);
+      const field=world.mines.find(m=>m.id===enemy.fieldId);
+      if(field&&enemy.work)progress(field,field.r,enemy.work/BATTLE.sapper.cycle);
+    }
+  }
+  for(const item of world.queue)if(item.type==='sapper')label(arena.gates[item.lane],'Сапёр в пути',2);
+  for(const fx of world.effects)if(fx.kind==='sapper-cancelled')label(fx,'Вызов сорван',2,'#83ffca');
+}
 function drawBattleSignals(ctx,view){
   const world=view.run.world;
+  if(view.run.phase==='battle')drawSapperSignals(ctx,view);
   for(const warning of breachWarnings(view)){
     const target={x:warning.targetX,y:warning.targetY},radius=warning.targetRadius+.27;
     ctx.save();ctx.strokeStyle='#ffae73';ctx.lineWidth=.07;ctx.setLineDash([.1,.1]);ctx.beginPath();ctx.arc(target.x,target.y,radius,0,Math.PI*2);ctx.stroke();ctx.setLineDash([]);
@@ -133,6 +171,13 @@ function drawBattleSignals(ctx,view){
     ctx.beginPath();ctx.arc(target.x,target.y,radius,0,Math.PI*2);ctx.fill();ctx.restore();
   }
   for(const enemy of world.enemies){
+    if(enemy.type==='boss'&&enemy.plateHitAt){
+      const recentBreak=openArmor(enemy,world.time);
+      if(recentBreak){
+        const x=Math.max(3.4,Math.min(view.arena.width-3.4,enemy.x));
+        badge(ctx,x,enemy.y<2.2?enemy.y+1.6:enemy.y-1.6,recentBreak,'#21283a','#ffde79',.44);
+      }
+    }
     if(enemy.type==='boss'&&enemy.bossPhase==='pause'){
       const {x,y,r}=enemy;
       ctx.save();

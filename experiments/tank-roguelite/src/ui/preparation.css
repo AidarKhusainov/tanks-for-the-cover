@@ -42,7 +42,9 @@
 .risk{position:absolute;z-index:6;left:calc(50% + var(--field) * .047);top:calc(50% - var(--field) * .055)}
 .risk-key{height:32px;min-height:32px;color:#adf1d6;padding:4px 7px;font:700 13px monospace}
 .lethal .risk-key{background:#842e20;color:#fff4cf;border-color:#ffb475}
-.final-prep{display:grid;grid-auto-rows:max-content;gap:8px;position:absolute;left:0;top:42px;width:min(302px,39vw);font-size:14px}
+.final-prep{display:grid;grid-auto-rows:max-content;gap:8px;position:absolute;left:0;top:42px;width:min(302px,39vw);font-size:14px;
+  pointer-events:auto;max-height:calc(50dvh + var(--field) * .055 - 54px);overflow:auto}
+.arena:has(.risk-key[aria-expanded=true]) :is(.wave-key,.undo-key){visibility:hidden}
 .final-prep button{color:var(--gold);background:#28465c;padding:7px;flex-wrap:wrap}
 .final-prep small{color:var(--text);font-size:13px}
 .scout-lead{top:var(--edge)}
@@ -63,6 +65,9 @@
 [data-lane=north]{left:calc(50% + var(--field) * .081);top:15%;transform:none}
 .choice-card.pair-first{transform:translateY(calc(-100% - 7px))}
 .choice-card.pair-last{transform:translateY(7px)}
+@media(min-width:511px), (orientation:landscape){
+  .choice-card[data-lane=north]:is(.pair-first,.pair-last){top:48%;left:min(calc(50% + var(--field) * .081),100% - 230px)}
+}
 .inspect{position:absolute;z-index:8;bottom:var(--edge);right:var(--edge)}
 @media(max-width:740px),(max-height:510px){
   .ring button{width:44px;height:44px}
@@ -75,9 +80,8 @@
   .scout-lead{font-size:13px;padding:7px}
   .final-prep{width:min(270px,90vw);font-size:13px}
   .risk>div{position:absolute;left:calc(-1 * (50vw + var(--field) * .047));top:calc(var(--field) * .055 + 42px);width:100vw;display:grid;justify-content:center;pointer-events:none}
-  .risk .final-prep{pointer-events:auto;max-height:calc(50dvh - 60px);overflow:auto}
+  .risk .final-prep{max-height:calc(50dvh - 60px)}
   .final-prep{position:relative;top:0}
-  .arena:has(.risk-key[aria-expanded=true]) :is(.wave-key,.undo-key){visibility:hidden}
 }
 @media(max-width:510px) and (orientation:portrait){
   .choice-card{top:calc(50% - var(--field) * .34);transform:translateY(-100%);width:min(220px,74vw)}

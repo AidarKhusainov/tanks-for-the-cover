@@ -45,6 +45,19 @@ function turret(c,actor,type,angle,time,scale=1){
   }
   c.restore();
 }
+function sapperHull(c,time){
+  // Striped yellow roller and a pulsing amber roof light in place of a turret.
+  block(c,.39,-.59,.34,1.18,INK);
+  block(c,.46,-.53,.21,1.06,'#ffd13c');
+  c.strokeStyle=INK;c.lineWidth=.11;
+  for(let i=0;i<4;i++){
+    const y=-.54+i*.28;
+    c.beginPath();c.moveTo(.45,y);c.lineTo(.68,y+.2);c.stroke();
+  }
+  circle(c,-.02,0,.24,INK);
+  circle(c,-.02,0,.17,'#fe740f');
+  circle(c,-.02,0,.11+.045*Math.sin(time*10),'#fff7b2');
+}
 function tank(c,o,run){
   if(!o.alive||o.hp<=0)return;
   if(o.type==='boss'){
@@ -53,7 +66,8 @@ function tank(c,o,run){
     return;
   }
   const player=o.kind==='player',heavy=o.type==='heavy',light=o.type==='light';
-  const colors=player?BLUE:RED,s=light?.88:heavy?1.16:1;
+  const sapper=o.type==='sapper';
+  const colors=player?BLUE:sapper?['#8f421d','#ed8e10','#ffb627','#ffeb8c']:RED,s=light?.88:heavy?1.16:1;
   const wheeled=player&&run.vehicle==='wheels';
   c.save();c.translate(o.x,o.y);c.scale(s,s);
   circle(c,.045,.095,.64,'#15262555');
@@ -82,11 +96,12 @@ function tank(c,o,run){
     if(heavy)block(c,-.34,d*.35-.065,.73,.13,colors[2]);
     block(c,.41,d*.23-.05,.12,.1,'#fff4b7');
   }
+  if(sapper)sapperHull(c,run.world.time);
   c.restore();
-  turret(c,o,player?run.weapons[o.weaponId]?.type:o.weaponType,o.angle||0,run.world.time,s);
+  if(!sapper)turret(c,o,player?run.weapons[o.weaponId]?.type:o.weaponType,o.angle||0,run.world.time,s);
   if(light&&o.pressure)badge(c,o.x,o.y-1.11,'!','#a52b23','#fff5a8',.36);
   if(o.intent==='dodge')badge(c,o.x,o.y+.91,'»',INK,'#ffe899');
-  health(c,o,1.15*s,o.y-.9*s,player);
+  health(c,o,1.15*s,o.y-.9*s,player||sapper);
 }
 function headquarters(c,o,run){
   c.save();c.translate(o.x,o.y);c.scale(1/16,1/16);

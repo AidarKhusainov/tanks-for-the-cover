@@ -100,6 +100,9 @@ test('both final preparations use real grants, affordable repair and the authore
   assert.equal(session.run.world.base.hp,94);
   assert.equal(session.action('start-wave').ok,true);
   assert.deepEqual(session.run.world.queue,planWave(session.run).queue);
-  assert.equal(session.run.world.queue.filter(e=>e.type!=='boss').length,3);
+  const escorts=session.run.world.queue.filter(e=>e.type!=='boss');
+  assert.equal(escorts.length,1);
+  assert.deepEqual(escorts[0].escort.types,planWave(run).groups.find(g=>g.id==='escort').types);
+  assert.equal(escorts[0].escort.types.length,3);
  }
 });

@@ -242,8 +242,9 @@ function finaleMetrics(run,events) {
     turretShots:battle.filter(e=>e.type==='shot'&&e.mountId===enemyId).length,
     tankContacts:rams.filter(e=>e.targetKind==='player').length,
     hqContacts:rams.filter(e=>e.targetKind==='base').length,
-    escortSpawned:battle.filter(e=>e.type==='enemy-spawned'&&e.enemyId!==enemyId).length,
-    escortKilled:battle.filter(e=>e.type==='enemy-killed'&&e.enemyId!==enemyId).length
+    brokenPlates:battle.filter(e=>e.type==='boss-plate-broken'&&e.enemyId===enemyId).map(e=>e.plate),
+    escortSpawned:battle.filter(e=>e.type==='enemy-spawned'&&e.enemyId!==enemyId&&e.enemyType!=='sapper').length,
+    escortKilled:battle.filter(e=>e.type==='enemy-killed'&&e.enemyId!==enemyId&&e.enemyType!=='sapper').length
   };
 }
 

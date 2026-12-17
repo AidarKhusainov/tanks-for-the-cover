@@ -1,8 +1,8 @@
 'use strict';
-const {workshopModel,weaponLabel,vehicleLabel,directionLabel,reasonLabel}=require('./model.js');
+const {armorHint,workshopModel,weaponLabel,vehicleLabel,directionLabel,reasonLabel}=require('./model.js');
 const {escape,commandButton,origin,button}=require('./dom.js');
 const {ECONOMY,DEFENSES}=require('../content/economy.js');
-const {ENEMIES}=require('../content/vehicles.js');
+const {ENEMIES,BATTLE}=require('../content/vehicles.js');
 const {mineReach}=require('../domain/battle/defenses.js');
 const {weaponStats}=require('../domain/battle/weapons.js');
 const {armorOffer,connectionCost}=require('../domain/run/workshop.js');
@@ -15,7 +15,8 @@ const note=message=>`<p class="muted">${escape(message)}</p>`;
 const stack=content=>`<div class="stack">${content}</div>`;
 const gunUse={cannon:'Одиночный выстрел.',flame:'Бьёт по группе вблизи.',tesla:'Разряд до трёх целей.'};
 const extraPause=kind=>String(DEFENSES[kind].extraPause).replace('.',',')+' с';
-const delay=kind=>kind==='mine'?`Мина сорвёт таран сверхтяжа. Уязвимость +${extraPause(kind)}.`:
+const sapperHint=run=>run.wave<BATTLE.sapper.firstWave?'':' Два поля на пути с суммарным запасом от пяти зарядов могут привлечь Сапёра.';
+const delay=kind=>kind==='mine'?`Только первый подрыв сверхтяжа на этом поле остановит его. Уязвимость +${extraPause(kind)}. Дальше только урон.`:
   `При столкновении сверхтяж остановится на ${extraPause(kind)} дольше.`;
 function mineLegend(mine){
   const radius=actor=>mineReach(mine,actor).toFixed(2).replace('.',',');
@@ -157,7 +158,7 @@ function wreckMenu(view,model,body,selectedId){
     ?(model.mounts.length>=4?note('Уже стоят две турели. Сначала уберите одну.'):
       branch('equipment','point','Турель',heading('Турель','point')+installation(view,model,selectedId,null,body)))
     :build('barricade','Баррикада','Перекроет путь вместо корпуса. '+delay('barricade'))+
-      build('mine','Мины',`Проход открыт · ${DEFENSES.mine.charges} × ${DEFENSES.mine.damage} урона за отдельные въезды. ${delay('mine')}`);
+      build('mine','Мины',`Проход открыт · ${DEFENSES.mine.charges} × ${DEFENSES.mine.damage} урона за отдельные въезды. ${delay('mine')}${sapperHint(view.run)}`);
   return heading(heavy?'Тяжёлый корпус':'Средний корпус','tool')+
     note(`До конца волны ${body.expiresAfterWave}. ${heavy?'Для турели.':''}`)+
     stack(actions+purchase(view,'Разобрать',{type:'scrap-wreck',wreckId:body.id},'salvage','Убрать корпус и открыть проход.',true));
@@ -165,6 +166,14 @@ function wreckMenu(view,model,body,selectedId){
 
 function gateMenu(attack,lane,pending){
   const units={light:'лёгкий',medium:'средний',heavy:'тяжёлый',boss:'сверхтяж'};
+  const escort=attack.groups.find(g=>g.lane===lane&&g.whileBossAlive);
+  if(escort)return heading(`Ворота · ${directionLabel(lane)}`,'compass')+
+    note(`Через ${escort.firstDelay} с после выхода сверхтяжа и дальше каждые ${escort.interval} с, пока он жив.`)+
+    note(`По кругу · ${escort.types.map(type=>units[type]).join(' → ')}`);
+  if(attack.groups.some(g=>g.lane===lane&&g.id==='boss'))
+    return heading(`Сверхтяж · ${directionLabel(lane)}`,'compass')+
+      note(`Корпус · ${ENEMIES.boss.maxHp} HP`)+note(armorHint())+
+      note('Зелёное кольцо после рывка открывает весь корпус для двойного урона.');
   const counts=new Map();
   for(const entry of attack.queue){
     if(entry.lane!==lane)continue;
@@ -218,7 +227,7 @@ function renderObjectMenu(view,id,selectedWeaponId){
     stack(fortify(view,barricade)+remove(view,id,'Убрать баррикаду'));
   const mine=run.world.mines.find(m=>m.id===id);
   if(mine)return heading(`Мины №${run.world.mines.indexOf(mine)+1}`,'mine')+note(`Заряды · ${mine.charges} из ${DEFENSES.mine.charges} · по ${mine.damage} за вход`)+
-    note(mineLegend(mine))+note(delay('mine'))+stack(remove(view,id,'Убрать мины'));
+    note(mineLegend(mine))+note(delay('mine')+sapperHint(run))+stack(remove(view,id,'Убрать мины'));
   return '';
 }
 

@@ -13,8 +13,13 @@ function segmentDistance(from, to, target) {
   return Math.hypot(from.x + dx * t - target.x, from.y + dy * t - target.y);
 }
 
+function canStopBoss(mine, boss) {
+  return mine.charges>0 && mine.stoppedBossId!==boss.id && !mine.occupants?.includes(boss.id);
+}
+
+// Return whether to interrupt the boss. Re-entering a spent trap still deals damage.
 function stepMines(run, actor, previous, geometry, emit) {
-  let triggered = false;
+  let interrupt = false;
   for (const mine of run.world.mines) {
     if (mine.charges <= 0 || !actor.alive) continue;
     mine.occupants = mine.occupants || [];
@@ -22,17 +27,21 @@ function stepMines(run, actor, previous, geometry, emit) {
     const inside = Math.hypot(actor.x - mine.x, actor.y - mine.y) <= reach;
     const crossing = segmentDistance(previous, actor, mine) <= reach;
     if (!mine.occupants.includes(actor.id) && crossing) {
+      if (actor.type==='boss' && canStopBoss(mine,actor)) {
+        mine.stoppedBossId=actor.id;
+        interrupt=true;
+      }
       mine.charges--;
       mine.occupants.push(actor.id);
       applyDamage(run, actor, mine.damage, { ownerId: 'player', mountId: mine.id, weaponId: null, weaponType: 'mine', side: 'player' }, geometry, emit);
       emit('mine-triggered', { mineId: mine.id, enemyId: actor.id, x: mine.x, y: mine.y, charges: mine.charges });
       run.world.effects.push({ kind: 'mine', x: mine.x, y: mine.y, ttl: .3 });
-      triggered = true;
+      if (actor.type!=='boss' || !actor.alive) interrupt=true;
     }
     if (!inside) mine.occupants = mine.occupants.filter(id => id !== actor.id);
   }
   run.world.mines = run.world.mines.filter(mine => mine.charges > 0);
-  return triggered;
+  return interrupt;
 }
 
-module.exports = { stepMines, segmentDistance, mineReach };
+module.exports = { stepMines, segmentDistance, mineReach, canStopBoss };

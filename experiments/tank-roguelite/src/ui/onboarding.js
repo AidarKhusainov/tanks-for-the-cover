@@ -61,8 +61,10 @@ function createGuide(storage){
       return null;
     }
     if(run.wave===4&&run.upgradeChosen)complete('upgrade');
-    if(run.wave===8&&!seen.has('boss'))
-      return lesson('boss','gate:north','flag','Сверхтяж с севера','Красная полоса — таран до 90 HP. Его остановят мина или выживший танк. Перехват стоит до 55 HP. После рывка бейте в зелёное кольцо — двойной урон.');
+    if(run.wave===8&&!seen.has('boss')){
+      const lane=view.attack.groups.find(g=>g.id==='boss').lane;
+      return lesson('boss','gate:'+lane,'flag','Сверхтяж · '+directionLabel(lane),'Красная полоса — таран до 90 HP. Каждое минное поле остановит босса один раз. Перехват танком стоит до 55 HP. Бейте в корму или разбейте пластину. Зелёное кольцо — двойной урон.');
+    }
     const prize=Object.values(run.weapons).find(g=>g.source&&g.location.kind==='reserve');
     if(prize&&!seen.has('trophy'))
       return lesson('trophy','base','medal',`${weaponLabel(prize.type)} на складе`,run.freeConnections?'Штаб → Склад. Первое подключение бесплатно.':'Штаб → Склад. Выберите орудие.');
