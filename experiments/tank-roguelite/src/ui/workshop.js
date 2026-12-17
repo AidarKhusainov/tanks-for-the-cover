@@ -172,6 +172,7 @@ function gateMenu(attack,lane,pending){
     note(`По кругу · ${escort.types.map(type=>units[type]).join(' → ')}`);
   if(attack.groups.some(g=>g.lane===lane&&g.id==='boss'))
     return heading(`Сверхтяж · ${directionLabel(lane)}`,'compass')+
+      note(`Первым выедет ${units[attack.groups.find(g=>g.id==='vanguard').types[0]]}. Следом — сверхтяж.`)+
       note(`Корпус · ${ENEMIES.boss.maxHp} HP`)+note(armorHint())+
       note('Зелёное кольцо после рывка открывает весь корпус для двойного урона.');
   const counts=new Map();
@@ -181,7 +182,7 @@ function gateMenu(attack,lane,pending){
     counts.set(label,(counts.get(label)||0)+1);
   }
   return heading(`Ворота · ${directionLabel(lane)}`,'compass')+(pending?note('Основная атака. Отряд разведки может изменить состав и ворота.'):'')+(counts.size?
-    note(`Волна ${attack.wave}`)+[...counts].map(([label,n])=>note(`${n} × ${label}`)).join(''):
+    note(attack.queue.some(e=>e.lane===lane&&e.type==='heavy')?'Сначала прикрытие, следом тяж.':`Волна ${attack.wave}`)+[...counts].map(([label,n])=>note(`${n} × ${label}`)).join(''):
     note(pending?'Основных сил здесь нет.':'В этой волне атаки отсюда не будет.'));
 }
 

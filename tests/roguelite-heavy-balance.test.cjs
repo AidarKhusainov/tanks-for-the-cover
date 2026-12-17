@@ -14,7 +14,9 @@ function duel(weaponType = 'flame', angle = 0) {
   Object.assign(player, { x: 8, y: 9, hp: VEHICLES.wheels.maxHp, maxHp: VEHICLES.wheels.maxHp, angle: Math.PI / 2 });
   run.weapons[player.weaponId].type = 'flame';
   const heavy = enemy({ x: 8, y: 12, type: 'heavy', weaponType, angle, cooldown: 0,
-    hp: ENEMIES.heavy.maxHp, maxHp: ENEMIES.heavy.maxHp, attackedAt: 0 });
+    hp: ENEMIES.heavy.maxHp, maxHp: ENEMIES.heavy.maxHp, attackedAt: 0,
+    // These duels begin against a familiar shooter. A fresh contact is tested separately.
+    contacts:{player:{id:'player',weapon:'flame',at:0,since:-.5}} });
   run.world.enemies = [heavy];
   return { run, heavy, player, geometry: makeGeometry(), input: { fire: true, aimX: heavy.x, aimY: heavy.y } };
 }
@@ -73,6 +75,7 @@ test('ignoring the facing of a ready heavy still costs a wheel tank the head-on 
 test('a moving heavy gets a single turn per step, including the opportunistic shot', () => {
   const { run, heavy, geometry, player } = duel('cannon', Math.PI - .01);
   delete heavy.attackedAt;
+  delete heavy.contacts;
   // From the other side of the -pi/pi boundary the short turn is positive.
   Object.assign(player, {x: 5, y: 11.6});
   const events = [];

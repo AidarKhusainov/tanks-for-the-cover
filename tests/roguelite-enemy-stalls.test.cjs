@@ -106,6 +106,7 @@ test('a medium exiting the east gate of the fork cannot chain dodges in place',(
   Object.assign(session.run.world.player,{x:20.08,y:9.24,angle:.29});
   const medium=enemyFixture({id:'last-medium',type:'medium',x:27.54,y:10.52,bodyAngle:3.12,angle:Math.PI,
     hp:65,maxHp:65,speed:1.05,driveSpeed:1.05,cooldown:0,weaponType:'cannon',carrier:false});
+  medium.contacts={player:{id:'player',weapon:'cannon',at:0,since:-.5}};
   const dodges=sustainedFire(session,medium,{x:medium.x+medium.speed*.1,y:medium.y});
   assert.ok(dodges.size>0,'a medium can still avoid a predicted hit');
 });

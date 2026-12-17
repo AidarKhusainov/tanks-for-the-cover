@@ -44,9 +44,12 @@ for (const type of ['medium', 'heavy']) {
   test(type + ' answers the attacking player without pursuit or resetting reload, then resumes HQ fire', () => {
     const { run, actor, player, base, geometry } = scene(type, 25);
     Object.assign(player, { x: 25, y: 15, angle: -Math.PI / 2 });
-    actor.angle = Math.PI / 2; // Start aligned to isolate targeting and reload.
+    actor.angle = Math.PI / 2;
+    actor.cooldown = .4; // First available shot is after the reaction window.
     fireWeapon(run, player, actor, geometry, () => {});
-    advance(run, .4, geometry);
+    advance(run, .3, geometry);
+    assert.equal(player.hp,90);
+    advance(run, .55, geometry);
     assert.ok(actor.hp < 80);
     assert.ok(player.hp < 90);
     assert.equal(base.hp, 170);
@@ -75,8 +78,9 @@ test('only heavy responds to aim alone near HQ and gives a lethal shot priority'
     const { run, actor, player, base, geometry } = scene(type, 25);
     Object.assign(player, { x: 25, y: 15, angle: -Math.PI / 2 });
     base.hp = hp;
-    actor.angle = Math.PI / 4; // Equal turn to either target.
-    advance(run, .7, geometry);
+    actor.angle = Math.PI / 4;
+    actor.cooldown = .4;
+    advance(run, 1.4, geometry);
     assert.equal(player.hp < 90, expected === 'player', type + '/' + hp);
     assert.equal(base.hp < hp, expected === 'base');
   }
@@ -103,6 +107,8 @@ for (const [type, offset] of [['light', 0], ['medium', .32]]) {
   test(type + ' avoids a predicted hit in open space and returns to its task', () => {
     const { run, player, actor, geometry } = scene(type, type === 'light' ? 8.95 : 9.5, 12 + offset);
     actor.bodyAngle = Math.PI / 2;
+    // The tank has already seen a shot, so it can anticipate the next round.
+    actor.contacts={player:{id:'player',weapon:'cannon',at:0,since:-.5}};
     fireWeapon(run, player, { x: 10, y: 12 }, geometry, () => {});
     advance(run, .4, geometry);
     assert.equal(actor.hp, 80);
@@ -170,6 +176,7 @@ test('evasion caches the approach until steering back, even on a long shot', () 
   const { run, actor, player, geometry } = scene('medium', 9.5, 12.32);
   actor.bodyAngle = Math.PI / 2;
   const path = geometry.path;
+  actor.contacts={player:{id:'player',weapon:'cannon',at:0,since:-.5}};
   let searches = 0;
   geometry.path = (...args) => { searches++; return path(...args); };
   fireWeapon(run, player, { x: 10, y: 12 }, geometry, () => {});
@@ -184,6 +191,8 @@ test('a heavy remembers the turret that hit it even if the turret is not in its 
   run.world.emplacements.push(point);
   actor.angle=Math.atan2(point.y-actor.y,point.x-actor.x);
   actor.lastAttackSource={mountId:point.id,side:'player',at:run.world.time};
-  advance(run,.4,geometry);
+  advance(run,.3,geometry);
+  assert.equal(point.hp,100);
+  advance(run,1.3,geometry);
   assert.ok(point.hp<100);
 });

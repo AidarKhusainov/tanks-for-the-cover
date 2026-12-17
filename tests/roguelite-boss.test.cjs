@@ -66,6 +66,8 @@ test('a blocked route follows its first safe corner before charging an obstacle'
   const run = scene(), events = [];
   run.world.emplacements.push({ id: 'barrier', kind: 'barricade', side: 'player', x: 10, y: 12, r: .6, hp: 140 });
   const geometry = makeGeometry({ path: (_run, actor, target) => target.id === 'base' ? null : [{ x: actor.x, y: actor.y }, { x: 4, y: 15 }, { x: 8.5, y: 15 }] });
+  // A real corner blocks the direct ram, otherwise the boss takes it.
+  geometry.arena.walls.push({x:7,y:12.8,w:1,h:.4});
   advance(run, .1, geometry, {}, events);
   const warning = events.find(e => e.type === 'boss-warning');
   assert.ok(warning); assert.equal(warning.endX, 4); assert.equal(warning.endY, 15);

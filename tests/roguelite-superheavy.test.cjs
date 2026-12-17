@@ -135,7 +135,9 @@ test('a corner waypoint near the HQ does not send the boss back into the same tu
   s.run.world.emplacements.push({id:'cover',kind:'barricade',x:13.2623,y:9.3604,r:.45,hp:190,side:'player'});
   for(let i=0;i<360 && !s.run.result;i++)s.step(.25,{});
   assert.equal(s.run.result?.outcome,'lost');
-  assert.ok(s.drainEvents().some(e=>e.type==='boss-warning' && e.intent==='corner'));
+  const events=s.drainEvents();
+  assert.ok(events.some(e=>e.type==='boss-warning' && e.intent==='ram'));
+  assert.ok(events.some(e=>e.type==='weapon-hit' && e.targetKind==='base'));
 });
 
 test('the gun can resolve a blocked last corner when even turning around leaves no run-up',()=>{
@@ -165,9 +167,15 @@ test('the tank cannot take full ram damage without a run-up, even if it camps at
 test('gun sight warns when dodging would uncover a lethal line to HQ and respects cover',()=>{
   const s=finale(),w=s.run.world;
   const {x,y}=w.base;
+  // Isolate the marked shot before a ram brings the far corners into view.
+  w.queue=[];
+  w.enemies=[enemy({id:'B',type:'boss',x,y:y-7,r:.7,hp:1800,maxHp:1800,
+    angle:Math.PI/2,bodyAngle:Math.PI/2,cooldown:0,bossPhase:'move'})];
   Object.assign(w.player,{x,y:y-1.5});
-  w.base.hp=14;
   for(let i=0;i<360&&!w.enemies[0]?.gunLock;i++)s.step(1/60,{});
+  // The barrel has already committed. A fresh lethal opportunity must not redirect it.
+  w.base.hp=14;
+  s.step(1/60,{});
   const b=w.enemies[0],message=()=>signalText(s.view()).join(' ');
   assert.ok(b.gunLock);
   assert.match(message(),/штаб падёт.*14/i);

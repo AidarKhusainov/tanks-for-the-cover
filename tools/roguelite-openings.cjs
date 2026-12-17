@@ -27,7 +27,7 @@ function runOpening({arenaId, seed, vehicle, weaponType}) {
   const {base, gates} = geometry.arena;
   // Pass below the western fork and above the house on the eastern street.
   const westCrossing = gates.west.y + 3.1, eastCrossing = gates.east.y + 2.3;
-  const keys = Object.fromEntries(['', 'W', 'A', 'S', 'D'].map(k => [k, movement(new Set(k ? ['Key' + k] : []))]));
+  const keys = Object.fromEntries(['', 'W', 'A', 'S', 'D', 'WA', 'WD', 'SA', 'SD'].map(k => [k, movement(new Set(k ? [...k].map(ch=>'Key'+ch) : []))]));
   function step(key = '', target, fire = false, dt = .1) {
     session.step(dt, {...keys[key], aimX: target?.x, aimY: target?.y, fire});
     for (const e of session.drainEvents()) {
@@ -63,8 +63,9 @@ function runOpening({arenaId, seed, vehicle, weaponType}) {
         if (wreck !== hull) action('workshop', {command: {type: 'scrap-wreck', wreckId: wreck.id}});
       }
       if (wave === 2) {
-        // Close-range tanks start at the inner corner. Ranged tanks use the open verge.
-        arrive(flame ? gate.x + (west ? 1.45 : -1.45) : gate.x, gate.y - (flame ? 2.2 : 5.4));
+        // Approach the column from the outer shoulder, leaving room to circle.
+        const standoff=flame?1.5:4;
+        arrive(flame ? gate.x + (west ? -.8 : .8) : gate.x, gate.y - standoff);
       } else {
         if (!gun) throw new Error('Second-wave trophy missing');
         action('workshop', {command: hull ?
@@ -72,22 +73,37 @@ function runOpening({arenaId, seed, vehicle, weaponType}) {
           {type: 'swap', target: {kind: 'base'}, weaponId: gun.id}});
         report.defense = hull ? 'point' : 'base';
         // Let the recovered weapon cover the smaller group on the opposite side.
+        // Circling can leave our new turret between us and the cross street.
+        const street={x:player().x,y:west?eastCrossing:westCrossing};
+        if (flame || !geometry.segmentFree(session.run,player(),player(),street)) {
+          const crossing=west?{x:base.x-4,y:eastCrossing}:{x:base.x-6,y:westCrossing};
+          const route=geometry.path(session.run,player(),crossing);
+          for(const pt of route){
+            for(let i=0;i<130;i++){
+              const dx=pt.x-player().x,dy=pt.y-player().y;
+              if(Math.hypot(dx,dy)<.16)break;
+              step((dy>.1?'S':dy<-.1?'W':'')+(dx>.1?'D':dx<-.1?'A':''),null,false,.04);
+            }
+            step();
+          }
+        }
         if (west) {
           arrive(base.x - 4, eastCrossing);
           arrive(gate.x, westCrossing);
-          drive('y', gate.y - 2.1);
+          drive('y', gate.y - (weaponType==='cannon'?3:2.1));
         } else {
           arrive(base.x - 6, westCrossing);
           arrive(gate.x - .5, eastCrossing);
+          if(weaponType==='tesla' && arenaId==='courtyard')drive('y',gate.y+1);
         }
       }
     }
     for (let i = 0; i < 12; i++) step('', gate);
   }
   for (let wave = 1; wave <= 3; wave++) {
-    const [first, next] = planWave(session.run).queue;
+    const [first] = planWave(session.run).queue;
     const west = first.lane === 'west', gate = geometry.spawn(first.lane);
-    const outward = west ? 'A' : 'D', inward = west ? 'D' : 'A';
+    const inward = west ? 'D' : 'A';
     prepare(wave, gate, west);
     if (player().weaponId !== starter || session.run.vehicle !== vehicle ||
         session.run.weapons[starter].type !== weaponType) throw new Error('Loadout changed');
@@ -100,18 +116,24 @@ function runOpening({arenaId, seed, vehicle, weaponType}) {
       if (wave === 2) {
         // Let the carrier leave the gate, then circle its slow turret.
         if (target?.carrier && weaponType === 'tesla') {
-          // The carrier now drives in from the edge, off the old pre-aimed centre line.
+          // Follow a carrier that is about to leave Tesla range behind a wreck.
+          const gap=Math.hypot(target.x-player().x,target.y-player().y);
+          if(gap>5.8)key=inward;
+          else if(gap<4)key='W';
           const aim = Math.atan2(target.y - player().y, target.x - player().x) - player().angle;
           fire = Math.abs(Math.atan2(Math.sin(aim), Math.cos(aim))) < .12;
         } else if (target?.carrier && flame) {
-          const elapsed = tick - Math.round((first.at + 1.9) * 10);
-          fire = elapsed >= 0;
-          if (fire) key = elapsed < 7 ? outward : elapsed < 14 ? 'S' : elapsed < 19 ? inward : 'W';
-        } else if (report.carrier && tick < Math.round((next.at - .3) * 10)) {
-          // Stop moving before the next arrival to avoid dragging fire across the hull.
-          if ((player().x - gate.x) * (west ? 1 : -1) > .5) key = outward;
-          else if (player().y > gate.y - 2) key = 'W';
-          else if (player().y < gate.y - 2.5) key = 'S';
+          // Circle the slow turret after the screen dies. Delay the last
+          // pulse until a chassis can survive, even after an early flank.
+          fire = target.hp > 13 || !geometry.inGate(target.x,target.y);
+          if (world().waveTime >= (arenaId==='courtyard' && west ? 3.45 : 2.95)) {
+            const p=player(), sign=west?-1:1;
+            const angle=Math.atan2(p.y-target.y,p.x-target.x);
+            const correction=2-Math.hypot(p.y-target.y,p.x-target.x);
+            const dx=-Math.sin(angle)*sign+correction*Math.cos(angle);
+            const dy=Math.cos(angle)*sign+correction*Math.sin(angle);
+            key=(dy>.5?'S':dy<-.5?'W':'')+(dx>.5?'D':dx<-.5?'A':'');
+          }
         }
       }
       // Rejoin HQ after clearing the main entrance if the small group got past.

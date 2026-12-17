@@ -94,7 +94,8 @@ function comparePointLoss(arenaId) {
   const source=pointSeed(arenaId),run=source.run,point=run.world.emplacements[0],gunId=point.weaponId;
   run.phase='battle';Object.assign(run.world.player,{x:point.x+6,y:point.y-1.7,angle:Math.PI/2});
   // This comparison starts with the heavy already facing the point in both variants.
-  run.world.enemies=[enemyFixture({id:'cal:point-attacker',type:'heavy',carrier:false,weaponType:'cannon',x:point.x+4.5,y:point.y,angle:Math.PI,hp:112,maxHp:125,speed:0,cooldown:.1,lastAttackSource:{ownerId:'player',mountId:point.id,weaponId:gunId,side:'player'}})];
+  run.world.enemies=[enemyFixture({id:'cal:point-attacker',type:'heavy',carrier:false,weaponType:'cannon',x:point.x+4.5,y:point.y,angle:Math.PI,hp:112,maxHp:125,speed:0,cooldown:.1,lastAttackSource:{ownerId:'player',mountId:point.id,weaponId:gunId,side:'player',weaponType:'flame',at:run.world.time},
+    contacts:{[point.id]:{id:point.id,weapon:'flame',at:run.world.time,since:run.world.time-.5}}})];
   const common=copy(run),variants=[];
   for(const hp of [100,1]) {
     const session=restore(common);session.run.world.emplacements[0].hp=hp;

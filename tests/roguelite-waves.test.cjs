@@ -35,14 +35,14 @@ test('early scouting announces the actual next-wave gates on swapped layouts',()
  assert.ok(planWave(run).warning.includes('основной отряд — '+lane[main.lane]));
 });
 
-test('early reinforcements stay close, with time for the first carrier duel',()=>{
+test('early reinforcements stay close, screening the first carrier',()=>{
  const {planWave}=require('../experiments/tank-roguelite/src/domain/run/waves.js');
  for(const seed of [1,1000,42,1234567]){
   const queue=wave=>planWave({id:1,seed,wave,choices:{}}).queue;
-  const first=queue(1),[carrier,light,medium]=queue(2),third=queue(3);
+  const first=queue(1),[light,medium,carrier]=queue(2),third=queue(3);
   assert.ok(first.at(-1).at<=7,'the fourth enemy arrives by second seven');
   assert.ok(carrier.carrier&&carrier.weaponType==='flame');
-  assert.ok(light.at-carrier.at>=4,'space to circle the heavy before its escort arrives');
+  assert.ok(light.at<medium.at && medium.at<carrier.at && carrier.at-light.at<1.5);
   assert.ok(medium.at-light.at<=2.5);
   assert.ok(third.find(e=>e.groupId==='small').at<third.filter(e=>e.groupId==='main').at(-1).at);
  }

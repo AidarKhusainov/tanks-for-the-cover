@@ -79,7 +79,12 @@ function applyDamage(run, target, damage, source, geometry, emit) {
   emit('weapon-hit', { ...source, targetId: target.id, targetKind, damage: amount, x: target.x, y: target.y });
   if (source.weaponType !== 'mine') run.world.effects.push({ kind: 'hit', x: target.x, y: target.y, side: source.side, ttl: .16 });
   target.lastAttackSource = { ...source, at: run.world.time };
-  if (target.kind === 'enemy' && source.mountId === run.world.player.id) target.attackedAt = run.world.time;
+  if (target.kind === 'enemy' && source.mountId && source.weaponType !== 'mine') {
+    // All simultaneous hits must survive until the victim and its guards observe them.
+    target.recentHits ??= {};
+    target.recentHits[source.mountId] = target.lastAttackSource;
+    if (source.mountId === run.world.player.id) target.attackedAt = run.world.time;
+  }
   if (target.kind === 'base') {
     emit('base-damaged', { amount, source: { ...source } });
     if (target.hp === 0) {
@@ -155,7 +160,7 @@ function aimPreview(run, shooter, geometry) {
 }
 
 // The turret checks the same cone or chain as a real pulse before locking a target.
-function instantHits(run, shooter, angle, spec, geometry) {
+function instantHits(run, shooter, angle, spec, geometry, known = null) {
   const excludeIds = attackExclusions(run, shooter, spec.id);
   const hits = [];
   if (spec.id === 'flame') {
@@ -168,8 +173,13 @@ function instantHits(run, shooter, angle, spec, geometry) {
       hits.push({ target: first.object, damage: spec.damage });
       const visited = new Set([first.object.id]);
       let previous = first.object;
+      // A predicted jump uses only known targets. The discharge itself can
+      // still reach an unseen defender around a corner through a visible relay.
+      const targets = known || possibleTargets(run, shooter.side);
+      const hiddenPlayer = known && !known.includes(run.world.player);
+      const jumpExclusions = hiddenPlayer ? [...excludeIds, run.world.player.id] : excludeIds;
       if (previous.kind !== 'wreck') for (let hop = 1; hop < spec.jumps; hop++) {
-        const next = possibleTargets(run, shooter.side).filter(o => o.kind !== 'wreck' && !visited.has(o.id) && distance(previous, o) <= spec.jumpRange && geometry.visible(run, previous, o, { excludeIds })).sort((a, b) => distance(previous, a) - distance(previous, b) || a.id.localeCompare(b.id))[0];
+        const next = targets.filter(o => o.kind !== 'wreck' && !visited.has(o.id) && distance(previous, o) <= spec.jumpRange && geometry.visible(run, previous, o, { excludeIds: jumpExclusions })).sort((a, b) => distance(previous, a) - distance(previous, b) || a.id.localeCompare(b.id))[0];
         if (!next) break;
         hits.push({ target: next, damage: spec.damage * spec.jumpMultiplier ** hop });
         visited.add(next.id); previous = next;
@@ -224,4 +234,4 @@ function stepProjectiles(run, dt, geometry, emit) {
   run.world.projectiles = surviving;
 }
 
-module.exports = { instantHits, aimPreview, weaponStats, canReachTarget, applyDamage, fireWeapon, stepProjectiles };
+module.exports = { bossDamage, instantHits, aimPreview, weaponStats, canReachTarget, applyDamage, fireWeapon, stepProjectiles };

@@ -4,6 +4,7 @@ const { ENEMIES, BATTLE, bossPlates } = require('../../content/vehicles.js');
 const { updatePlayer } = require('./vehicles.js');
 const { fireWeapon, stepProjectiles } = require('./weapons.js');
 const { stepEmplacements } = require('./emplacements.js');
+const { assignRoles } = require('./tactics.js');
 const { stepEnemy } = require('./targets.js');
 const { stepBoss, pauseBoss } = require('./boss.js');
 const { stepMines } = require('./defenses.js');
@@ -12,13 +13,19 @@ const { callForSapper, resolveCalls, stepSapper, releaseSupport } = require('./s
 function updateTimers(run, dt) {
   run.world.time += dt;
   for (const actor of [run.world.player, run.world.base, ...run.world.enemies, ...run.world.emplacements]) actor.cooldown = Math.max(0, (actor.cooldown || 0) - dt);
+  for (const enemy of run.world.enemies) {
+    if (!enemy.recentHits) continue;
+    for (const [id, hit] of Object.entries(enemy.recentHits)) {
+      if (run.world.time - hit.at > 2) delete enemy.recentHits[id];
+    }
+  }
   for (const effect of run.world.effects) effect.ttl -= dt;
   run.world.effects = run.world.effects.filter(effect => effect.ttl > 0);
 }
 
 // Speed through the short approach, in map units per second.
 const ENTRY_SPEED = 4;
-function beginEntry(run, enemy, item, geometry) {
+function beginEntry(run, enemy, item, geometry, due) {
   const gate = geometry.arena?.gates?.[item.lane];
   if (!gate) return geometry.positionFree(run, enemy, enemy.x, enemy.y);
   const axis = item.lane === 'north' ? 'y' : 'x';
@@ -27,7 +34,8 @@ function beginEntry(run, enemy, item, geometry) {
   const edge = sign < 0 ? geometry.arena.width : 0;
   const lip = edge + sign * enemy.r;
   const halfWidth = (across === 'x' ? gate.w : gate.h) / 2;
-  const waiting = run.world.waveTime - item.at < 1;
+  const closeOrder = item.after && item.columnId;
+  const waiting = run.world.waveTime - due < (closeOrder ? .35 : 1);
   const slots = waiting ? [gate[across]] : geometry.entrySlots(run, enemy, axis, lip, gate[across], halfWidth);
 
   // Reserve only the first whole footprint, never the road in front of it.
@@ -36,7 +44,7 @@ function beginEntry(run, enemy, item, geometry) {
     enemy[across] = slot;
     enemy[axis] = lip;
     if (!geometry.positionFree(run, enemy, enemy.x, enemy.y)) continue;
-    if (waiting && !geometry.segmentFree(run, enemy, enemy, {...enemy, [axis]:gate[axis]})) continue;
+    if (waiting && !closeOrder && !geometry.segmentFree(run, enemy, enemy, {...enemy, [axis]:gate[axis]})) continue;
     enemy[axis] = edge - sign * enemy.r;
     enemy.entry = {axis, sign, lip, end:gate[axis]};
     return true;
@@ -75,6 +83,19 @@ function driveIn(run, enemy, dt, geometry, emit) {
   }
 }
 
+function entryDue(world, item, geometry) {
+  if (!item.after) return item.at;
+  // A blocked predecessor delays its followers too. Death is different from
+  // a missed slot: wait briefly for another living guard, then risk the gap.
+  if (item.precededAt == null) return Infinity;
+  const due = Math.max(item.at, item.precededAt + .5);
+  if (item.id !== item.columnId) return due;
+  const gate = geometry.spawn(item.lane);
+  const covered = world.enemies.some(e => e.columnId === item.id && e.alive && e.hp > 0 &&
+    (e.entry || Math.hypot(e.x-gate.x,e.y-gate.y) <= 4));
+  return covered ? due : due + .85;
+}
+
 function spawnDue(run, geometry, emit) {
   const pending = [];
   for (const item of run.world.queue) {
@@ -85,18 +106,24 @@ function spawnDue(run, geometry, emit) {
       // Count from real entry, not scheduled entry, even if the boss gate was blocked.
       if (item.escort.index===0) item.at=boss.enteredAt+(item.escort.firstDelay??item.escort.interval);
     }
-    if (item.at > run.world.waveTime + 1e-8) { pending.push(item); continue; }
+    const due = entryDue(run.world, item, geometry);
+    if (due > run.world.waveTime + 1e-8) { pending.push(item); continue; }
     const spec = ENEMIES[item.type], spot = geometry.spawn(item.lane);
     const heading = ({ west: 0, east: Math.PI, north: Math.PI / 2 })[item.lane];
     const enemy = { id: item.id, kind: 'enemy', side: 'enemy', type: item.type, weaponType: item.weaponType || spec.weaponType, carrier: !!item.carrier, ...spot, r: spec.r, hp: spec.maxHp, maxHp: spec.maxHp, speed: spec.speed, alive: true, angle: heading, bodyAngle: heading, cooldown: .8, stuckTime: 0 };
-    if (!beginEntry(run, enemy, item, geometry)) { pending.push(item); continue; }
+    if (!beginEntry(run, enemy, item, geometry, due)) { pending.push(item); continue; }
     enemy.entryLane=item.lane;
+    enemy.enteredAt=run.world.waveTime;
+    enemy.groupId=item.groupId;
+    enemy.columnId=item.columnId;
+    const follower=run.world.queue.find(q=>q.after===item.id);
+    if (follower) follower.precededAt=enemy.enteredAt;
     if (item.type==='sapper') enemy.fields=item.fields;
     if (item.type === 'boss') {
-      Object.assign(enemy,{enteredAt:run.world.waveTime,cooldown:3.2,plates:bossPlates()});
+      Object.assign(enemy,{cooldown:3.2,plates:bossPlates()});
     }
     run.world.enemies.push(enemy);
-    emit('enemy-spawned', { enemyId: enemy.id, enemyType: enemy.type, weaponType: enemy.weaponType, carrier: enemy.carrier, lane: item.lane, x: enemy.x, y: enemy.y });
+    emit('enemy-spawned', { waveTime:enemy.enteredAt, groupId:item.groupId, columnId:item.columnId, enemyId: enemy.id, enemyType: enemy.type, weaponType: enemy.weaponType, carrier: enemy.carrier, lane: item.lane, x: enemy.x, y: enemy.y });
     if (item.escort) {
       const {types,interval}=item.escort, index=item.escort.index+1;
       pending.push({...item,id:`${run.id}:${run.wave}:${item.groupId}:${index}`,type:types[index%types.length],
@@ -141,13 +168,14 @@ function stepBattle(run, dt, input, geometry, emit) {
   if (!run.world.bossDefeated) stepEmplacements(run, dt, geometry, emit);
   // New arrivals must move onto the board before they can be targeted.
   if (!run.world.bossDefeated) spawnDue(run, geometry, emit);
+  assignRoles(run.world);
   for (const enemy of run.world.enemies.slice()) {
     if (!enemy.alive || enemy.hp <= 0 || run.world.bossDefeated) continue;
     const previous = { x: enemy.x, y: enemy.y };
     if (enemy.entry && enemy.bossPhase !== 'pause') driveIn(run, enemy, dt, geometry, emit);
     else if (enemy.type === 'boss') stepBoss(run, enemy, dt, geometry, emit);
     else if (enemy.type === 'sapper') stepSapper(run,enemy,dt,geometry,emit);
-    else if (callForSapper(run,enemy,dt,geometry,emit)) continue;
+    else if (!enemy.sprint && !enemy.breach && callForSapper(run,enemy,dt,geometry,emit)) continue;
     else { stepEnemy(run, enemy, dt, geometry, emit); stepMines(run, enemy, previous, geometry, emit); }
   }
   stepProjectiles(run, dt, geometry, emit);

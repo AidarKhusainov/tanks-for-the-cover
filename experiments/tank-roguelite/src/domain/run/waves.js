@@ -33,7 +33,14 @@ function formations(wave,pattern){
  const groups=alternate[wave]?ALTERNATE_WAVES[wave]:WAVES[wave-1];
  const placed=groups.map(g=>place(g,pattern.lanes[wave-1]));
  const escort=placed.find(g=>g.whileBossAlive);
- if(escort)escort.firstDelay=escort.start-placed.find(g=>g.id==='boss').start;
+ if(escort){
+  const boss=placed.find(g=>g.id==='boss');
+  // Move the first escort to the boss gate. The loop continues with the next unit.
+  const first=escort.types.shift();
+  escort.types.push(first);
+  escort.firstDelay=escort.start-boss.start;
+  placed.push({id:'vanguard',lane:boss.lane,start:boss.start-.6,interval:0,types:[first]});
+ }
  return placed;
 }
 function scoutChoices(run,pattern=layout(run.seed)){
@@ -58,7 +65,7 @@ function warning(wave,pattern){
  if(wave===8){
   const [boss,escort]=formations(8,pattern);
   const first=escort.firstDelay===escort.interval?'':` через ${escort.firstDelay} с после выхода босса, затем`;
-  return `Сверхтяж — ${side[boss.lane]}. Сопровождение — ${side[escort.lane]},${first} каждые ${escort.interval} с, пока жив сверхтяж.`;
+  return `Авангард и Сверхтяж — ${side[boss.lane]}. Сопровождение — ${side[escort.lane]},${first} каждые ${escort.interval} с, пока жив сверхтяж.`;
  }
  return '';
 }
@@ -69,9 +76,22 @@ function planWave(run){
  if(selected)groups.push({...selected,id:'scout-'+selected.id});
  // A repeating group only needs one pending spawn, including when a gate is blocked.
  const queue=groups.flatMap(g=>(g.whileBossAlive?g.types.slice(0,1):g.types).map((entry,i)=>{const [type,weaponType='cannon']=entry.split(':');return{
-  id:`${run.id}:${run.wave}:${g.id}:${i}`,groupId:g.id,at:g.start+i*g.interval,lane:g.lane,type,weaponType,carrier:entry.includes(':'),
+  id:`${run.id}:${run.wave}:${g.id}:${i}`,groupId:g.id,at:g.start+(g.offsets?.[i]??i*g.interval),lane:g.lane,type,weaponType,carrier:entry.includes(':'),
   ...(g.whileBossAlive?{escort:{firstDelay:g.firstDelay,interval:g.interval,types:g.types,index:0}}:{})
  };})).sort((a,b)=>a.at-b.at||a.id.localeCompare(b.id));
+ // The lane connects the split rosters of waves 2 and 8. Track actual
+ // departures separately from the immutable scheduled times in the journal.
+ const lastByLane=new Map();
+ for(const item of queue){
+  const previous=lastByLane.get(item.lane);
+  if(previous)item.after=previous.id;
+  lastByLane.set(item.lane,item);
+  if(item.type==='heavy'||item.type==='boss'){
+   for(const guard of queue){
+    if(guard.lane===item.lane && guard.at<=item.at)guard.columnId=item.id;
+   }
+  }
+ }
  return{wave:run.wave,groups,queue,warning:warning(run.wave,pattern)};
 }
 module.exports={planWave,scoutChoices,upgradeOrder,random};

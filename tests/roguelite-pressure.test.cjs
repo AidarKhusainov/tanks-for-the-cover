@@ -53,7 +53,7 @@ test('blocked entrances delay the first and following escorts without a backlog'
     w.enemies=w.enemies.filter(e=>e.type==='boss');
     w.base.hp=w.base.maxHp;
   }};
-  until(11.9);assert.deepEqual(events,[]);
+  until(11.9);assert.equal(events.length,1);assert.notEqual(events.shift()[0],'boss');
   until(12.1);assert.equal(events.length,1);assert.equal(events[0][0],'boss');
   until(24.9);assert.equal(events.length,2);
   assert.ok(Math.abs(events[1][1]-events[0][1]-firstDelay)<1/60);
@@ -129,7 +129,8 @@ test('a fortified Tesla HQ and five fields no longer win the introductory finale
   const boss=events.find(e=>e.type==='enemy-spawned'&&e.enemyType==='boss');
   const hits=events.filter(e=>e.type==='mine-triggered'&&e.enemyId===boss.enemyId);
   const pauses=events.filter(e=>e.type==='boss-pause'&&e.reason==='mine');
-  assert.ok(hits.length>pauses.length&&pauses.length>0);
+  assert.ok(pauses.length>0);
+  assert.ok(events.some(e=>e.type==='base-damaged'&&e.source.mountId===boss.enemyId&&e.source.weaponType==='charge'));
   assert.equal(pauses.length,new Set(hits.map(e=>e.mineId)).size);
 });
 
@@ -144,7 +145,7 @@ test('escort repeats while the boss lives, even after its first cycle, and ends 
     s.step(dt,{});
     for(const e of s.drainEvents().filter(e=>e.type==='enemy-spawned')){
       if(e.enemyType==='boss')entered=e.battleTime;
-      else escorts.push(e);
+      else if(e.groupId==='escort')escorts.push(e);
     }
     // Keep the boss alive and the gate clear so only the spawn clock is measured.
     w.enemies=w.enemies.filter(e=>e.type==='boss');

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#101724">
-<meta name="roguelite-build" content="15e95e758070">
+<meta name="roguelite-build" content="ff27f2ca4331">
 <title>Танчики — Трофейная оборона</title>
 <style>
 *{box-sizing:border-box}
@@ -720,6 +720,7 @@ const ENEMIES = {
 };
 
 const BATTLE = {
+  sprint: { warning: .6, length: 4.5, speed: 3.4, cooldown: 6 },
   sapper: { firstWave: 6, fields: 2, charges: 5, sight: 4.5, call: 2.2, delay: .2, cycle: .8, cost: 45, perLane: 1, perWave: 1 },
   respawnSeconds: 4, stuckWarningSeconds: 1.5, clearanceDelay: 2.5,
   breachWarningSeconds: .9, breachDamage: 65, breachPauseSeconds: .75,
@@ -778,18 +779,18 @@ const escort={id:'escort',lane:'east',start:boss.start+escortInterval,interval:e
   types:['medium','light','light'],whileBossAlive:true};
 const WAVES=[
  [{id:'first',lane:'west',start:1,interval:1.35,types:['light','light','medium','light']}],
- // Leave the player a full duel with the carrier, then send its escort together.
- [{id:'trophy',lane:'west',start:1,interval:0,types:['heavy:flame']},
-  {id:'escort',lane:'west',start:6,interval:1.5,types:['light','medium']}],
+ // Two roster groups share the same approach.
+ [{id:'trophy',lane:'west',start:2.1,interval:0,types:['heavy:flame']},
+  {id:'escort',lane:'west',start:1,interval:.55,types:['light','medium']}],
  [{id:'main',lane:'east',start:1,interval:1.7,types:['light','medium','light','medium']},
   {id:'small',lane:'west',start:3.8,interval:2.1,types:['medium','light']}],
- [{id:'common',lane:'north',start:3,interval:4.5,types:['heavy','medium']}],
+ [{id:'common',lane:'north',start:3,interval:.6,types:['medium','heavy']}],
  // On the longer approaches, bring the patrol and late flanks in sooner.
  [{id:'breather',lane:'east',start:.5,interval:1.8,types:['medium','light','medium']},
   {id:'side',lane:'west',start:3.5,interval:0,types:['light']}],
  [{id:'common',lane:'east',start:2,interval:2,types:['medium','light']},
   {id:'pressure',lane:'north',start:3.5,interval:2.5,types:['medium','light']}],
- [{id:'pressure',lane:'north',start:.5,interval:2.2,types:['heavy','medium','light','medium']},
+ [{id:'pressure',lane:'north',start:.5,interval:2.2,types:['medium','heavy','light','medium'],offsets:[0,.55,4.4,6.6]},
   {id:'flank',lane:'east',start:2,interval:2.3,types:['medium','light']},
   {id:'rear',lane:'west',start:4,interval:2.2,types:['light','medium']}],
  [boss,escort]
@@ -798,22 +799,22 @@ const WAVES=[
 const ALTERNATE_WAVES={
  5:[{id:'side',lane:'west',start:.5,interval:1.8,types:['light','medium']},
     {id:'breather',lane:'east',start:2.5,interval:2.5,types:['medium','light']}],
- 7:[{id:'pressure',lane:'north',start:.5,interval:2,types:['heavy','light','medium','medium']},
+ 7:[{id:'pressure',lane:'north',start:.5,interval:2,types:['light','heavy','medium','medium'],offsets:[0,.55,4,6]},
     {id:'rear',lane:'west',start:2,interval:2.4,types:['medium','light']},
     {id:'flank',lane:'east',start:4,interval:2,types:['light','medium']}],
  8:[boss,{...escort,lane:'west',types:['light','light','medium']}]
 };
 const SCOUTING={
  4:[{id:'scrap',title:'Колонна снабжения',lane:'west',types:['light','light','light','light','light'],risk:'Больше быстрых целей',reward:'5 лома за лёгкие танки',start:1,interval:1.6},
-    {id:'tesla',title:'Носитель Теслы',lane:'west',types:['heavy:tesla','light'],risk:'Цепной разряд и тяжёлый корпус',reward:'Один ствол Теслы и шанс на шасси',start:1,interval:3.5}],
+    {id:'tesla',title:'Носитель Теслы',lane:'west',types:['light','heavy:tesla'],risk:'Цепной разряд и тяжёлый корпус',reward:'Один ствол Теслы и шанс на шасси',start:1,interval:.55}],
  6:[{id:'raid',title:'Короткий налёт',lane:'west',types:['light','light','light','light'],risk:'Быстрая смена фланга',reward:'4 лома за лёгкие танки',start:1,interval:1.5},
-    {id:'carrier',title:'Второй огнемёт',lane:'west',types:['heavy:flame','medium'],risk:'Своя точка может добить носителя до выбранного места',reward:'Ещё один огнемёт и шанс на вторую точку',start:1,interval:3.6}]
+    {id:'carrier',title:'Второй огнемёт',lane:'west',types:['medium','heavy:flame'],risk:'Своя точка может добить носителя до выбранного места',reward:'Ещё один огнемёт и шанс на вторую точку',start:1,interval:.55}]
 };
 const ALTERNATE_SCOUTING={
  4:[{...SCOUTING[4][0],lane:'east',interval:1.3,risk:'Пять лёгких идут плотной колонной'},
-    {...SCOUTING[4][1],types:['heavy:tesla','medium'],interval:4,risk:'За носителем идёт средний танк к штабу'}],
- 6:[{...SCOUTING[6][0],interval:1.8,risk:'Четыре лёгких танка преследуют вас'},
-    {...SCOUTING[6][1],types:['heavy:flame','light'],interval:2.5,risk:'Лёгкий танк преследует вас, пока тяж идёт к штабу'}]
+    {...SCOUTING[4][1],types:['medium','heavy:tesla'],risk:'Носителя прикрывает средний танк'}],
+ 6:[{...SCOUTING[6][0],interval:1.8,risk:'Лёгкие обходят с флангов, ведущий идёт к штабу'},
+    {...SCOUTING[6][1],types:['light','heavy:flame'],risk:'Лёгкий танк преследует вас, пока тяж идёт к штабу'}]
 };
 module.exports={WAVES,ALTERNATE_WAVES,SCOUTING,ALTERNATE_SCOUTING};
 
@@ -872,7 +873,14 @@ function formations(wave,pattern){
  const groups=alternate[wave]?ALTERNATE_WAVES[wave]:WAVES[wave-1];
  const placed=groups.map(g=>place(g,pattern.lanes[wave-1]));
  const escort=placed.find(g=>g.whileBossAlive);
- if(escort)escort.firstDelay=escort.start-placed.find(g=>g.id==='boss').start;
+ if(escort){
+  const boss=placed.find(g=>g.id==='boss');
+  // Move the first escort to the boss gate. The loop continues with the next unit.
+  const first=escort.types.shift();
+  escort.types.push(first);
+  escort.firstDelay=escort.start-boss.start;
+  placed.push({id:'vanguard',lane:boss.lane,start:boss.start-.6,interval:0,types:[first]});
+ }
  return placed;
 }
 function scoutChoices(run,pattern=layout(run.seed)){
@@ -897,7 +905,7 @@ function warning(wave,pattern){
  if(wave===8){
   const [boss,escort]=formations(8,pattern);
   const first=escort.firstDelay===escort.interval?'':` через ${escort.firstDelay} с после выхода босса, затем`;
-  return `Сверхтяж — ${side[boss.lane]}. Сопровождение — ${side[escort.lane]},${first} каждые ${escort.interval} с, пока жив сверхтяж.`;
+  return `Авангард и Сверхтяж — ${side[boss.lane]}. Сопровождение — ${side[escort.lane]},${first} каждые ${escort.interval} с, пока жив сверхтяж.`;
  }
  return '';
 }
@@ -908,9 +916,22 @@ function planWave(run){
  if(selected)groups.push({...selected,id:'scout-'+selected.id});
  // A repeating group only needs one pending spawn, including when a gate is blocked.
  const queue=groups.flatMap(g=>(g.whileBossAlive?g.types.slice(0,1):g.types).map((entry,i)=>{const [type,weaponType='cannon']=entry.split(':');return{
-  id:`${run.id}:${run.wave}:${g.id}:${i}`,groupId:g.id,at:g.start+i*g.interval,lane:g.lane,type,weaponType,carrier:entry.includes(':'),
+  id:`${run.id}:${run.wave}:${g.id}:${i}`,groupId:g.id,at:g.start+(g.offsets?.[i]??i*g.interval),lane:g.lane,type,weaponType,carrier:entry.includes(':'),
   ...(g.whileBossAlive?{escort:{firstDelay:g.firstDelay,interval:g.interval,types:g.types,index:0}}:{})
  };})).sort((a,b)=>a.at-b.at||a.id.localeCompare(b.id));
+ // The lane connects the split rosters of waves 2 and 8. Track actual
+ // departures separately from the immutable scheduled times in the journal.
+ const lastByLane=new Map();
+ for(const item of queue){
+  const previous=lastByLane.get(item.lane);
+  if(previous)item.after=previous.id;
+  lastByLane.set(item.lane,item);
+  if(item.type==='heavy'||item.type==='boss'){
+   for(const guard of queue){
+    if(guard.lane===item.lane && guard.at<=item.at)guard.columnId=item.id;
+   }
+  }
+ }
  return{wave:run.wave,groups,queue,warning:warning(run.wave,pattern)};
 }
 module.exports={planWave,scoutChoices,upgradeOrder,random};
@@ -1385,7 +1406,12 @@ function applyDamage(run, target, damage, source, geometry, emit) {
   emit('weapon-hit', { ...source, targetId: target.id, targetKind, damage: amount, x: target.x, y: target.y });
   if (source.weaponType !== 'mine') run.world.effects.push({ kind: 'hit', x: target.x, y: target.y, side: source.side, ttl: .16 });
   target.lastAttackSource = { ...source, at: run.world.time };
-  if (target.kind === 'enemy' && source.mountId === run.world.player.id) target.attackedAt = run.world.time;
+  if (target.kind === 'enemy' && source.mountId && source.weaponType !== 'mine') {
+    // All simultaneous hits must survive until the victim and its guards observe them.
+    target.recentHits ??= {};
+    target.recentHits[source.mountId] = target.lastAttackSource;
+    if (source.mountId === run.world.player.id) target.attackedAt = run.world.time;
+  }
   if (target.kind === 'base') {
     emit('base-damaged', { amount, source: { ...source } });
     if (target.hp === 0) {
@@ -1461,7 +1487,7 @@ function aimPreview(run, shooter, geometry) {
 }
 
 // The turret checks the same cone or chain as a real pulse before locking a target.
-function instantHits(run, shooter, angle, spec, geometry) {
+function instantHits(run, shooter, angle, spec, geometry, known = null) {
   const excludeIds = attackExclusions(run, shooter, spec.id);
   const hits = [];
   if (spec.id === 'flame') {
@@ -1474,8 +1500,13 @@ function instantHits(run, shooter, angle, spec, geometry) {
       hits.push({ target: first.object, damage: spec.damage });
       const visited = new Set([first.object.id]);
       let previous = first.object;
+      // A predicted jump uses only known targets. The discharge itself can
+      // still reach an unseen defender around a corner through a visible relay.
+      const targets = known || possibleTargets(run, shooter.side);
+      const hiddenPlayer = known && !known.includes(run.world.player);
+      const jumpExclusions = hiddenPlayer ? [...excludeIds, run.world.player.id] : excludeIds;
       if (previous.kind !== 'wreck') for (let hop = 1; hop < spec.jumps; hop++) {
-        const next = possibleTargets(run, shooter.side).filter(o => o.kind !== 'wreck' && !visited.has(o.id) && distance(previous, o) <= spec.jumpRange && geometry.visible(run, previous, o, { excludeIds })).sort((a, b) => distance(previous, a) - distance(previous, b) || a.id.localeCompare(b.id))[0];
+        const next = targets.filter(o => o.kind !== 'wreck' && !visited.has(o.id) && distance(previous, o) <= spec.jumpRange && geometry.visible(run, previous, o, { excludeIds: jumpExclusions })).sort((a, b) => distance(previous, a) - distance(previous, b) || a.id.localeCompare(b.id))[0];
         if (!next) break;
         hits.push({ target: next, damage: spec.damage * spec.jumpMultiplier ** hop });
         visited.add(next.id); previous = next;
@@ -1530,7 +1561,7 @@ function stepProjectiles(run, dt, geometry, emit) {
   run.world.projectiles = surviving;
 }
 
-module.exports = { instantHits, aimPreview, weaponStats, canReachTarget, applyDamage, fireWeapon, stepProjectiles };
+module.exports = { bossDamage, instantHits, aimPreview, weaponStats, canReachTarget, applyDamage, fireWeapon, stepProjectiles };
 
 },
 "domain/battle/emplacements.js":function(module,exports,require){
@@ -1624,6 +1655,7 @@ module.exports = { stepMines, segmentDistance, mineReach, canStopBoss };
 "domain/battle/evasion.js":function(module,exports,require){
 'use strict';
 
+const { recognised } = require('./tactics.js');
 const { angleDifference } = require('./vehicles.js');
 
 const EPS = 1e-8;
@@ -1681,10 +1713,11 @@ function chooseDodge(run, actor, next, speed, dt, geometry) {
   const agile = actor.type === 'light';
   // Finish the return turn before another dodge. Otherwise successive
   // long shots can reverse the tank repeatedly without letting it advance.
-  if (actor.returning) return null;
+  if (actor.returning || !recognised(run.world,actor,run.world.player.id)) return null;
   const dodgeSpeed = agile ? 3 : speed;
   for (const shot of run.world.projectiles) {
     if (shot.source.mountId !== run.world.player.id || !(shot.speed > 0) || !(shot.remaining > 0)) continue;
+    if(!geometry.visible(run,actor,shot,{excludeIds:shot.excludeIds}))continue;
     const fresh = shot.source.origin && Math.hypot(shot.x - shot.source.origin.x, shot.y - shot.source.origin.y) < EPS;
     if (fresh && !agile) continue;
     const x = actor.x - shot.x, y = actor.y - shot.y;
@@ -1745,13 +1778,270 @@ function evade(run, actor, next, speed, dt, geometry) {
 module.exports = { continueDodge, evade };
 
 },
+"domain/battle/tactics.js":function(module,exports,require){
+'use strict';
+
+const { BATTLE } = require('../../content/vehicles.js');
+const { canReachTarget, weaponStats } = require('./weapons.js');
+const { segmentDistance, mineReach } = require('./defenses.js');
+
+const distance = (a,b) => Math.hypot(a.x-b.x,a.y-b.y);
+const rank = {boss:4,heavy:3,medium:2,light:1};
+const active = e => e.alive !== false && e.hp > 0;
+const assault = e => e.type==='heavy' || e.type==='boss';
+
+function assignRoles(world) {
+  const combat=world.enemies.filter(e=>active(e) && rank[e.type]);
+  const sapper=world.enemies.find(e=>e.type==='sapper' && active(e) && !e.entry &&
+    e.fields?.some(id=>world.mines.some(m=>m.id===id && m.charges)));
+  const strongest=group=>group.reduce((a,b)=>!a || rank[a.type]<rank[b.type]?b:a,null);
+  for(const unit of combat){
+    const peers=combat.filter(e=>e.entryLane===unit.entryLane);
+    // Keep a breakthrough vehicle as the formation anchor. During a call,
+    // entry or recovery, delegate pressure to a mobile vehicle on this route.
+    let lead=strongest(peers);
+    const driver=strongest(peers.filter(e=>!e.radio && !e.entry && e.bossPhase!=='pause')) || lead;
+    if(unit.type==='medium' && !assault(lead)){
+      const nearby=combat.filter(e=>assault(e) && distance(e,unit)<4);
+      lead=nearby.find(e=>e.id===unit.leaderId) ||
+        nearby.sort((a,b)=>distance(unit,a)-distance(unit,b))[0] || lead;
+    }
+    unit.leaderId=lead.id;
+    unit.onPoint=unit===driver && (peers.length>1 || !!unit.groupId);
+    unit.wing=peers.filter(e=>e.type===unit.type).indexOf(unit)%2 ? -1 : 1;
+  }
+  // Prefer one spare medium near the sapper and keep that assignment stable.
+  const available=sapper && combat.filter(e=>!e.onPoint && !e.entry && !e.radio && !assault(e) &&
+    e.entryLane===sapper.entryLane && distance(e,sapper)<=4);
+  const helper=sapper && (available.find(e=>e.supportId===sapper.id) ||
+    available.sort((a,b)=>rank[b.type]-rank[a.type] || distance(a,sapper)-distance(b,sapper))[0]);
+  for(const unit of combat)unit.supportId=unit===helper?sapper.id:null;
+}
+
+const reaction=.35;
+function recognised(world,unit,id){
+  const memory=unit.contacts?.[id];
+  return !!memory && world.time-memory.since+1e-8>=reaction && world.time-memory.at<=2;
+}
+
+// One clock per observed source. Two shooters cannot reset each other's
+// reaction delays. A contact never gives the gun coordinates behind cover.
+function observe(run,unit,geometry) {
+  const {time,player,base,emplacements,projectiles,enemies}=run.world;
+  const contacts=unit.contacts??={};
+  for(const id of Object.keys(contacts))if(time-contacts[id].at>2)delete contacts[id];
+  const protectedUnits=enemies.filter(e=>active(e) && (e===unit || e.id===unit.supportId ||
+    (e.id===unit.leaderId && distance(unit,e)<=4)));
+  function notice(id,weapon,at,victim){
+    if(!id || weapon==='mine' || time-at>2 || contacts[id]?.at>=at)return;
+    contacts[id]={id,weapon,at,victim,since:contacts[id]?.since??time};
+  }
+  for(const ally of protectedUnits){
+    const hits=ally.recentHits ? Object.values(ally.recentHits) : [ally.lastAttackSource];
+    for(const hit of hits)if(hit)notice(hit.mountId,hit.weaponType,hit.at??time,ally.id);
+  }
+  for(const p of projectiles){
+    if(p.source.side!=='player' || distance(p,unit)>8 || !geometry.visible(run,unit,p,{excludeIds:p.excludeIds}))continue;
+    const end={x:p.x+p.dx*p.remaining,y:p.y+p.dy*p.remaining};
+    const victim=protectedUnits.find(e=>segmentDistance(p,end,e)<e.r+.2);
+    if(victim)notice(p.source.mountId,p.source.weaponType,time,victim.id);
+  }
+  const sources=[player,base,...emplacements];
+  for(const point of emplacements){
+    if(point.kind==='point' && time-point.lastFiredAt<=.1 && distance(unit,point)<=10 &&
+        geometry.visible(run,unit,point))notice(point.id,run.weapons[point.weaponId]?.type,point.lastFiredAt);
+  }
+  const known=Object.values(contacts).filter(m=>recognised(run.world,unit,m.id));
+  known.sort((a,b)=>Number(b.victim===unit.supportId)-Number(a.victim===unit.supportId) || b.at-a.at);
+  unit.contact=null;
+  for(const memory of known){
+    const source=sources.find(s=>s.id===memory.id && active(s));
+    if(!source || distance(unit,source)>10 || !geometry.visible(run,unit,source))continue;
+    unit.contact=memory;
+    return source;
+  }
+  return null;
+}
+
+function offset(from, to, along, lateral) {
+  const d=distance(from,to)||1, x=(to.x-from.x)/d, y=(to.y-from.y)/d;
+  return {x:from.x+x*along-y*lateral,y:from.y+y*along+x*lateral};
+}
+
+function visibleMines(run,actor,geometry) {
+  return run.world.mines.filter(m=>m.charges && distance(actor,m)<=BATTLE.sapper.sight &&
+    geometry.visible(run,actor,m));
+}
+
+function safe(run,actor,to,geometry,mines) {
+  return geometry.segmentFree(run,actor,actor,to) &&
+    !mines.some(m=>segmentDistance(actor,to,m)<=mineReach(m,actor));
+}
+
+// Step out of the leader's barrel or charge path, even if the threat remains.
+// A guard can screen a shot with its real hull, never with a damage modifier.
+function formationMove(run,unit,lead,threat,geometry) {
+  const sapper=run.world.enemies.find(e=>e.id===unit.supportId && active(e));
+  if(!lead || unit===lead || (!sapper && (!assault(lead) || lead.entry || distance(lead,unit)>4)))return null;
+  const {base}=run.world;
+  const lane=lead.sprint?.end || (['warning','charge'].includes(lead.bossPhase) && lead.chargeEnd);
+  const reach=weaponStats(run,lead).range;
+  const target=lane || (distance(lead,base)<=reach+1 && geometry.visible(run,lead,base,{excludeIds:[unit.id]}) && base) ||
+    (threat && (distance(lead,threat)<=reach || sprintEnd(run,lead,threat,geometry,[unit.id])) && threat);
+  const spacing=unit.r+lead.r+.18;
+  if(target && segmentDistance(lead,target,unit)<spacing){
+    const across=offset(lead,target,0,1);
+    const side=(unit.x-lead.x)*(across.x-lead.x)+(unit.y-lead.y)*(across.y-lead.y)>=0?1:-1;
+    for(const sign of [side,-side]){
+      const pos=offset(unit,{x:unit.x+target.x-lead.x,y:unit.y+target.y-lead.y},0,.85*sign);
+      if(safe(run,unit,pos,geometry,visibleMines(run,unit,geometry)))return {pos,intent:'clear'};
+    }
+  }
+  // A committed ram or sprint takes priority over stepping into a line of fire.
+  if(lane || unit.onPoint)return null;
+  if(sapper && threat && unit.contact.victim===sapper.id){
+    if(unit.contact.weapon==='cannon' && distance(sapper,threat)>2 &&
+        geometry.visible(run,sapper,threat,{excludeIds:[unit.id]})){
+      const pos=offset(sapper,threat,1.55,0);
+      if(safe(run,unit,pos,geometry,visibleMines(run,unit,geometry)))return {pos,intent:'screen'};
+    }
+    // Suppress without bunching up on the roller or following a retreating player.
+    if(canReachTarget(run,unit,threat,geometry))return {pos:unit,intent:'support'};
+  }
+  if(!assault(lead) || unit.type!=='medium')return null;
+  if(threat && ['flame','tesla'].includes(unit.contact.weapon) && distance(lead,unit)<3.2){
+    // Leave the line on the side we already occupy, within support distance.
+    const away=offset(lead,unit,3.3,0);
+    const pos=offset(away,base,.65,0);
+    if(distance(pos,lead)>distance(unit,lead) && safe(run,unit,pos,geometry,visibleMines(run,unit,geometry)))
+      return {pos,intent:'spread'};
+  }
+  if(target) return null;
+  if(threat && unit.contact.weapon==='cannon' && distance(lead,threat)>2 &&
+      geometry.visible(run,lead,threat,{excludeIds:[unit.id]})){
+    const pos=offset(lead,threat,1.65,0);
+    if(safe(run,unit,pos,geometry,visibleMines(run,unit,geometry)))return {pos,intent:'screen'};
+  }
+  if(distance(unit,lead)>2.35 && distance(unit,base)<distance(lead,base)){
+    const pos=offset(lead,base,1.8,unit.wing);
+    if(safe(run,unit,pos,geometry,visibleMines(run,unit,geometry)))return {pos,intent:'guard'};
+  }
+  return null;
+}
+
+// Bound local detours. Prefer breaking line of sight against a cannon and
+// increasing separation against a cone/chain. Always retain forward progress.
+function approach(run,unit,next,threat,geometry) {
+  const {time,enemies}=run.world;
+  if(!next || unit.stuckTime>.5) return null;
+  if(unit.decisionUntil>time) {
+    const pos=unit.detour;
+    return pos && distance(unit,pos)>.08 && geometry.segmentFree(run,unit,unit,pos) ? pos : null;
+  }
+  unit.detour=null;
+  const mines=visibleMines(run,unit,geometry);
+  const risk=pos=>mines.some(m=>segmentDistance(unit,pos,m)<=mineReach(m,unit));
+  const danger=risk(offset(unit,next,Math.min(distance(unit,next),2),0));
+  if(!danger && !threat)return null;
+  // Give an already moving hull a chance to dodge a visible round before
+  // committing to a slower change of route. Mines take precedence.
+  if(!danger && unit.contact.weapon==='cannon' &&
+      (time-unit.contact.since<.45 || run.world.projectiles.some(p=>p.source.mountId===threat.id &&
+        geometry.visible(run,unit,p,{excludeIds:p.excludeIds}))))return null;
+  unit.decisionUntil=time+.7;
+  const weapon=threat && unit.contact.weapon;
+  const peers=enemies.filter(e=>e!==unit && active(e) && distance(e,unit)<4);
+  function score(pos) {
+    if(risk(pos))return -100;
+    if(!threat)return 0;
+    const d=distance(threat,pos);
+    if(weapon==='tesla'||weapon==='flame'){
+      const gap=Math.min(3.3,...peers.map(e=>distance(pos,e)));
+      return gap+(weapon==='flame'?Math.min(d,4):0);
+    }
+    const cover=geometry.visible(run,threat,pos,{excludeIds:[unit.id]})?0:4;
+    return cover+Math.min(1.3,segmentDistance(threat,unit,pos));
+  }
+  let best=danger?-100:score(offset(unit,next,1,0))+.12;
+  for(const side of [unit.wing,-unit.wing])for(const shift of [1,1.65]){
+    const pos=offset(unit,next,1.25,side*shift);
+    if(!geometry.segmentFree(run,unit,unit,pos))continue;
+    const value=score(pos);
+    if(value>best){best=value;unit.detour=pos;}
+  }
+  return unit.detour;
+}
+
+// A minimum firing distance is not a reason to stop in the flame cone.
+// Reach the near side of the safe arc without backing through the column.
+function flameFlank(run,unit,geometry) {
+  const {origin,lastSeen}=unit.pressure;
+  const mines=visibleMines(run,unit,geometry);
+  for(const side of [unit.wing,-unit.wing]){
+    for(const angle of [.85,1.2,.55]){
+      const pos=offset(lastSeen,origin,4.1*Math.cos(angle),-side*4.1*Math.sin(angle));
+      if(distance(origin,pos)<=4 && safe(run,unit,pos,geometry,mines))return pos;
+    }
+  }
+  return null;
+}
+
+function sprintEnd(run,unit,threat,geometry,ignore=[]) {
+  const {time,base}=run.world, s=BATTLE.sprint;
+  if(unit.weaponType!=='flame' || !threat || time<unit.sprintReady || unit.speed===0) return false;
+  const range=weaponStats(run,unit).range, gap=distance(unit,threat);
+  if(gap<=range || gap>range+s.length || canReachTarget(run,unit,base,geometry))return false;
+  const end=offset(unit,threat,Math.min(s.length,gap-1.6),0);
+  if(distance(base,end)>distance(base,unit)+.5 || !geometry.segmentFree(run,unit,unit,end,ignore))return false;
+  if(visibleMines(run,unit,geometry).some(m=>segmentDistance(unit,end,m)<=mineReach(m,unit)))return false;
+  return end;
+}
+
+function startSprint(run,unit,threat,geometry,emit) {
+  const end=sprintEnd(run,unit,threat,geometry), s=BATTLE.sprint;
+  if(!end)return false;
+  unit.sprint={start:{x:unit.x,y:unit.y},end,left:s.warning};
+  unit.driveSpeed=0;
+  unit.intent='sprint';
+  emit('sprint-warning',{enemyId:unit.id,x:unit.x,y:unit.y,endX:end.x,endY:end.y,seconds:s.warning});
+  return true;
+}
+
+function driveSprint(run,unit,dt,geometry) {
+  const {end}=unit.sprint;
+  unit.bodyAngle=Math.atan2(end.y-unit.y,end.x-unit.x);
+  if(unit.sprint.left>0){
+    unit.sprint.left=Math.max(0,unit.sprint.left-dt);
+    return;
+  }
+  const travel=BATTLE.sprint.speed*dt, gap=distance(unit,end);
+  const pos=offset(unit,end,Math.min(travel,gap),0);
+  const free=geometry.segmentFree(run,unit,unit,pos);
+  if(free){
+    Object.assign(unit,pos);
+    unit.trackDistance=(unit.trackDistance||0)+Math.min(travel,gap);
+  }
+  unit.driveSpeed=free?BATTLE.sprint.speed:0;
+  if(!free || gap<=travel){
+    unit.sprint=null;
+    unit.sprintReady=run.world.time+BATTLE.sprint.cooldown;
+    unit.routeCache=null;
+    unit.driveSpeed=0;
+  }
+}
+
+module.exports={recognised,visibleMines,assignRoles,observe,formationMove,approach,flameFlank,startSprint,driveSprint,offset};
+
+},
 "domain/battle/targets.js":function(module,exports,require){
 'use strict';
 
+const { WEAPONS } = require('../../content/weapons.js');
 const { BATTLE, ENEMIES } = require('../../content/vehicles.js');
-const { weaponStats, canReachTarget, fireWeapon, applyDamage } = require('./weapons.js');
+const { weaponStats, canReachTarget, fireWeapon, applyDamage, instantHits, bossDamage } = require('./weapons.js');
 const { angleDifference } = require('./vehicles.js');
 
+const { recognised, observe, formationMove, approach, flameFlank, startSprint, driveSprint, offset } = require('./tactics.js');
 const { continueDodge, evade } = require('./evasion.js');
 
 const EPS = 1e-8;
@@ -1794,7 +2084,18 @@ function blockingObject(run, actor, goal, geometry) {
 function directBreachTarget(run, enemy, goal, geometry) {
   if (enemy.type !== 'heavy') return null;
   const hit = geometry.raycast(run, enemy, goal, { excludeIds: [run.world.player.id, ...run.world.enemies.map(e => e.id)] });
-  return hit && ['wreck', 'barricade'].includes(hit.kind) ? hit.object : null;
+  if (!hit || !['wreck', 'barricade'].includes(hit.kind)) return null;
+  const block=hit.object;
+  const bypass=cachedPath(run,enemy,goal,geometry);
+  if(!bypass)return block;
+  const path=cachedPath(run,enemy,block,geometry);
+  if(!path)return null;
+  const length=points=>points.reduce((d,p,i)=>d+distance(i?points[i-1]:enemy,p),0);
+  const hits=Math.ceil(block.hp/BATTLE.breachDamage);
+  const cost=hits*BATTLE.breachWarningSeconds+(hits-1)*BATTLE.breachPauseSeconds;
+  const extra=length(bypass)-length(path)-Math.max(0,distance(block,goal)-radius(goal)-radius(block)-enemy.r);
+  // A short swerve beats several hammer blows. Favour a single breach on close calls.
+  return extra/ENEMIES.heavy.speed+.65 >= cost ? block : null;
 }
 
 function blockingPlayer(run, enemy, route, geometry) {
@@ -1818,6 +2119,10 @@ function breakPursuit(run, enemy) {
 function updatePursuit(run, enemy, dt, geometry) {
   const { player, time } = run.world;
   if (enemy.type !== 'light' || time < enemy.returnUntil) return;
+  if (enemy.onPoint || enemy.supportId) {
+    if (enemy.pressure) breakPursuit(run, enemy);
+    return;
+  }
   const visible = player.alive && distance(enemy, player) <= 7 && geometry.visible(run, enemy, player);
   if (!enemy.pressure && visible) {
     enemy.pressure = { origin: { x: enemy.x, y: enemy.y }, elapsed: 0, blocked: 0 };
@@ -1834,11 +2139,21 @@ function updatePursuit(run, enemy, dt, geometry) {
       distance(enemy, chase.origin) >= 4 - EPS || chase.blocked >= .4 - EPS) breakPursuit(run, enemy);
 }
 
-function chaseDestination(enemy) {
+function chaseDestination(run,enemy,geometry) {
   const { lastSeen, origin } = enemy.pressure;
   const d = distance(enemy, lastSeen);
-  if (d <= 2 + EPS) return null;
-  const fraction = Math.min(d - 2, 4 - distance(enemy, origin)) / d;
+  if (enemy.contact?.id===run.world.player.id) enemy.pressure.weapon=enemy.contact.weapon;
+  const flame=enemy.pressure.weapon==='flame';
+  const standoff=flame ? 4.1 : 2;
+  if (flame && !enemy.pressure.unseen && d<standoff-EPS) return flameFlank(run,enemy,geometry);
+  if (d <= standoff + EPS) return null;
+  if (enemy.leaderId!==enemy.id && !enemy.pressure.unseen) {
+    for(const side of [enemy.wing,-enemy.wing]){
+      const flank=offset(origin,lastSeen,Math.max(1,distance(origin,lastSeen)-standoff),side*2);
+      if(geometry.segmentFree(run,enemy,enemy,flank))return flank;
+    }
+  }
+  const fraction = Math.min(d - standoff, 4 - distance(enemy, origin)) / d;
   return { x: enemy.x + (lastSeen.x - enemy.x) * fraction, y: enemy.y + (lastSeen.y - enemy.y) * fraction };
 }
 
@@ -1883,18 +2198,100 @@ function incomingDamage(run, from, to, geometry) {
   return damage;
 }
 
+// Count only impacts currently unobstructed and due before our next hit.
+// Do not credit a round intercepted by another hull, or fire after a sure kill.
+function decisiveShot(run, enemy, aim, geometry, spec, damage=spec.damage) {
+  if(!aim) return false;
+  const {base}=run.world;
+  const turn=ENEMIES[enemy.type].turretTurnRate;
+  const delta=Math.abs(angleDifference(enemy.angle,Math.atan2(aim.y-enemy.y,aim.x-enemy.x)));
+  const ready=Math.max(enemy.cooldown,turn?Math.max(0,delta-(spec.coneAngle||0)/2)/turn:0) +
+    (enemy.type==='boss'?BATTLE.boss.lockSeconds:0);
+  const flight=spec.speed?distanceToBase(enemy,base)/spec.speed:0;
+  return decisiveHit(run,enemy,geometry,damage,ready,ready+flight);
+}
+
+function decisiveHit(run,enemy,geometry,damage,ready,arrival) {
+  const {base,projectiles}=run.world;
+  let hp=base.hp, own=enemy.hp, armour;
+  for(const p of projectiles){
+    const end={x:p.x+p.dx*p.remaining,y:p.y+p.dy*p.remaining};
+    const hit=geometry.raycast(run,p,end,{excludeIds:p.excludeIds});
+    if(!hit || (p.source.side==='player' && !geometry.visible(run,enemy,p,{excludeIds:p.excludeIds})))continue;
+    const eta=hit.t*p.remaining/p.speed;
+    if(hit.object===enemy && p.source.side==='player' && eta<ready){
+      if(enemy.type==='boss'){
+        // Simulate all pending impacts against the same disposable plates.
+        // Never consume real armour, flash the UI or emit a break during aiming.
+        armour??={...enemy,plates:enemy.plates && {...enemy.plates},plateHitAt:{}};
+        own-=bossDamage(armour,p.damage,p.source,run.world.time+eta,()=>{});
+      }else own-=p.damage;
+    }
+    if(hit.object===base && p.source.side==='enemy' && eta<=arrival) hp-=p.damage;
+  }
+  return own>EPS && hp>EPS && hp<=damage+EPS;
+}
+
+// Evaluate actual weapon hits, including intervening hulls, nearest jumps and
+// partial damage. Midpoints cover pairs which neither centre ray can cover.
+function pulseAim(run,enemy,geometry,spec,aim,goal){
+  const {player,base,emplacements}=run.world;
+  const visible=[player,...emplacements].filter(o=>o.hp>0 && o.alive!==false &&
+    geometry.visible(run,enemy,o));
+  const candidates=visible.filter(o=>distance(enemy,o)<=spec.range+radius(o));
+  const known=spec.id==='tesla'?[base,...visible]:null;
+  if(aim)candidates.push(aim);
+  const angles=candidates.map(o=>Math.atan2(o.y-enemy.y,o.x-enemy.x));
+  if(spec.id==='flame'){
+    for(const [i,a] of angles.slice().entries())for(const b of angles.slice(0,i)){
+      const diff=angleDifference(a,b);
+      if(Math.abs(diff)<=spec.coneAngle)angles.push(a+diff/2);
+    }
+  }
+  let best=null;
+  for(const angle of angles){
+    const point={x:enemy.x+Math.cos(angle),y:enemy.y+Math.sin(angle)};
+    const hits=instantHits(run,enemy,angle,spec,geometry,known);
+    let score=0, decisive=false;
+    for(const {target,damage} of hits){
+      if(target===base){
+        decisive=decisiveShot(run,enemy,point,geometry,spec,damage);
+        score+=decisive?100:6;
+      }else if(target===player)score+=goal===player?8:2;
+      else if(target.kind==='point')score+=target.weaponId || target===goal?5:1;
+    }
+    if(score && (!best || score>best.score))best={point,hits,score,decisive};
+  }
+  return best;
+}
+
+function canFinishHQ(run, enemy, geometry) {
+  const spec=weaponStats(run,enemy);
+  if(!spec)return false;
+  const aim=baseAim(run,enemy,geometry,spec);
+  return decisiveShot(run,enemy,aim,geometry,spec) ||
+    (spec.id!=='cannon' && pulseAim(run,enemy,geometry,spec,aim,run.world.base)?.decisive);
+}
+
 function counterfire(run, enemy, geometry, aim, spec) {
   const { time, player, base } = run.world;
   if (!canReachTarget(run, enemy, player, geometry)) return false;
-  const incoming = incomingDamage(run, player, enemy, geometry);
-  if (incoming) enemy.attackedAt = time;
-  const recent = time - (enemy.attackedAt ?? -Infinity) <= .6 + EPS;
+  const contact=enemy.contacts?.[player.id];
+  const known=recognised(run.world,enemy,player.id);
+  if(contact && !known)return false;
+  const recent=known && time-contact.at<=.95+EPS;
   if (enemy.type !== 'heavy' || distanceToBase(enemy, base) > 7 || distanceToBase(player, base) > 7) return recent;
 
-  const gun = weaponStats(run, player);
+  // Estimate the observed weapon, without reading the player's loadout.
+  const incoming = incomingDamage(run, player, enemy, geometry);
+  const gun=WEAPONS[known?contact.weapon:'cannon'] || WEAPONS.cannon;
   const end = { x: player.x + gun.range * Math.cos(player.angle), y: player.y + gun.range * Math.sin(player.angle) };
   const linedUp = geometry.raycast(run, player, end)?.object.id === enemy.id;
-  if (linedUp) enemy.aimedAt = time;
+  if (linedUp) {
+    if(time-(enemy.aimedAt??-Infinity)>.2)enemy.aimedSince=time;
+    enemy.aimedAt=time;
+  }
+  if(!recent && time-enemy.aimedSince<.35)return false;
   if (!recent && time - (enemy.aimedAt ?? -Infinity) > .2 + EPS) return false;
   if (!aim) return true;
   // A heavy can finish a short duel against HQ if its last hit would land
@@ -1903,19 +2300,17 @@ function counterfire(run, enemy, geometry, aim, spec) {
   const hits = Math.ceil((base.hp - salvo) / spec.damage);
   const finish = hits <= 0 ? 0 : enemy.cooldown + (hits - 1) * spec.cooldown + (spec.speed ? distanceToBase(enemy, base) / spec.speed : 0);
   const needed = Math.ceil((enemy.hp - incoming) / gun.damage);
-  const death = needed <= 0 ? 0 : linedUp ? player.cooldown + (needed - 1) * gun.cooldown +
+  const death = needed <= 0 ? 0 : linedUp ? Math.max(0,gun.cooldown-(time-(enemy.attackedAt??-Infinity))) + (needed - 1) * gun.cooldown +
     (gun.speed ? (distance(player, enemy) - enemy.r) / gun.speed : 0) : Infinity;
   return !(finish <= 2.75 && finish + (enemy.intent === 'counter' ? .08 : 0) < death);
 }
 
 function threateningPoint(run, enemy, geometry) {
-  const { player, enemies, base, time, emplacements } = run.world;
+  const { player, enemies, base, emplacements } = run.world;
   let best = null;
   for (const point of emplacements) {
     if (point.kind !== 'point' || !canReachTarget(run, enemy, point, geometry)) continue;
-    const hit = enemy.lastAttackSource;
-    const retaliate = hit?.mountId === point.id && time - (hit.at ?? 0) < 3;
-    const recent = retaliate || time - (point.lastFiredAt ?? -Infinity) < 3;
+    const recent=recognised(run.world,enemy,point.id);
     const blocking = geometry.raycast(run, enemy, base, { excludeIds: [player.id, ...enemies.map(e => e.id)] })?.object.id === point.id;
     if ((blocking || recent) && (!best || distance(enemy, point) < distance(enemy, best))) best = point;
   }
@@ -1926,8 +2321,12 @@ function threateningPoint(run, enemy, geometry) {
 // after it fires and remembers a position, never a hidden live player.
 function chooseEnemyTarget(run, enemy, geometry, aim = baseAim(run, enemy, geometry, weaponStats(run, enemy))) {
   const { base, player } = run.world, spec = weaponStats(run, enemy);
-  if (aim && base.hp <= spec.damage) return base;
-  if (enemy.type === 'light') return enemy.pressure || canReachTarget(run, enemy, player, geometry) ? player : base;
+  // One driver per approach keeps its gun on any exposed HQ. The rest
+  // of the detachment can respond to the attacker independently.
+  if ((enemy.onPoint && aim) || decisiveShot(run,enemy,aim,geometry,spec)) return base;
+  if (enemy.type === 'light') {
+    return enemy.pressure || canReachTarget(run, enemy, player, geometry) ? player : base;
+  }
   if (counterfire(run, enemy, geometry, aim, spec)) return player;
   return threateningPoint(run, enemy, geometry) || base;
 }
@@ -1991,24 +2390,37 @@ function overlapsGate(enemy, geometry) {
 
 function stepEnemy(run, enemy, dt, geometry, emit) {
   if (pendingBreach(run, enemy, dt, geometry, emit)) return;
+  if (enemy.sprint) return driveSprint(run,enemy,dt,geometry);
   updatePursuit(run, enemy, dt, geometry);
   if (continueDodge(run, enemy, dt, geometry)) return;
   const { player, base, time } = run.world;
   const spec = weaponStats(run, enemy);
   const aim = baseAim(run, enemy, geometry, spec);
-  const goal = chooseEnemyTarget(run, enemy, geometry, aim);
+  const lead = run.world.enemies.find(e=>e.id===enemy.leaderId && e.alive);
+  const threat = observe(run,enemy,geometry);
+  const decisive = decisiveShot(run,enemy,aim,geometry,spec);
+  let goal = chooseEnemyTarget(run, enemy, geometry, aim);
+  const reacting=enemy.contacts[player.id] && !recognised(run.world,enemy,player.id);
+  const helper=enemy.supportId && enemy.contact?.victim===enemy.supportId;
+  if (!decisive && !enemy.onPoint && threat && (helper || (enemy.type==='medium' && lead!==enemy)) &&
+      canReachTarget(run,enemy,threat,geometry)) goal=threat;
+  const pulse=spec.id!=='cannon' && pulseAim(run,enemy,geometry,spec,aim,goal);
+  if (pulse?.decisive) goal=base;
+  if (!pulse?.decisive && startSprint(run,enemy,threat,geometry,emit)) return;
+  const formation = !decisive && !pulse?.decisive && formationMove(run,enemy,lead,threat,geometry);
   const hunting = goal === player && enemy.pressure;
   const counter = goal === player && enemy.type !== 'light';
   // Do not lock the entire column behind a counterfiring tank in a gate.
-  const passing = goal === player && !hunting && (!counter || overlapsGate(enemy, geometry));
+  const passing = (!aim && enemy.onPoint && goal!==base) ||
+    (goal===player && !hunting && (!counter || overlapsGate(enemy,geometry)));
   const closing = enemy.type === 'light' && goal === base && aim && enemy.cooldown > EPS && distanceToBase(enemy, base) > 2;
   const completingFlank = goal === base && aim && aim !== base && enemy.flank;
-  const advancing = passing || (goal === base && !aim) || closing || completingFlank;
-  const breachTarget = advancing && !passing ? directBreachTarget(run, enemy, base, geometry) : null;
+  const advancing = !decisive && !pulse?.decisive && (passing || (goal === base && !aim) || closing || completingFlank);
+  const breachTarget = advancing && (!passing || enemy.onPoint) ? directBreachTarget(run, enemy, base, geometry) : null;
   let route = advancing ? cachedPath(run, enemy, breachTarget || base, geometry) : null;
   const obstructed = advancing && !route && !breachTarget;
   const delayed = enemy.stuckTime >= BATTLE.clearanceDelay;
-  const blocker = delayed && blockingPlayer(run, enemy, route, geometry);
+  const blocker = advancing && delayed && blockingPlayer(run, enemy, route, geometry);
   let target = blocker || breachTarget || goal;
   if (!blocker && !breachTarget && advancing && (obstructed || delayed)) {
     const obstacle = blockingObject(run, enemy, base, geometry);
@@ -2031,13 +2443,19 @@ function stepEnemy(run, enemy, dt, geometry, emit) {
   const march = advancing && (!canFire || breaching || (passing && !blocker) || closing || completingFlank);
   const flank = march && target === base && !obstructed ? flankPosition(run, enemy, geometry, spec) : null;
   if (!flank) enemy.flank = null;
-  const next = hunting ? chaseDestination(enemy) : flank || (march && nextWaypoint(enemy, route));
+  let next = hunting ? chaseDestination(run,enemy,geometry) : flank || (march && nextWaypoint(enemy, route));
+  const detour = !hunting && !flank && approach(run,enemy,next,threat,geometry);
+  if (formation) next=formation.pos;
+  else if (detour) next=detour;
   enemy.intent = hunting ? 'press' : counter ? 'counter' : flank ? 'flank' : obstacle ? 'breach' :
     canFire && !march ? 'assault' : time < enemy.returnUntil ? 'return' : 'advance';
+  if(formation) enemy.intent=formation.intent;
+  else if(detour) enemy.intent='bypass';
   const speed = enemy.speed ?? ENEMIES[enemy.type].speed;
-  const steering = evade(run, enemy, next, speed, dt, geometry);
+  const steering = !decisive && !pulse?.decisive && formation?.intent!=='screen' &&
+    evade(run, enemy, next, speed, dt, geometry);
   if (!steering) {
-    const moved = next && followPath(run, enemy, hunting || flank ? [next] : route, dt, geometry, speed, hunting ? EPS : .06);
+    const moved = next && followPath(run, enemy, hunting || flank || detour || formation ? [next] : route, dt, geometry, speed, hunting ? EPS : .06);
     enemy.driveSpeed = moved ? speed : 0;
     if (hunting) enemy.pressure.blocked = next && !moved ? enemy.pressure.blocked + dt : 0;
     if (obstructed || (march && !moved)) {
@@ -2049,22 +2467,39 @@ function stepEnemy(run, enemy, dt, geometry, emit) {
     } else if (moved) { enemy.stuckTime = 0; enemy.stuckSignaled = false; }
   }
 
+  const hitsBase=pulse && pulse.hits.some(h=>h.target===base);
+  // Keep the existing clearance delay against a tank physically blocking
+  // the hull. A side shot at a separate target need not stop the march.
+  const passingPulse=enemy.carrier && march && !enemy.stuckTime && distance(enemy,player)>enemy.r+player.r+.2;
+  if(pulse && !steering && !breaching && (hitsBase || (passingPulse || canFire || threat) && (!enemy.onPoint || !aim) &&
+      !pulse.hits.some(h=>h.target===player && reacting || h.target.kind==='point' &&
+        enemy.contacts[h.target.id] && !recognised(run.world,enemy,h.target.id)))){
+    const error=turnTurret(enemy,pulse.point,dt);
+    if(error>EPS){
+      if(spec.id!=='flame')return;
+      const actual=instantHits(run,enemy,enemy.angle,spec,geometry);
+      if(!pulse.hits.every(h=>actual.some(a=>a.target===h.target)))return;
+    }
+    fireWeapon(run,enemy,{x:enemy.x+Math.cos(enemy.angle),y:enemy.y+Math.sin(enemy.angle)},geometry,emit);
+    return;
+  }
   const attack = canFire && !breaching && !flank && (!obstacle || delayed) && !steering;
-  const passingShot = !attack && march && enemy.weaponType === 'cannon' && !steering && !obstacle &&
+  const passingShot = !reacting && !attack && march && enemy.weaponType === 'cannon' && !steering && !obstacle &&
     canReachTarget(run, enemy, player, geometry);
   let facing = (target === base && aim) || target;
   if (hunting && enemy.pressure.unseen) facing = enemy.pressure.lastSeen;
   if (passingShot) facing = player;
   const error = turnTurret(enemy, facing, dt);
   if (!attack && !passingShot) return;
-  if (target === player && !passingShot && !canReachTarget(run, enemy, player, geometry)) return;
+  if (target === player && !passingShot && (reacting || !canReachTarget(run, enemy, player, geometry))) return;
   if (error > (spec.coneAngle || 0) / 2 + EPS) return;
   // Fire along the visible barrel even when only the edge of the cone reaches the target.
   const point = error ? { x: enemy.x + Math.cos(enemy.angle), y: enemy.y + Math.sin(enemy.angle) } : facing;
+  if(spec.id==='cannon' && geometry.raycast(run,enemy,point)?.kind==='enemy')return;
   fireWeapon(run, enemy, point, geometry, emit);
 }
 
-module.exports = { followPath, cachedPath, blockingObject, chooseEnemyTarget, directBreachTarget, stepEnemy };
+module.exports = { baseAim, canFinishHQ, decisiveShot, decisiveHit, threateningPoint, followPath, cachedPath, blockingObject, chooseEnemyTarget, directBreachTarget, stepEnemy };
 
 },
 "domain/battle/boss.js":function(module,exports,require){
@@ -2072,9 +2507,10 @@ module.exports = { followPath, cachedPath, blockingObject, chooseEnemyTarget, di
 
 const { BATTLE, ENEMIES } = require('../../content/vehicles.js');
 const { DEFENSES } = require('../../content/economy.js');
-const { applyDamage, fireWeapon, canReachTarget } = require('./weapons.js');
+const { applyDamage, fireWeapon, weaponStats, canReachTarget } = require('./weapons.js');
 const { angleDifference } = require('./vehicles.js');
-const { blockingObject } = require('./targets.js');
+const { baseAim, decisiveShot, decisiveHit, threateningPoint, blockingObject } = require('./targets.js');
+const { observe, visibleMines } = require('./tactics.js');
 const { stepMines, segmentDistance, mineReach, canStopBoss } = require('./defenses.js');
 
 const spec = BATTLE.boss, vehicle = ENEMIES.boss;
@@ -2114,7 +2550,10 @@ function sweep(run,boss,to,geometry,ignore=[]) {
 
 function openingBlocker(run,boss,geometry) {
   const {base,player}=run.world;
-  const {hit,end}=sweep(run,boss,base,geometry,[player.id]);
+  // Forecast the static obstacle as in the gate preview. Allies still
+  // collide during the actual drive and are shown in the live forecast.
+  const ignored=[player.id,...run.world.enemies.map(e=>e.id)];
+  const {hit,end}=sweep(run,boss,base,geometry,ignored);
   if (hit && ['barricade','wreck','point'].includes(hit.kind) && distance(boss,end)>=spec.runUp+.05)
     return {hit,end};
   return null;
@@ -2196,23 +2635,56 @@ function charge(run,boss,dt,geometry,emit) {
   } else if (to===end) pauseBoss(boss,'lane-end',emit);
 }
 
+// A clear, lethal run takes precedence over a fresh lock on the player.
+// Estimate time to contact, including hull rotation and acceleration.
+function finishingRam(run,boss,geometry) {
+  const {base,time}=run.world;
+  if(boss.bossPhase!=='move' || boss.gunLock || time<boss.nextRam ||
+      gap(boss,base)-boss.r<spec.runUp || gap(boss,base)-boss.r>spec.chargeLength)return;
+  const {hit,end}=sweep(run,boss,base,geometry);
+  const travel=distance(boss,end);
+  if(hit!==base || travel<spec.runUp || travel>=spec.chargeLength-.05)return;
+  if(visibleMines(run,boss,geometry).some(m=>canStopBoss(m,boss) &&
+      segmentDistance(boss,end,m)<=mineReach(m,boss)))return;
+  const turn=Math.abs(angleDifference(boss.bodyAngle,bearing(boss,base)))/spec.turnRate;
+  const windup=Math.max(turn,spec.warningSeconds-(boss.stage-1)*.15);
+  const arrival=windup+travel/spec.chargeSpeed+spec.chargeSpeed/(2*50);
+  if(decisiveHit(run,boss,geometry,spec.structureDamage,arrival,arrival))return arrival;
+}
+
 // The turret marks a fixed point before firing. Moving across the sightline
 // after lock-on can make it miss. Recovery and charging interrupt a lock.
 function aimGun(run,boss,dt,geometry,emit) {
   const {player,base}=run.world;
-  const disabled=['pause','charge'].includes(boss.bossPhase);
+  const disabled=['pause','charge','warning'].includes(boss.bossPhase);
   const visible=player.alive && canReachTarget(run,boss,player,geometry);
   const siege=boss.siegeTarget && [base,...run.world.emplacements,...run.world.wrecks]
     .find(o=>o.id===boss.siegeTarget && canReachTarget(run,boss,o,geometry));
-  const target=siege || (visible?player:null);
+  const aim=baseAim(run,boss,geometry,vehicle);
+  const gun=weaponStats(run,boss);
+  const finish=decisiveShot(run,boss,aim,geometry,gun);
+  const ram=finishingRam(run,boss,geometry);
+  if(ram){
+    const turnTime=aim && Math.abs(angleDifference(boss.angle,bearing(boss,aim)))/vehicle.turretTurnRate;
+    const shot=finish?Math.max(boss.cooldown,turnTime)+spec.lockSeconds+gap(boss,base)/gun.speed:Infinity;
+    if(ram<=shot){
+      boss.waypoint=null;
+      const end=point(boss,bearing(boss,base),Math.min(spec.chargeLength,distance(boss,base)));
+      beginWarning(run,boss,end,'ram',geometry,emit);
+      return true;
+    }
+  }
+  observe(run,boss,geometry);
+  const turret=threateningPoint(run,boss,geometry);
+  const direct=aim && {...aim,id:base.id,kind:'base'};
+  const target=finish?direct:siege || turret || (visible?player:null) || direct;
   if (disabled) boss.gunLock=null;
-  const aim=boss.gunLock||target||base;
-  const aligned=turn(boss,'angle',bearing(boss,aim),vehicle.turretTurnRate*dt);
-  if (!aligned || disabled || boss.cooldown>0) return;
+  const sight=boss.gunLock||target||base;
+  const aligned=turn(boss,'angle',bearing(boss,sight),vehicle.turretTurnRate*dt);
+  if (!aligned || disabled || boss.cooldown>0) {
+    return !disabled && finish && !boss.gunLock;
+  }
   if (!boss.gunLock && target) {
-    // The newly acquired lock starts counting down on the next step.
-    // A charge would cancel a later shot, so never advertise it.
-    if (boss.bossPhase==='warning' && boss.phaseTime-dt+1e-8<spec.lockSeconds) return;
     boss.gunLock={x:target.x,y:target.y,time:spec.lockSeconds,kind:target.kind};
     emit('boss-aim',{enemyId:boss.id,targetId:target.id,x:target.x,y:target.y,seconds:spec.lockSeconds});
   } else if (boss.gunLock) {
@@ -2220,6 +2692,7 @@ function aimGun(run,boss,dt,geometry,emit) {
     if (boss.gunLock.time<=1e-8) {
       fireWeapon(run,boss,boss.gunLock,geometry,emit);
       boss.cooldown-=.35*(boss.stage-1);
+      boss.nextRam=run.world.time+.45;
       boss.gunLock=null;
     }
   }
@@ -2256,11 +2729,20 @@ function steer(run,boss,dt,geometry,emit) {
   }
 }
 
-// Opening probe, crossfire, then a committed run at HQ. Never retreat on
-// every corner: a clear route must still make progress on either map.
+// Prefer a real impact over a probe, flank or detour. The turret handles the player.
 function plan(run,boss,geometry,emit) {
   const {base,player}=run.world;
   const close=gap(boss,base)-boss.r<spec.runUp+.1;
+  const direct=sweep(run,boss,base,geometry,[player.id]);
+  const travel=distance(boss,direct.end);
+  if(!close && travel>=spec.runUp && travel<spec.chargeLength-.05 &&
+      ['base','barricade','wreck','point'].includes(direct.hit?.kind)){
+    boss.stopReason=null;
+    boss.siegeTarget=null;
+    boss.probed=true;
+    const goal=direct.hit===base?'ram':'breach';
+    return beginWarning(run,boss,point(boss,bearing(boss,base),Math.min(spec.chargeLength,distance(boss,base))),goal,geometry,emit);
+  }
   if (close && (boss.intent==='corner' || boss.siegeTarget) && canReachTarget(run,boss,base,geometry)) {
     // At a bend there may be no straight run-up even after reversing.
     // Stay exposed and fire normal, interceptable shells into the opening.
@@ -2268,7 +2750,7 @@ function plan(run,boss,geometry,emit) {
     boss.retry=.45;
     return;
   }
-  const reset=close || (boss.stopReason && ['advance','hunt','flank'].includes(boss.intent) && boss.entryLane && distance(boss,base)<6) || ['base','barricade','wreck','point','player','wall','enemy'].includes(boss.stopReason);
+  const reset=close || (boss.stopReason && boss.intent==='advance' && boss.entryLane && distance(boss,base)<6) || ['base','barricade','wreck','point','player','wall','enemy'].includes(boss.stopReason);
   boss.stopReason=null;
   if (reset) {
     const end=retreat(run,boss,geometry);
@@ -2283,9 +2765,15 @@ function plan(run,boss,geometry,emit) {
     const target=[...run.world.emplacements,...run.world.wrecks].find(o=>o.id===boss.openingTarget);
     boss.openingTarget=null;
     if (target) {
+      const d=distance(boss,target), heading=bearing(boss,target);
+      if(d-target.r-boss.r>spec.chargeLength-.1){
+        // Move into reach instead of extending the telegraph or stopping just short.
+        boss.waypoint=point(boss,heading,d-target.r-boss.r-spec.chargeLength+.25);
+        boss.openingTarget=target.id;
+        return;
+      }
       boss.probed=true;
-      boss.crossfire=true;
-      return beginWarning(run,boss,{x:target.x,y:target.y},'breach',geometry,emit);
+      return beginWarning(run,boss,point(boss,heading,Math.min(d,spec.chargeLength)),'breach',geometry,emit);
     }
   }
   let goal=base, path=geometry.path(run,boss,base);
@@ -2310,41 +2798,17 @@ function plan(run,boss,geometry,emit) {
     return;
   }
   boss.siegeTarget=null;
-  const initial=boss.entryLane && !boss.probed;
+  const initial=boss.entryLane && !boss.probed && boss.stage===1;
   let target=corner?next:goal, intent=corner?'corner':'ram';
   // A clear path to an exposed edge need not be clear to the centre.
   if (!corner && next && sweep(run,boss,goal,geometry,[player.id]).hit?.id!==goal.id) {
     target=point(boss,bearing(boss,next),distance(boss,next)+.2);
   }
   let length=spec.chargeLength;
-  const hunt=boss.entryLane && boss.stage===2 && !boss.hunted &&
-    player.alive && distance(boss,player)>2.5 && distance(boss,player)<8 &&
-    geometry.visible(run,boss,player) && sweep(run,boss,player,geometry).hit===player;
   if (initial) {
     boss.probed=true;
     length=4;
     intent='advance';
-    boss.crossfire=true;
-    if (sweep(run,boss,point(boss,bearing(boss,target),length),geometry,[player.id]).hit===base) {
-      boss.waypoint=retreat(run,boss,geometry);
-      if (boss.waypoint) { boss.bossPhase='maneuver'; return; }
-    }
-  } else if (hunt) {
-    target=player;intent='hunt';boss.hunted=true;
-  } else if (boss.crossfire && goal===base && distance(boss,base)<10) {
-    boss.crossfire=false;
-    const side=boss.x<=base.x?1:-1;
-    // A barricade may close the whole side street. In that case attack
-    // the obstruction on the way across instead of repeating the same ram.
-    let breach=null;
-    for (const [dx,dy] of [[4,-3],[3,-5],[-5,-3],[0,-6],[-4,-1],[5,0],[2,-7],[4,-7]]) {
-      const flank={x:base.x+dx*side,y:base.y+dy};
-      if (distance(boss,flank)<2.5 || distance(boss,flank)>spec.chargeLength) continue;
-      const {hit,end}=sweep(run,boss,flank,geometry,[player.id]);
-      if (!hit) {target=flank;intent='flank';break;}
-      if (!breach && ['barricade','wreck','point'].includes(hit.kind) && distance(boss,end)>=spec.runUp) breach=flank;
-    }
-    if (intent!=='flank' && breach) { target=breach;intent='breach'; }
   }
   if (intent==='ram') {
     // Don't end a capped rush a few pixels short, retreat and repeat.
@@ -2355,7 +2819,6 @@ function plan(run,boss,geometry,emit) {
       boss.waypoint=point(boss,bearing(boss,target),d-length+.25);
       return;
     }
-    if (goal===base && boss.entryLane) boss.crossfire=true;
   }
   const end=point(boss,bearing(boss,target),Math.min(length,distance(boss,target)));
   beginWarning(run,boss,end,intent,geometry,emit);
@@ -2378,7 +2841,7 @@ function advanceBoss(run,boss,dt,geometry,emit) {
       if (geometry.segmentFree(run,boss,boss,end)) boss.waypoint=end;
     }
   }
-  aimGun(run,boss,dt,geometry,emit);
+  if (aimGun(run,boss,dt,geometry,emit)) return;
   if (boss.bossPhase==='charge') {
     charge(run,boss,dt,geometry,emit);
     if (boss.bossPhase==='charge') boss.threat=forecast(run,boss,geometry);
@@ -2399,6 +2862,9 @@ function advanceBoss(run,boss,dt,geometry,emit) {
     }
     return;
   }
+  // A locked shot and a ram always have separate warning windows. Let
+  // a committed shell clear the lane before the next telegraph.
+  if (boss.gunLock || run.world.time<boss.nextRam) return;
   if (boss.retry>0) {boss.retry-=dt;return;}
   if (!boss.waypoint) plan(run,boss,geometry,emit);
   if (boss.waypoint) steer(run,boss,dt,geometry,emit);
@@ -2425,7 +2891,7 @@ module.exports={stepBoss,pauseBoss,openingBlocker};
 "domain/battle/sapper.js":function(module,exports,require){
 'use strict';
 const { BATTLE } = require('../../content/vehicles.js');
-const { cachedPath, followPath } = require('./targets.js');
+const { cachedPath, followPath, canFinishHQ } = require('./targets.js');
 const { applyDamage } = require('./weapons.js');
 const { mineReach, segmentDistance } = require('./defenses.js');
 
@@ -2459,7 +2925,7 @@ function callForSapper(run, actor, dt, geometry, emit) {
   if (calls.length>=spec.perWave || calls.filter(l=>l===lane).length>=spec.perLane) return false;
   actor.scanAt=w.waveTime+.25;
   const fields=spottedFields(run,actor,geometry);
-  if (!fields.length) return false;
+  if (!fields.length || canFinishHQ(run,actor,geometry)) return false;
   // A cancelled attempt uses the slot too, so another tank cannot immediately re-call.
   calls.push(lane);
   actor.radio={left:spec.call,fields};
@@ -2497,7 +2963,12 @@ function leave(actor,emit) {
 
 function stepSapper(run,actor,dt,geometry,emit) {
   const w=run.world;
-  const mine=actor.fields.map(id=>w.mines.find(m=>m.id===id && m.charges>0)).find(Boolean);
+  const fields=actor.fields.map(id=>w.mines.find(m=>m.id===id && m.charges>0)).filter(Boolean);
+  // Only reprioritise reported fields, and finish a charge already in progress.
+  const lead=w.enemies.find(e=>e.alive && e.entryLane===actor.entryLane && e.onPoint);
+  const route=lead && fields.length>1 ? cachedPath(run,lead,w.base,geometry) : null;
+  const onRoute=mine=>route?.some((p,i)=>segmentDistance(i?route[i-1]:lead,p,mine)<=mineReach(mine,lead));
+  const mine=(actor.work && fields.find(m=>m.id===actor.fieldId)) || fields.find(onRoute) || fields[0];
   if (!mine) return leave(actor,emit);
   if (actor.fieldId!==mine.id) {
     actor.fieldId=mine.id;
@@ -2547,6 +3018,7 @@ const { ENEMIES, BATTLE, bossPlates } = require('../../content/vehicles.js');
 const { updatePlayer } = require('./vehicles.js');
 const { fireWeapon, stepProjectiles } = require('./weapons.js');
 const { stepEmplacements } = require('./emplacements.js');
+const { assignRoles } = require('./tactics.js');
 const { stepEnemy } = require('./targets.js');
 const { stepBoss, pauseBoss } = require('./boss.js');
 const { stepMines } = require('./defenses.js');
@@ -2555,13 +3027,19 @@ const { callForSapper, resolveCalls, stepSapper, releaseSupport } = require('./s
 function updateTimers(run, dt) {
   run.world.time += dt;
   for (const actor of [run.world.player, run.world.base, ...run.world.enemies, ...run.world.emplacements]) actor.cooldown = Math.max(0, (actor.cooldown || 0) - dt);
+  for (const enemy of run.world.enemies) {
+    if (!enemy.recentHits) continue;
+    for (const [id, hit] of Object.entries(enemy.recentHits)) {
+      if (run.world.time - hit.at > 2) delete enemy.recentHits[id];
+    }
+  }
   for (const effect of run.world.effects) effect.ttl -= dt;
   run.world.effects = run.world.effects.filter(effect => effect.ttl > 0);
 }
 
 // Speed through the short approach, in map units per second.
 const ENTRY_SPEED = 4;
-function beginEntry(run, enemy, item, geometry) {
+function beginEntry(run, enemy, item, geometry, due) {
   const gate = geometry.arena?.gates?.[item.lane];
   if (!gate) return geometry.positionFree(run, enemy, enemy.x, enemy.y);
   const axis = item.lane === 'north' ? 'y' : 'x';
@@ -2570,7 +3048,8 @@ function beginEntry(run, enemy, item, geometry) {
   const edge = sign < 0 ? geometry.arena.width : 0;
   const lip = edge + sign * enemy.r;
   const halfWidth = (across === 'x' ? gate.w : gate.h) / 2;
-  const waiting = run.world.waveTime - item.at < 1;
+  const closeOrder = item.after && item.columnId;
+  const waiting = run.world.waveTime - due < (closeOrder ? .35 : 1);
   const slots = waiting ? [gate[across]] : geometry.entrySlots(run, enemy, axis, lip, gate[across], halfWidth);
 
   // Reserve only the first whole footprint, never the road in front of it.
@@ -2579,7 +3058,7 @@ function beginEntry(run, enemy, item, geometry) {
     enemy[across] = slot;
     enemy[axis] = lip;
     if (!geometry.positionFree(run, enemy, enemy.x, enemy.y)) continue;
-    if (waiting && !geometry.segmentFree(run, enemy, enemy, {...enemy, [axis]:gate[axis]})) continue;
+    if (waiting && !closeOrder && !geometry.segmentFree(run, enemy, enemy, {...enemy, [axis]:gate[axis]})) continue;
     enemy[axis] = edge - sign * enemy.r;
     enemy.entry = {axis, sign, lip, end:gate[axis]};
     return true;
@@ -2618,6 +3097,19 @@ function driveIn(run, enemy, dt, geometry, emit) {
   }
 }
 
+function entryDue(world, item, geometry) {
+  if (!item.after) return item.at;
+  // A blocked predecessor delays its followers too. Death is different from
+  // a missed slot: wait briefly for another living guard, then risk the gap.
+  if (item.precededAt == null) return Infinity;
+  const due = Math.max(item.at, item.precededAt + .5);
+  if (item.id !== item.columnId) return due;
+  const gate = geometry.spawn(item.lane);
+  const covered = world.enemies.some(e => e.columnId === item.id && e.alive && e.hp > 0 &&
+    (e.entry || Math.hypot(e.x-gate.x,e.y-gate.y) <= 4));
+  return covered ? due : due + .85;
+}
+
 function spawnDue(run, geometry, emit) {
   const pending = [];
   for (const item of run.world.queue) {
@@ -2628,18 +3120,24 @@ function spawnDue(run, geometry, emit) {
       // Count from real entry, not scheduled entry, even if the boss gate was blocked.
       if (item.escort.index===0) item.at=boss.enteredAt+(item.escort.firstDelay??item.escort.interval);
     }
-    if (item.at > run.world.waveTime + 1e-8) { pending.push(item); continue; }
+    const due = entryDue(run.world, item, geometry);
+    if (due > run.world.waveTime + 1e-8) { pending.push(item); continue; }
     const spec = ENEMIES[item.type], spot = geometry.spawn(item.lane);
     const heading = ({ west: 0, east: Math.PI, north: Math.PI / 2 })[item.lane];
     const enemy = { id: item.id, kind: 'enemy', side: 'enemy', type: item.type, weaponType: item.weaponType || spec.weaponType, carrier: !!item.carrier, ...spot, r: spec.r, hp: spec.maxHp, maxHp: spec.maxHp, speed: spec.speed, alive: true, angle: heading, bodyAngle: heading, cooldown: .8, stuckTime: 0 };
-    if (!beginEntry(run, enemy, item, geometry)) { pending.push(item); continue; }
+    if (!beginEntry(run, enemy, item, geometry, due)) { pending.push(item); continue; }
     enemy.entryLane=item.lane;
+    enemy.enteredAt=run.world.waveTime;
+    enemy.groupId=item.groupId;
+    enemy.columnId=item.columnId;
+    const follower=run.world.queue.find(q=>q.after===item.id);
+    if (follower) follower.precededAt=enemy.enteredAt;
     if (item.type==='sapper') enemy.fields=item.fields;
     if (item.type === 'boss') {
-      Object.assign(enemy,{enteredAt:run.world.waveTime,cooldown:3.2,plates:bossPlates()});
+      Object.assign(enemy,{cooldown:3.2,plates:bossPlates()});
     }
     run.world.enemies.push(enemy);
-    emit('enemy-spawned', { enemyId: enemy.id, enemyType: enemy.type, weaponType: enemy.weaponType, carrier: enemy.carrier, lane: item.lane, x: enemy.x, y: enemy.y });
+    emit('enemy-spawned', { waveTime:enemy.enteredAt, groupId:item.groupId, columnId:item.columnId, enemyId: enemy.id, enemyType: enemy.type, weaponType: enemy.weaponType, carrier: enemy.carrier, lane: item.lane, x: enemy.x, y: enemy.y });
     if (item.escort) {
       const {types,interval}=item.escort, index=item.escort.index+1;
       pending.push({...item,id:`${run.id}:${run.wave}:${item.groupId}:${index}`,type:types[index%types.length],
@@ -2684,13 +3182,14 @@ function stepBattle(run, dt, input, geometry, emit) {
   if (!run.world.bossDefeated) stepEmplacements(run, dt, geometry, emit);
   // New arrivals must move onto the board before they can be targeted.
   if (!run.world.bossDefeated) spawnDue(run, geometry, emit);
+  assignRoles(run.world);
   for (const enemy of run.world.enemies.slice()) {
     if (!enemy.alive || enemy.hp <= 0 || run.world.bossDefeated) continue;
     const previous = { x: enemy.x, y: enemy.y };
     if (enemy.entry && enemy.bossPhase !== 'pause') driveIn(run, enemy, dt, geometry, emit);
     else if (enemy.type === 'boss') stepBoss(run, enemy, dt, geometry, emit);
     else if (enemy.type === 'sapper') stepSapper(run,enemy,dt,geometry,emit);
-    else if (callForSapper(run,enemy,dt,geometry,emit)) continue;
+    else if (!enemy.sprint && !enemy.breach && callForSapper(run,enemy,dt,geometry,emit)) continue;
     else { stepEnemy(run, enemy, dt, geometry, emit); stepMines(run, enemy, previous, geometry, emit); }
   }
   stepProjectiles(run, dt, geometry, emit);
@@ -2876,7 +3375,21 @@ function createGeometry(core,arena){
    const actor={id:'exit-probe',r:.45,...arena.playerStart};
    return [0,-4,4].some(dx=>api.path(copy,actor,{x:arena.base.x+dx,y:arena.base.y+2.5}));
   },
-  previewPaths(run,plan){return plan.groups.map(group=>{const type=group.types[0].split(':')[0];const actor={id:'preview',kind:'enemy',type,r:ENEMIES[type].r,...api.spawn(group.lane)};const target=type==='boss'?openingBlocker(run,actor,api)?.hit:directBreachTarget(run,actor,run.world.base,api);let points=api.path(run,actor,target||run.world.base);const clear=!!points;if(!points)points=api.path(run,actor,run.world.base,{ignoreWrecks:true});return{lane:group.lane,type,points:points||[],targetId:target?.id??null,decision:target?'breach':clear?'advance':points?'clear-wreck':'blocked'};});}
+  previewPaths(run,plan){
+   // A screen and its slower breakthrough vehicle share a single lane.
+   const lanes=[...new Set(plan.groups.map(group=>group.lane))];
+   return lanes.map(lane=>{
+    const types=plan.groups.filter(g=>g.lane===lane).flatMap(g=>g.types.map(t=>t.split(':')[0]));
+    const type=types.find(t=>t==='heavy'||t==='boss')||types[0];
+    const actor={id:'preview',kind:'enemy',type,r:ENEMIES[type].r,...api.spawn(lane)};
+    const target=type==='boss'?openingBlocker(run,actor,api)?.hit:directBreachTarget(run,actor,run.world.base,api);
+    let points=api.path(run,actor,target||run.world.base);
+    const clear=!!points;
+    if(!points)points=api.path(run,actor,run.world.base,{ignoreWrecks:true});
+    return {lane,type,points:points||[],targetId:target?.id??null,
+      decision:target?'breach':clear?'advance':points?'clear-wreck':'blocked'};
+   });
+  }
  };
  return api;
 }
@@ -2926,14 +3439,17 @@ function createSession({core,store=createProfileStore(null),seed=1,arenaId='fork
  const journal=createJournal(sessionId,clock,buildId);let serial=0,pending=[],notice='',screen=null,previousTraining=null,trainingStep=0,pausedBeforeHangar=false,hidden=false,pathKey='',cachedPaths=[],cachedFuturePaths=[];
  // Keep a receipt per run. Training can suspend a preparation and later restore it.
  const receipts=new WeakMap();
- let opening;
+ let opening,frameStart;
  const unlocksAtStart=new Map();
  // Keep the actual entry lane until the last projectile has landed, even after its shooter is gone.
  const attackLanes=new Map();
  const session={profile:store.load()||createProfile(),run:null,simulation:null};
  function publish(type,detail={}){
   const run=session.run;
-  const event=journal.record({...detail,type,runId:run.id,mode:run.mode,wave:run.wave,arenaId:run.arenaId,seed:run.seed,branches:{...run.choices},phase:run.phase,preparationTime:run.preparationTime,battleTime:run.time,hidden,confirmed:true},run.time+run.preparationTime);
+  // The simulation splits a frame into smaller steps. Preserve their times,
+  // including follow-up journal events emitted during the same callback.
+  const battleTime=frameStart==null?run.time:frameStart+run.world.waveTime;
+  const event=journal.record({...detail,type,runId:run.id,mode:run.mode,wave:run.wave,arenaId:run.arenaId,seed:run.seed,branches:{...run.choices},phase:run.phase,preparationTime:run.preparationTime,battleTime,hidden,confirmed:true},battleTime+run.preparationTime);
   pending.push(event);
   if(type==='wave-start'||type==='run-start')attackLanes.clear();
   if(type==='enemy-killed'&&opening&&event.inGate&&['medium','heavy'].includes(event.enemyType))opening.atGate++;
@@ -3105,7 +3621,10 @@ function createSession({core,store=createProfileStore(null),seed=1,arenaId='fork
   const battle=run.phase==='battle';
   if(battle)run.time+=dt;else run.preparationTime+=dt;
   const position={x:run.world.player.x,y:run.world.player.y};
-  const result=session.simulation.step(run,dt,input,publish);
+  if(battle)frameStart=run.time-dt-(run.world.waveTime||0);
+  let result;
+  try {result=session.simulation.step(run,dt,input,publish);}
+  finally {frameStart=null;}
   if(run.phase==='deployment')run.world.enemies=run.world.enemies.filter(e=>e.alive);
   if(!run.firstMovement&&Math.hypot(run.world.player.x-position.x,run.world.player.y-position.y)>1e-5){run.firstMovement=true;publish('first-movement');}
   const moved=Math.hypot(run.world.player.x-position.x,run.world.player.y-position.y)>1e-5;
@@ -3143,7 +3662,7 @@ function createSession({core,store=createProfileStore(null),seed=1,arenaId='fork
  }
  session.view=()=>{
   const run=session.run,attack=run.trainingComplete?null:planWave(run),futureAttack=[2,6].includes(run.wave)?planWave({...run,wave:run.wave+1}):null;
-  const key=JSON.stringify([run.id,run.seed,run.wave,run.choices,run.world.wrecks.map(w=>[w.id,w.x,w.y,w.r]),run.world.emplacements.map(p=>[p.id,p.x,p.y,p.r])]);
+  const key=JSON.stringify([run.id,run.seed,run.wave,run.choices,run.world.wrecks.map(w=>[w.id,w.x,w.y,w.r,w.hp]),run.world.emplacements.map(p=>[p.id,p.x,p.y,p.r,p.hp])]);
   if(key!==pathKey){
    cachedPaths=attack?session.simulation.geometry.previewPaths(run,attack):[];
    cachedFuturePaths=futureAttack?session.simulation.geometry.previewPaths(run,futureAttack):[];
@@ -3466,6 +3985,15 @@ function bossSignal(boss,world){
 }
 function drawChargeLanes(ctx,view){
   for(const b of view.run.world.enemies){
+    if(b.sprint){
+      const {start,end,left}=b.sprint;
+      ctx.save();
+      ctx.strokeStyle=left>0?'#ffae338c':'#ff751fa6';
+      ctx.lineWidth=b.r*2;
+      ctx.beginPath();ctx.moveTo(start.x,start.y);ctx.lineTo(end.x,end.y);ctx.stroke();
+      drawArrow(ctx,b,end,'#fff5b9',.095);
+      ctx.restore();
+    }
     if(b.type!=='boss')continue;
     ctx.save();
     if(b.chargeEnd&&['warning','charge'].includes(b.bossPhase)){
@@ -3501,7 +4029,8 @@ function signalText(view){
   for(const enemy of world.enemies){
     if(enemy.radio)signals.push(callLabel(enemy.radio)+'. Сорвите вызов, уничтожив отмеченный танк.');
     if(enemy.type==='sapper')signals.push('Сапёр расчищает путь через минные поля.');
-    if(enemy.carrier){
+    if(enemy.sprint)signals.unshift('РАЗГОН · Сойдите с оранжевой полосы и атакуйте сбоку.');
+    else if(enemy.carrier){
       const tip=enemy.weaponType==='flame'&&run.weapons[world.player.weaponId]?.type==='flame'
         ?'Дайте тяжу выйти и обойдите сбоку. Его башня медленная.'
         :'Дайте ему выйти из ворот, чтобы получить и корпус.';
@@ -3573,6 +4102,16 @@ function drawBattleSignals(ctx,view){
     ctx.beginPath();ctx.arc(target.x,target.y,radius,0,Math.PI*2);ctx.fill();ctx.restore();
   }
   for(const enemy of world.enemies){
+    if(enemy.sprint?.left>0){
+      const x=Math.max(2,Math.min(view.arena.width-2,enemy.x));
+      badge(ctx,x,enemy.y<2?enemy.y+1.4:enemy.y-1.45,'РАЗГОН · '+(Math.ceil(enemy.sprint.left*10)/10).toFixed(1).replace('.',','),'#803a12','#fff5b9',.4);
+    }
+    if(enemy.type==='boss' && enemy.gunLock?.behind==='base' && world.base.hp<=ENEMIES.boss.damage){
+      const lock=enemy.gunLock;
+      const x=Math.max(3,Math.min(view.arena.width-3,lock.end.x));
+      const text=lock.intercept?'Уйдёте — штаб падёт':'Штаб под ударом';
+      badge(ctx,x,world.base.y+1.65,text+' · '+ENEMIES.boss.damage,'#781b19','#fff0bb',.4);
+    }
     if(enemy.type==='boss'&&enemy.plateHitAt){
       const recentBreak=openArmor(enemy,world.time);
       if(recentBreak){
@@ -4135,7 +4674,7 @@ function gates(c,view){
       const y=north ? .52 : g.y-2.1;
       badge(c,north&&final?g.x-1.09:g.x,y,{west:'ЗАПАД',north:'СЕВЕР',east:'ВОСТОК'}[lane],color,'#fff7e2',.36);
       if(final){
-        const label=group.whileBossAlive?`+1 / ${group.interval} с`:'БОСС';
+        const label=group.whileBossAlive?`+1 / ${group.interval} с`:'→ БОСС';
         badge(c,north?g.x+1.18:g.x,north?y:y-.67,label,'#172d40','#ffdc80',.38);
       }
     }
@@ -4483,6 +5022,7 @@ function gateMenu(attack,lane,pending){
     note(`По кругу · ${escort.types.map(type=>units[type]).join(' → ')}`);
   if(attack.groups.some(g=>g.lane===lane&&g.id==='boss'))
     return heading(`Сверхтяж · ${directionLabel(lane)}`,'compass')+
+      note(`Первым выедет ${units[attack.groups.find(g=>g.id==='vanguard').types[0]]}. Следом — сверхтяж.`)+
       note(`Корпус · ${ENEMIES.boss.maxHp} HP`)+note(armorHint())+
       note('Зелёное кольцо после рывка открывает весь корпус для двойного урона.');
   const counts=new Map();
@@ -4492,7 +5032,7 @@ function gateMenu(attack,lane,pending){
     counts.set(label,(counts.get(label)||0)+1);
   }
   return heading(`Ворота · ${directionLabel(lane)}`,'compass')+(pending?note('Основная атака. Отряд разведки может изменить состав и ворота.'):'')+(counts.size?
-    note(`Волна ${attack.wave}`)+[...counts].map(([label,n])=>note(`${n} × ${label}`)).join(''):
+    note(attack.queue.some(e=>e.lane===lane&&e.type==='heavy')?'Сначала прикрытие, следом тяж.':`Волна ${attack.wave}`)+[...counts].map(([label,n])=>note(`${n} × ${label}`)).join(''):
     note(pending?'Основных сил здесь нет.':'В этой волне атаки отсюда не будет.'));
 }
 
@@ -4975,7 +5515,7 @@ function createGuide(storage){
     if(run.wave===4&&run.upgradeChosen)complete('upgrade');
     if(run.wave===8&&!seen.has('boss')){
       const lane=view.attack.groups.find(g=>g.id==='boss').lane;
-      return lesson('boss','gate:'+lane,'flag','Сверхтяж · '+directionLabel(lane),'Красная полоса — таран до 90 HP. Каждое минное поле остановит босса один раз. Перехват танком стоит до 55 HP. Бейте в корму или разбейте пластину. Зелёное кольцо — двойной урон.');
+      return lesson('boss','gate:'+lane,'flag','Сверхтяж · '+directionLabel(lane),'Впереди прикрытие. Красная полоса — таран до 90 HP. Каждое минное поле остановит босса один раз. Перехват танком стоит до 55 HP. Бейте в корму или разбейте пластину. Зелёное кольцо — двойной урон.');
     }
     const prize=Object.values(run.weapons).find(g=>g.source&&g.location.kind==='reserve');
     if(prize&&!seen.has('trophy'))
@@ -5231,8 +5771,9 @@ function helpPanel(view,guided){
     ${view.run.phase==='prep'?attackSummary(view.attack):''}
     <h3>В бою</h3>
     <p>WASD или стрелки — движение. Мышь — прицел. ЛКМ или пробел — огонь. Круг у танка показывает перезарядку. Пауза — Esc или P.</p>
-    <p>Лёгкие преследуют вас. Средние уклоняются и отстреливаются. Тяжёлые ломают преграды. Пунктир у ворот показывает путь при подготовке.</p>
-    <p>Сверхтяж меняет направление и ускоряет атаки. Пунктир показывает, куда полетит снаряд, если вы отъедете. В тесноте башня может стрелять по штабу.</p>
+    <p>Лёгкие обходят с фланга. Средние прикрывают тяжей. Тяжи выбирают обход или пролом. Пунктир у ворот показывает путь при подготовке.</p>
+    <p>Оранжевая полоса — разгон огнемётного тяжа. Уходите вбок, он не свернёт.</p>
+    <p>Перед Сверхтяжем выезжает прикрытие. Он идёт на штаб и ускоряет атаки. Пунктир показывает, куда полетит снаряд, если вы отъедете. Башня может добить штаб.</p>
     <p>${armorHint()} Трещины показывают износ пластин. Пока горит зелёное кольцо, попадания из ваших орудий обходят броню и наносят двойной урон корпусу.</p>
     <p>Красная полоса — таран. Штаб теряет ${BATTLE.boss.structureDamage} HP. Каждое минное поле останавливает сверхтяжа один раз. Повторные подрывы только наносят урон. Можно встать на пути, если у танка больше ${BATTLE.boss.tankDamage} HP. С разгоном удар снимет ${BATTLE.boss.tankDamage} HP, а погибший танк не остановит босса. Сопровождение выходит до гибели сверхтяжа.</p>
     <h3>Между волнами</h3>

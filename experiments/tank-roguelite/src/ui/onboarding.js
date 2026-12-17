@@ -63,7 +63,7 @@ function createGuide(storage){
     if(run.wave===4&&run.upgradeChosen)complete('upgrade');
     if(run.wave===8&&!seen.has('boss')){
       const lane=view.attack.groups.find(g=>g.id==='boss').lane;
-      return lesson('boss','gate:'+lane,'flag','Сверхтяж · '+directionLabel(lane),'Красная полоса — таран до 90 HP. Каждое минное поле остановит босса один раз. Перехват танком стоит до 55 HP. Бейте в корму или разбейте пластину. Зелёное кольцо — двойной урон.');
+      return lesson('boss','gate:'+lane,'flag','Сверхтяж · '+directionLabel(lane),'Впереди прикрытие. Красная полоса — таран до 90 HP. Каждое минное поле остановит босса один раз. Перехват танком стоит до 55 HP. Бейте в корму или разбейте пластину. Зелёное кольцо — двойной урон.');
     }
     const prize=Object.values(run.weapons).find(g=>g.source&&g.location.kind==='reserve');
     if(prize&&!seen.has('trophy'))

@@ -69,7 +69,7 @@ function createPolicy(session,{intercept=true,circleBehind=false}={}) {
     // is not a valid mouse target for starting the flank.
     if(boss.entry && !geometry.onBoard(boss.x,boss.y))return {aimX:boss.x,aimY:0};
     const marked=['warning','charge'].includes(boss.bossPhase);
-    const escort=targets.find(e=>e!==boss&&distance(e,base)<6.5&&distance(e,player)<gun.range&&geometry.visible(run,player,e));
+    const escort=targets.find(e=>e!==boss&&distance(e,base)<15&&distance(e,player)<gun.range&&geometry.visible(run,player,e));
     const target=escort&&boss.bossPhase!=='pause'?escort:boss;
     const input=aim(target,false);
     // Let a pulse land on the open armour when a charge is about to stop.
@@ -79,7 +79,7 @@ function createPolicy(session,{intercept=true,circleBehind=false}={}) {
     // A damaged hull can still meet the boss at the start of the strip.
     // Once the rush is under way, only trust the live contact prediction.
     const shortRunUp=player.hp<=BATTLE.boss.tankDamage;
-    const earlyBlock=shortRunUp && boss.bossPhase==='warning' &&
+    const earlyBlock=(shortRunUp || gun.id==='tesla') && boss.bossPhase==='warning' &&
       distance(player,boss)<player.r+boss.r+boss.phaseTime*VEHICLES[run.vehicle].speed.road;
     if(intercept&&marked&&(!shortRunUp||earlyBlock||boss.threat.kind==='player'&&!boss.threat.lethalTank)&&
        (boss.threat.kind==='base'||boss.threat.kind==='player'&&segmentDistance(base,boss,boss.chargeEnd)<2.4)) {
@@ -181,6 +181,12 @@ function prepare(session,branches,actions,finalMines=false) {
     const reserve=()=>Object.values(session.run.weapons).filter(w=>w.location.kind==='reserve'&&!session.run.pendingWeapons.includes(w.id));
     // Keep the original gun on the player's tank for every wave. Use trophies
     // on the map, so a good result cannot depend on a late loadout change.
+    // Recover a remote turret for the last defence if HQ is still unarmed.
+    if(run.wave===8 && !run.world.base.weaponId && !reserve().length){
+      const remote=run.world.emplacements.find(e=>e.kind==='point' && distance(e,run.world.base)>8);
+      if(remote)act('workshop',{command:{type:'dismantle',pointId:remote.id}});
+      run=session.run;
+    }
     const tesla=reserve().find(w=>w.type==='tesla');
     if(tesla&&run.world.base.weaponId) act('workshop',{command:{type:'swap',weaponId:tesla.id,target:{kind:'base'}}});
     run=session.run;
@@ -197,7 +203,9 @@ function prepare(session,branches,actions,finalMines=false) {
     for(const body of [...run.world.wrecks]) {
       if(body.type==='medium'&&run.wave>=4) {
         const north=body.y<run.world.base.y&&Math.abs(body.x-run.world.base.x)<1.5;
-        const kind=north&&!(finalMines&&run.wave===8)?'barricade':'mine';
+        // Leave the road open to close in with the short flame cone.
+        const needsAccess=run.weapons[run.world.player.weaponId].type==='flame';
+        const kind=north&&!needsAccess&&!(finalMines&&run.wave===8)?'barricade':'mine';
         if(act('workshop',{command:{type:'build',kind,wreckId:body.id}}).ok) continue;
       }
       act('workshop',{command:{type:'scrap-wreck',wreckId:body.id}});
@@ -243,8 +251,8 @@ function finaleMetrics(run,events) {
     tankContacts:rams.filter(e=>e.targetKind==='player').length,
     hqContacts:rams.filter(e=>e.targetKind==='base').length,
     brokenPlates:battle.filter(e=>e.type==='boss-plate-broken'&&e.enemyId===enemyId).map(e=>e.plate),
-    escortSpawned:battle.filter(e=>e.type==='enemy-spawned'&&e.enemyId!==enemyId&&e.enemyType!=='sapper').length,
-    escortKilled:battle.filter(e=>e.type==='enemy-killed'&&e.enemyId!==enemyId&&e.enemyType!=='sapper').length
+    escortSpawned:events.filter(e=>e.wave===8).filter(e=>e.type==='enemy-spawned'&&e.enemyId!==enemyId&&e.enemyType!=='sapper').length,
+    escortKilled:events.filter(e=>e.wave===8).filter(e=>e.type==='enemy-killed'&&e.enemyId!==enemyId&&e.enemyType!=='sapper').length
   };
 }
 
@@ -282,13 +290,29 @@ function runCampaign({keyboard=false,swapForFinale=false,finalMines=false,arenaI
         actions.push({wave:run.wave,type:'workshop',command,cost:swap.cost});
       }
       const plan=planWave(run),next=plan.queue[0],goal={id:`stage:${next.lane}`,...session.simulation.geometry.spawn(next.lane)};
-      // A short-range tank can stage on the verge and attack a carrier from the side.
-      const flank=next.carrier&&weaponType==='flame'&&next.lane!=='north';
-      if(flank)goal.y-=2;
       for(let i=0;i<200&&Date.now()-started<maxWallMilliseconds;i++) {
         const player=session.run.world.player;
-        if(player.alive&&distance(player,goal)<(flank?3.4:5.5)&&session.simulation.geometry.visible(session.run,player,goal))break;
+        if(player.alive&&distance(player,goal)<5.5&&session.simulation.geometry.visible(session.run,player,goal))break;
         step({...policy.moveToward(goal),aimX:goal.x,aimY:goal.y});
+      }
+      // Guard the centre of the northern road. With a short-range trophy
+      // and a second line of defence, meet the vanguard at the entrance.
+      if(run.wave===8 && next.lane==='north'){
+        const post={id:'intercept-post',x:goal.x,y:swapForFinale?1:run.world.base.y-5};
+        function approach(point){
+          for(let i=0;i<120 && distance(run.world.player,point)>.3;i++){
+            const move=policy.moveToward(point);
+            if(!move.x&&!move.y)break;
+            step({...move,aimX:goal.x,aimY:goal.y});
+          }
+        }
+        approach(post);
+        // Keep a long-range cannon to one side of the ram lane.
+        if(run.weapons[run.world.player.weaponId].type==='cannon'){
+          // Cover the western approach unless a Tesla turret can chain into the escorts.
+          const tesla=run.world.emplacements.some(e=>e.kind==='point' && run.weapons[e.weaponId]?.type==='tesla');
+          approach({...post,x:post.x+(tesla?3:-3)});
+        }
       }
       if(Date.now()-started>=maxWallMilliseconds){reason='wall-time-limit';break;}
       const response=session.action('start-wave');
@@ -380,7 +404,7 @@ function runDiagnostic(name,{arenaId='fork',weaponType='cannon'}={}) {
     run.wave=8;run.phase='prep';run.scrap=4;
     run.world.wrecks=[4.8,7.2].map((y,i)=>({id:`diagnostic:barrier:${i}`,kind:'wreck',type:'medium',x:north.x,y,r:.45,hp:45,maxHp:45,expiresAfterWave:9}));
     for(const body of [...run.world.wrecks])session.action('workshop',{command:{type:'build',kind:'barricade',wreckId:body.id}});
-    const playerStart=weaponType==='tesla'?{x:north.x-2,y:7}:{x:north.x+2,y:3};
+    const playerStart={x:north.x+2,y:3};
     Object.assign(run.world.player,{...playerStart,angle:-Math.PI*3/4});
     run.phase='battle';run.world.queue=[{at:.1,lane:'north',type:'boss',weaponType:'cannon',carrier:false,id:'diagnostic:boss'}];
     setup.barricades=run.world.emplacements.length;setup.barricadeHp=run.world.emplacements[0]?.hp;setup.bossHp=require('../experiments/tank-roguelite/src/content/vehicles.js').ENEMIES.boss.maxHp;setup.playerStart=playerStart;

@@ -19,7 +19,12 @@ function earnFirstTrophy(session, policy) {
       session.step(step, {...policy.moveToward(gate), aimX: gate.x, aimY: gate.y});
     }
     assert.equal(session.action('start-wave').ok, true);
-    for (let i = 0; i < 600 && session.run.phase === 'battle'; i++) session.step(step, policy.input());
+    for (let i = 0; i < 600 && session.run.phase === 'battle'; i++) {
+      const input=policy.input();
+      const carrier=session.run.world.enemies.find(e=>e.carrier);
+      if(carrier && carrier.hp<=24 && geometry.inGate(carrier.x,carrier.y))input.fire=false;
+      session.step(step,input);
+    }
     assert.equal(session.run.phase, 'prep');
     assert.equal(session.run.wave, wave + 1);
   }
