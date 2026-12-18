@@ -12,15 +12,21 @@ const EPS = 1e-8;
 const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const radius = o => o.r || Math.max(o.w || 0, o.h || 0) / 2;
 
-function nextWaypoint(actor, path, tolerance = .06) {
+function nextWaypoint(run, actor, path, geometry, tolerance = .06) {
   // Steering back from a dodge also consumes waypoints. Otherwise a cached
   // route's starting position becomes a new target as soon as the tank turns.
-  while (path?.length && distance(actor, path[0]) <= tolerance) path.shift();
+  while (path?.length && distance(actor, path[0]) <= tolerance) {
+    // A nearby corner is only finished when the whole hull can take the
+    // following segment. Otherwise reach the corner before turning.
+    if (distance(actor, path[0]) > EPS && path.length > 1 &&
+        !geometry.segmentFree(run, actor, actor, path[1])) break;
+    path.shift();
+  }
   return path?.[0];
 }
 
 function followPath(run, actor, path, dt, geometry, speed, tolerance = .06) {
-  const next = nextWaypoint(actor, path, tolerance);
+  const next = nextWaypoint(run, actor, path, geometry, tolerance);
   if (!next) return false;
   const dx = next.x - actor.x, dy = next.y - actor.y, d = Math.hypot(dx, dy), travel = Math.min(d, speed * dt);
   actor.bodyAngle = Math.atan2(dy, dx);
@@ -38,6 +44,48 @@ function cachedPath(run, actor, target, geometry) {
     actor.routeCache[target.id] = cached;
   }
   return cached.points;
+}
+
+function remainingPath(actor, path) {
+  return path?.reduce((length, point, i) =>
+    length + distance(i ? path[i - 1] : actor, point), 0);
+}
+
+function progressStep(run, enemy, path, geometry, tolerance = .06) {
+  nextWaypoint(run, enemy, path, geometry, tolerance);
+  return { x: enemy.x, y: enemy.y, remaining: remainingPath(enemy, path) };
+}
+
+// Compare before/after on the same planned leg, then carry signed progress
+// across replans. A new route or moving goal cannot grant distance by itself.
+function trackProgress(run, enemy, dt, geometry, emit, moving, path, before, reference) {
+  if (!moving) { enemy.navigationProgress = null; return; }
+  const progress = enemy.navigationProgress ||= { x: before.x, y: before.y, credit: 0 };
+  if (before.remaining != null && path) progress.credit += before.remaining - remainingPath(enemy, path);
+  // A stable destination also needs a new best remaining distance. This
+  // prevents replans from crediting the return half of an oscillation.
+  if (reference && (!progress.reference || progress.reference.id !== reference.id ||
+      progress.reference.signature !== reference.signature ||
+      (!Number.isFinite(progress.reference.remaining) && Number.isFinite(before.remaining)))) {
+    progress.reference = { ...reference, remaining: before.remaining };
+  }
+  const remaining = remainingPath(enemy, path);
+  const speed = enemy.speed ?? ENEMIES[enemy.type].speed;
+  const advance = Math.max(.01, Math.min(enemy.r * .5, speed * .5));
+  const closer = !reference || progress.reference.remaining - remaining >= advance - EPS;
+  if (closer && progress.credit >= advance - EPS && distance(progress, enemy) >= advance - EPS) {
+    enemy.navigationProgress = { x: enemy.x, y: enemy.y, credit: 0,
+      reference: reference && { ...reference, remaining } };
+    enemy.stuckTime = 0;
+    enemy.stuckSignaled = false;
+    return;
+  }
+  enemy.stuckTime = (enemy.stuckTime || 0) + dt;
+  if (!enemy.stuckSignaled && enemy.stuckTime >= BATTLE.stuckWarningSeconds) {
+    enemy.stuckSignaled = true;
+    emit('group-stuck', { enemyId: enemy.id, x: enemy.x, y: enemy.y,
+      clearing: !!blockingObject(run, enemy, run.world.base, geometry) });
+  }
 }
 
 function blockingObject(run, actor, goal, geometry) {
@@ -353,10 +401,21 @@ function overlapsGate(enemy, geometry) {
 }
 
 function stepEnemy(run, enemy, dt, geometry, emit) {
-  if (pendingBreach(run, enemy, dt, geometry, emit)) return;
-  if (enemy.sprint) return driveSprint(run,enemy,dt,geometry);
+  if (pendingBreach(run, enemy, dt, geometry, emit)) { enemy.navigationProgress = null; return; }
+  if (enemy.sprint) {
+    const moving = enemy.sprint.left <= 0, path = [enemy.sprint.end];
+    const before = progressStep(run, enemy, path, geometry);
+    driveSprint(run, enemy, dt, geometry);
+    trackProgress(run, enemy, dt, geometry, emit, moving, path, before);
+    return;
+  }
   updatePursuit(run, enemy, dt, geometry);
-  if (continueDodge(run, enemy, dt, geometry)) return;
+  const dodgePath = enemy.dodge?.navigationPath;
+  const dodgeBefore = enemy.dodge && progressStep(run, enemy, dodgePath, geometry);
+  if (continueDodge(run, enemy, dt, geometry)) {
+    trackProgress(run, enemy, dt, geometry, emit, enemy.dodge.advancing, dodgePath, dodgeBefore, enemy.dodge.navigationReference);
+    return;
+  }
   const { player, base, time } = run.world;
   const spec = weaponStats(run, enemy);
   const aim = baseAim(run, enemy, geometry, spec);
@@ -381,7 +440,8 @@ function stepEnemy(run, enemy, dt, geometry, emit) {
   const completingFlank = goal === base && aim && aim !== base && enemy.flank;
   const advancing = !decisive && !pulse?.decisive && (passing || (goal === base && !aim) || closing || completingFlank);
   const breachTarget = advancing && (!passing || enemy.onPoint) ? directBreachTarget(run, enemy, base, geometry) : null;
-  let route = advancing ? cachedPath(run, enemy, breachTarget || base, geometry) : null;
+  let routeTarget = breachTarget || base;
+  let route = advancing ? cachedPath(run, enemy, routeTarget, geometry) : null;
   const obstructed = advancing && !route && !breachTarget;
   const delayed = enemy.stuckTime >= BATTLE.clearanceDelay;
   const blocker = advancing && delayed && blockingPlayer(run, enemy, route, geometry);
@@ -390,7 +450,8 @@ function stepEnemy(run, enemy, dt, geometry, emit) {
     const obstacle = blockingObject(run, enemy, base, geometry);
     if (obstacle) {
       target = obstacle;
-      route = cachedPath(run, enemy, obstacle, geometry);
+      routeTarget = obstacle;
+      route = cachedPath(run, enemy, routeTarget, geometry);
     }
   }
   const obstacle = target.kind === 'wreck' || target.kind === 'barricade';
@@ -407,7 +468,7 @@ function stepEnemy(run, enemy, dt, geometry, emit) {
   const march = advancing && (!canFire || breaching || (passing && !blocker) || closing || completingFlank);
   const flank = march && target === base && !obstructed ? flankPosition(run, enemy, geometry, spec) : null;
   if (!flank) enemy.flank = null;
-  let next = hunting ? chaseDestination(run,enemy,geometry) : flank || (march && nextWaypoint(enemy, route));
+  let next = hunting ? chaseDestination(run,enemy,geometry) : flank || (march && nextWaypoint(run, enemy, route, geometry));
   const detour = !hunting && !flank && approach(run,enemy,next,threat,geometry);
   if (formation) next=formation.pos;
   else if (detour) next=detour;
@@ -416,25 +477,33 @@ function stepEnemy(run, enemy, dt, geometry, emit) {
   if(formation) enemy.intent=formation.intent;
   else if(detour) enemy.intent='bypass';
   const speed = enemy.speed ?? ENEMIES[enemy.type].speed;
+  const maneuver = hunting || flank || detour || formation;
+  const movementPath = maneuver ? (next ? [next] : null) : route;
+  const reference = !maneuver && { id: routeTarget.id, signature: enemy.routeCache?.[routeTarget.id]?.signature };
+  const before = progressStep(run, enemy, movementPath, geometry, hunting ? EPS : .06);
   const steering = !decisive && !pulse?.decisive && formation?.intent!=='screen' &&
     evade(run, enemy, next, speed, dt, geometry);
   if (!steering) {
-    const moved = next && followPath(run, enemy, hunting || flank || detour || formation ? [next] : route, dt, geometry, speed, hunting ? EPS : .06);
+    const moved = next && followPath(run, enemy, movementPath, dt, geometry, speed, hunting ? EPS : .06);
     enemy.driveSpeed = moved ? speed : 0;
     if (hunting) enemy.pressure.blocked = next && !moved ? enemy.pressure.blocked + dt : 0;
-    if (obstructed || (march && !moved)) {
-      enemy.stuckTime = (enemy.stuckTime || 0) + dt;
-      if (!enemy.stuckSignaled && enemy.stuckTime >= BATTLE.stuckWarningSeconds) {
-        enemy.stuckSignaled = true;
-        emit('group-stuck', { enemyId: enemy.id, x: enemy.x, y: enemy.y, clearing: !!blockingObject(run, enemy, base, geometry) });
-      }
-    } else if (moved) { enemy.stuckTime = 0; enemy.stuckSignaled = false; }
   }
+
+  const holding = formation && ['screen', 'support'].includes(formation.intent) &&
+    distance(enemy, formation.pos) <= .06;
+  const moving = !holding && (obstructed || march || !!(hunting && next) ||
+    !!(formation && distance(enemy, formation.pos) > .06));
+  if (enemy.dodge) {
+    enemy.dodge.advancing = moving;
+    enemy.dodge.navigationPath = movementPath?.map(point => ({ x: point.x, y: point.y }));
+    enemy.dodge.navigationReference = reference;
+  }
+  trackProgress(run, enemy, dt, geometry, emit, moving, movementPath, before, reference);
 
   const hitsBase=pulse && pulse.hits.some(h=>h.target===base);
   // Keep the existing clearance delay against a tank physically blocking
   // the hull. A side shot at a separate target need not stop the march.
-  const passingPulse=enemy.carrier && march && !enemy.stuckTime && distance(enemy,player)>enemy.r+player.r+.2;
+  const passingPulse=enemy.carrier && march && enemy.stuckTime < BATTLE.stuckWarningSeconds && distance(enemy,player)>enemy.r+player.r+.2;
   if(pulse && !steering && !breaching && (hitsBase || (passingPulse || canFire || threat) && (!enemy.onPoint || !aim) &&
       !pulse.hits.some(h=>h.target===player && reacting || h.target.kind==='point' &&
         enemy.contacts[h.target.id] && !recognised(run.world,enemy,h.target.id)))){

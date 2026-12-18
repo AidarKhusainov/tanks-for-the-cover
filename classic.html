@@ -632,6 +632,13 @@
     }
 
     move(actor, dx, dy, obstacles = []) {
+      // Follow a clear segment exactly, as the route planner checked it.
+      // Axis sliding is only needed when the requested segment is obstructed.
+      const end = {x: actor.x + dx, y: actor.y + dy};
+      if (this.segmentFree(actor, end, actor.r, obstacles, [actor.id])) {
+        actor.x = end.x; actor.y = end.y;
+        return actor;
+      }
       // Subdivide the sweep before axis sliding so large frame inputs cannot tunnel.
       const steps = Math.max(1, Math.ceil(Math.hypot(dx, dy) / Math.max(.1, actor.r / 2)));
       for (let i = 0; i < steps; i++) {
