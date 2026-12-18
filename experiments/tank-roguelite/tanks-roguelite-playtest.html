@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#101724">
-<meta name="roguelite-build" content="106f026fa06a">
+<meta name="roguelite-build" content="547b9d47b43e">
 <title>Танчики — Трофейная оборона</title>
 <style>
 *{box-sizing:border-box}
@@ -695,17 +695,31 @@ const common={
 };
 const bay={...playerStart,label:'Ремонтная ниша'};
 const ARENAS={
- fork:{...common,id:'fork',name:'Западная развилка',description:'Длинная западная улица расходится у стенки. Восток требует мобильного перехвата.',
+ fork:{...common,id:'fork',name:'Западная развилка',summary:'Длинная улица с развилкой',terrainSeed:728,description:'Длинная западная улица расходится у стенки. Восток требует мобильного перехвата.',
   walls:[...nicheWalls,{x:5,y:8.8,w:.7,h:4},{x:9.5,y:3.5,w:2,h:3},{x:19.5,y:4,w:3,h:2},{x:22,y:14.5,w:2,h:3}],
   roads:[{x:0,y:9,w:width,h:3},{x:13.5,y:0,w:3,h:15}],
   landmarks:[{x:7,y:10.5,label:'Развилка'},{x:25,y:10.5,label:'Восточная улица'},bay],
   intercepts:[{x:7,y:8},{x:7,y:13.5},{x:24,y:10.5}]},
- courtyard:{...common,id:'courtyard',name:'Два двора',description:'Два коротких подхода огибают квартал. Пушка за углом не простреливает второй двор.',
+ courtyard:{...common,id:'courtyard',name:'Два двора',summary:'Два коротких обхода',terrainSeed:330,description:'Два коротких подхода огибают квартал. Пушка за углом не простреливает второй двор.',
   walls:[...nicheWalls,{x:6.5,y:9,w:3,h:3.1},{x:19.5,y:8.5,w:3.5,h:3.5},{x:9,y:3,w:3,h:2.5},{x:20.25,y:15.5,w:4,h:2}],
   roads:[{x:0,y:6.5,w:width,h:2.5},{x:0,y:12.2,w:width,h:2.4},{x:12.5,y:0,w:5,h:14},
    {x:0,y:8.5,w:3,h:4.2},{x:width-3,y:8.5,w:3,h:4.2}],
   landmarks:[{x:11,y:8,label:'Западный двор'},{x:24,y:13,label:'За углом'},bay],
   intercepts:[{x:11,y:7.5},{x:24,y:13}]}
+};
+// Enlarge the first layout in world units; vehicles, weapons and HQ keep their size.
+const first=ARENAS.fork,scale=2;
+const point=p=>({...p,x:p.x*scale,y:p.y*scale});
+const rect=r=>({...point(r),w:r.w*scale,h:r.h*scale});
+const largeStart=point(first.playerStart);
+ARENAS['fork-large']={...first,id:'fork-large',name:'Большая развилка',summary:'Та же развилка · 60 × 44',
+ description:'Западная развилка с шириной и высотой в два раза больше. Больше пространства для манёвра.',
+ width:first.width*scale,height:first.height*scale,base:point(first.base),playerStart:largeStart,
+ // Keep the first shot within reach of every starting weapon, including flame.
+ target:{...point(first.target),y:largeStart.y-(first.playerStart.y-first.target.y)},
+ niche:rect(first.niche),gates:Object.fromEntries(Object.entries(first.gates).map(([lane,g])=>[lane,rect(g)])),
+ walls:first.walls.map(rect),roads:first.roads.map(rect),rough:first.rough.map(rect),
+ landmarks:first.landmarks.map(point),intercepts:first.intercepts.map(point)
 };
 module.exports={ARENAS};
 
@@ -4402,7 +4416,7 @@ function cachedLayer(paint){
   };
 }
 const terrain=cachedLayer((c,arena)=>{
-  let seed=arena.id==='fork'?728:330;
+  let seed=arena.terrainSeed??330;
   const random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
   const pick=a=>a[Math.floor(random()*a.length)];
   const W=arena.width*TILE,H=arena.height*TILE;
@@ -4899,6 +4913,7 @@ function gates(c,view){
     const color=active?'#ba382c':'#384e49';
     c.save();c.translate(g.x,g.y);
     c.rotate({west:0,east:Math.PI,north:Math.PI/2}[lane]);
+    c.scale((lane==='north'?g.h:g.w)/2,(lane==='north'?g.w:g.h)/3);
     block(c,-1,-1.5,2,3,active?'#ed642529':'#392f2314');
     c.strokeStyle=active?'#b44734':'#52493966';c.lineWidth=.055;c.setLineDash([.18,.15]);
     c.strokeRect(-1,-1.5,2,3);c.setLineDash([]);
@@ -4915,7 +4930,7 @@ function gates(c,view){
     if(run.phase!=='battle'){
       // The approach can contain mines or wrecks. Keep both signs at the gate.
       const north=lane==='north', final=active&&run.wave===8;
-      const y=north ? .52 : g.y-2.1;
+      const y=north ? .52 : g.y-g.h/2-.6;
       badge(c,north&&final?g.x-1.09:g.x,y,{west:'ЗАПАД',north:'СЕВЕР',east:'ВОСТОК'}[lane],color,'#fff7e2',.36);
       if(final){
         const boss=view.attack.groups.some(a=>a.id==='boss' && a.lane===lane);
@@ -5805,7 +5820,7 @@ function arenaMap(arena){
 function renderHangar(view,selection){
   const profile=view.profile,arenas=view.arenas,selectedArena=selection.arenaId||view.run.arenaId,vehicle=selection.vehicle||view.run.vehicle,weapon=selection.weaponType||'cannon';
   const records=Object.entries(profile.records).map(([key,record])=>{const [arenaId,vehicleId]=key.split(':');return `<li><strong>${escape(arenas.find(arena=>arena.id===arenaId).name)} · ${vehicleLabel(vehicleId)}</strong><span>${record.won?'Победа':`Волна ${record.wave}`} · ${formatTime(record.battleTime)} · ${record.kills} целей</span></li>`;}).join('');
-  return `<section class="hangar" aria-labelledby="hangar-title"><span class="eyebrow">Трофейная оборона</span><h2 id="hangar-title">Ангар</h2><div class="arena-grid">${arenas.map(arena=>`<label class="arena-card${arena.id===selectedArena?' selected':''}"><input type="radio" name="arena" value="${escape(arena.id)}"${arena.id===selectedArena?' checked':''}>${arenaMap(arena)}<strong>${escape(arena.name)}</strong><span>${arena.id==='fork'?'Длинная улица с развилкой':'Два коротких обхода'}</span></label>`).join('')}</div><fieldset><legend>Платформа</legend><div class="vehicle-grid">${['tracks','wheels'].map(id=>{const open=profile.vehicles.includes(id);return `<label class="vehicle-card${vehicle===id?' selected':''}${open?'':' locked'}"><input type="radio" name="vehicle" value="${id}"${vehicle===id?' checked':''}${open?'':' disabled'}><strong>${id==='tracks'?'▰':'◉'} ${vehicleLabel(id)}</strong><span>${id==='tracks'?'90 HP · устойчивы на камнях':'60 HP · быстрее на дороге'}</span>${open?'':'<small>Открываются после первого боя.</small>'}</label>`;}).join('')}</div></fieldset><label class="field">Стартовое орудие<select data-role="hangar-weapon">${['cannon','flame','tesla'].map(type=>`<option value="${type}"${weapon===type?' selected':''}${profile.weapons.includes(type)?'':' disabled'}>${weaponLabel(type)}${profile.weapons.includes(type)?'':' — попадите из трофея по врагу'}</option>`).join('')}</select></label><details><summary>Личные результаты и мастерство</summary><ul class="record-list">${records||'<li>Первый результат ещё впереди.</li>'}</ul><p class="muted">Победите на колёсах. Попадите по врагам из одного трофейного орудия на танке и на турели за один забег.</p>${profile.mastery?.length?`<p class="reward">Выполнено: ${escape(profile.mastery.map(id=>({'victory-wheels':'Победа на колёсах','gun-tank-and-point':'Один ствол на танке и точке'}[id]||id)).join(', '))}</p>`:''}</details></section>`;
+  return `<section class="hangar" aria-labelledby="hangar-title"><span class="eyebrow">Трофейная оборона</span><h2 id="hangar-title">Ангар</h2><div class="arena-grid">${arenas.map(arena=>`<label class="arena-card${arena.id===selectedArena?' selected':''}"><input type="radio" name="arena" value="${escape(arena.id)}"${arena.id===selectedArena?' checked':''}>${arenaMap(arena)}<strong>${escape(arena.name)}</strong><span>${escape(arena.summary)}</span></label>`).join('')}</div><fieldset><legend>Платформа</legend><div class="vehicle-grid">${['tracks','wheels'].map(id=>{const open=profile.vehicles.includes(id);return `<label class="vehicle-card${vehicle===id?' selected':''}${open?'':' locked'}"><input type="radio" name="vehicle" value="${id}"${vehicle===id?' checked':''}${open?'':' disabled'}><strong>${id==='tracks'?'▰':'◉'} ${vehicleLabel(id)}</strong><span>${id==='tracks'?'90 HP · устойчивы на камнях':'60 HP · быстрее на дороге'}</span>${open?'':'<small>Открываются после первого боя.</small>'}</label>`;}).join('')}</div></fieldset><label class="field">Стартовое орудие<select data-role="hangar-weapon">${['cannon','flame','tesla'].map(type=>`<option value="${type}"${weapon===type?' selected':''}${profile.weapons.includes(type)?'':' disabled'}>${weaponLabel(type)}${profile.weapons.includes(type)?'':' — попадите из трофея по врагу'}</option>`).join('')}</select></label><details><summary>Личные результаты и мастерство</summary><ul class="record-list">${records||'<li>Первый результат ещё впереди.</li>'}</ul><p class="muted">Победите на колёсах. Попадите по врагам из одного трофейного орудия на танке и на турели за один забег.</p>${profile.mastery?.length?`<p class="reward">Выполнено: ${escape(profile.mastery.map(id=>({'victory-wheels':'Победа на колёсах','gun-tank-and-point':'Один ствол на танке и точке'}[id]||id)).join(', '))}</p>`:''}</details></section>`;
 }
 module.exports={renderHangar,arenaMap};
 
@@ -6872,7 +6887,10 @@ function validateDiagnosticRun(run,geometry){
 function createDiagnosticScene(sceneId,{core}={}){
  const scene=DIAGNOSTIC_SCENES.find(item=>item.id===sceneId);
  if(!scene)throw new Error('Unknown playtest scene: '+sceneId);
- const run=createRun({id:1,mode:'diagnostic',seed:scene.seed,arenaId:scene.arenaId,vehicle:'tracks',weaponType:'cannon'}),geometry=createGeometry(core,ARENAS[scene.arenaId]);
+ const arena=ARENAS[scene.arenaId];
+ const run=createRun({id:1,mode:'diagnostic',seed:scene.seed,arenaId:scene.arenaId,vehicle:'tracks',weaponType:'cannon'}),geometry=createGeometry(core,arena);
+ // Scene positions were authored on the original 30 × 22 layouts.
+ const place=(x,y)=>({x:x*arena.width/30,y:y*arena.height/22});
  if(scene.kind==='finale'){
   run.phase='prep';run.wave=8;run.choices={4:'tesla',6:'carrier'};
   run.world.base.hp=74;run.repairAvailable=20;run.scrap=14;run.carrierClaimed=true;
@@ -6881,7 +6899,7 @@ function createDiagnosticScene(sceneId,{core}={}){
   trophy('flame',6);
   for(const [id,type,x,y] of [['point','heavy',13,6],['mine','medium',15,7],['spare','medium',11,11.5]]){
    const hp=type==='heavy'?75:45;
-   run.world.wrecks.push({id,kind:'wreck',type,x,y,r:.45,hp,maxHp:hp,expiresAfterWave:8});
+   run.world.wrecks.push({id,kind:'wreck',type,...place(x,y),r:.45,hp,maxHp:hp,expiresAfterWave:8});
   }
   for(const action of [{type:'build',kind:'point',wreckId:'point',weaponId:tesla.id},
     {type:'swap',target:{kind:'base'},weaponId:flame.id},{type:'build',kind:'mine',wreckId:'mine'}]){
@@ -6892,7 +6910,7 @@ function createDiagnosticScene(sceneId,{core}={}){
   offerUpgrades(run,upgradeOrder(run),geometry);
  }else if(scene.kind!=='open-hangar'){
   run.phase='prep';run.wave=6;run.scrap=13;run.repairAvailable=35;run.world.base.hp=100;
-  const foundation={id:'playtest:foundation',kind:'wreck',type:'heavy',x:8,y:7.8,r:.45,hp:75,maxHp:75,expiresAfterWave:8};
+  const foundation={id:'playtest:foundation',kind:'wreck',type:'heavy',...place(8,7.8),r:.45,hp:75,maxHp:75,expiresAfterWave:8};
   run.world.wrecks.push(foundation);
   const gun=createWeapon(run,'flame',{kind:'reserve'},{runId:run.id,wave:2,enemyId:'playtest:first-carrier'});
   const built=command(run,{type:'build',kind:'point',wreckId:foundation.id,weaponId:gun.id},geometry);

@@ -40,7 +40,10 @@ function validateDiagnosticRun(run,geometry){
 function createDiagnosticScene(sceneId,{core}={}){
  const scene=DIAGNOSTIC_SCENES.find(item=>item.id===sceneId);
  if(!scene)throw new Error('Unknown playtest scene: '+sceneId);
- const run=createRun({id:1,mode:'diagnostic',seed:scene.seed,arenaId:scene.arenaId,vehicle:'tracks',weaponType:'cannon'}),geometry=createGeometry(core,ARENAS[scene.arenaId]);
+ const arena=ARENAS[scene.arenaId];
+ const run=createRun({id:1,mode:'diagnostic',seed:scene.seed,arenaId:scene.arenaId,vehicle:'tracks',weaponType:'cannon'}),geometry=createGeometry(core,arena);
+ // Scene positions were authored on the original 30 × 22 layouts.
+ const place=(x,y)=>({x:x*arena.width/30,y:y*arena.height/22});
  if(scene.kind==='finale'){
   run.phase='prep';run.wave=8;run.choices={4:'tesla',6:'carrier'};
   run.world.base.hp=74;run.repairAvailable=20;run.scrap=14;run.carrierClaimed=true;
@@ -49,7 +52,7 @@ function createDiagnosticScene(sceneId,{core}={}){
   trophy('flame',6);
   for(const [id,type,x,y] of [['point','heavy',13,6],['mine','medium',15,7],['spare','medium',11,11.5]]){
    const hp=type==='heavy'?75:45;
-   run.world.wrecks.push({id,kind:'wreck',type,x,y,r:.45,hp,maxHp:hp,expiresAfterWave:8});
+   run.world.wrecks.push({id,kind:'wreck',type,...place(x,y),r:.45,hp,maxHp:hp,expiresAfterWave:8});
   }
   for(const action of [{type:'build',kind:'point',wreckId:'point',weaponId:tesla.id},
     {type:'swap',target:{kind:'base'},weaponId:flame.id},{type:'build',kind:'mine',wreckId:'mine'}]){
@@ -60,7 +63,7 @@ function createDiagnosticScene(sceneId,{core}={}){
   offerUpgrades(run,upgradeOrder(run),geometry);
  }else if(scene.kind!=='open-hangar'){
   run.phase='prep';run.wave=6;run.scrap=13;run.repairAvailable=35;run.world.base.hp=100;
-  const foundation={id:'playtest:foundation',kind:'wreck',type:'heavy',x:8,y:7.8,r:.45,hp:75,maxHp:75,expiresAfterWave:8};
+  const foundation={id:'playtest:foundation',kind:'wreck',type:'heavy',...place(8,7.8),r:.45,hp:75,maxHp:75,expiresAfterWave:8};
   run.world.wrecks.push(foundation);
   const gun=createWeapon(run,'flame',{kind:'reserve'},{runId:run.id,wave:2,enemyId:'playtest:first-carrier'});
   const built=command(run,{type:'build',kind:'point',wreckId:foundation.id,weaponId:gun.id},geometry);
