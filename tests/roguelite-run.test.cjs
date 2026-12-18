@@ -1,9 +1,10 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict');
 const {runCampaign,runDiagnostic}=require('../tools/roguelite-scenes.cjs');
-for(const arenaId of ['fork','courtyard']) test(`ordinary starter cannon can win all eight waves on ${arenaId}`,()=>{
+for(const arenaId of ['fork','courtyard']) test(`ordinary starter cannon can win all eight waves with WASD on ${arenaId}`,()=>{
   const branches=arenaId==='fork'?{4:'scrap',6:'raid'}:{4:'tesla',6:'carrier'};
-  const result=runCampaign({arenaId,branches,maxBattleTime:600});
+  // Use the same discrete movement commands as the browser controls.
+  const result=runCampaign({arenaId,branches,keyboard:true,maxBattleTime:600});
   assert.equal(result.outcome,'won',JSON.stringify(result));assert.equal(result.wave,8);
   assert.equal(result.forcedChanges,0);assert.equal(result.startingWeapon,'cannon');assert.ok(result.baseHp>0);
   assert.equal(result.clearedWaves.length,8);
