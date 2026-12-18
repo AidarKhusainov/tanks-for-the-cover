@@ -323,3 +323,22 @@ test('mine placement and inspection show both contact distances even before the 
     }
   }
 });
+
+
+test('painted gate footprints match the physical entry zones on every arena',()=>{
+ const {ARENAS}=require('../experiments/tank-roguelite/src/content/arenas.js');
+ const {createRun}=require('../experiments/tank-roguelite/src/domain/run/state.js');
+ const {drawBoard}=require('../experiments/tank-roguelite/src/ui/board.js');
+ for(const arena of Object.values(ARENAS)){
+  const run=createRun({id:1,arenaId:arena.id}),{canvas,commands}=canvasRecorder();
+  drawBoard(canvas,{run,arena,paths:[],sectors:[],futurePaths:[],futureAttack:null});
+  for(const [lane,g] of Object.entries(arena.gates)){
+   const start=commands.findIndex(([op,x,y])=>op==='translate'&&x===g.x&&y===g.y);
+   assert.ok(start>=0,`${arena.id} ${lane} gate is painted`);
+   const scale=commands[start+2];
+   assert.equal(scale[0],'scale');
+   const [w,h]=lane==='north'?[g.h,g.w]:[g.w,g.h];
+   assert.deepEqual([scale[1]*2,scale[2]*3],[w,h],`${arena.id} ${lane} marking matches gate data`);
+  }
+ }
+});

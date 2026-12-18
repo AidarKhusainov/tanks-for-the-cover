@@ -17,7 +17,7 @@ function cachedLayer(paint){
   };
 }
 const terrain=cachedLayer((c,arena)=>{
-  let seed=arena.id==='fork'?728:330;
+  let seed=arena.terrainSeed??330;
   const random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
   const pick=a=>a[Math.floor(random()*a.length)];
   const W=arena.width*TILE,H=arena.height*TILE;

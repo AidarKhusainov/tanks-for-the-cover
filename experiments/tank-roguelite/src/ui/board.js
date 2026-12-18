@@ -15,6 +15,7 @@ function gates(c,view){
     const color=active?'#ba382c':'#384e49';
     c.save();c.translate(g.x,g.y);
     c.rotate({west:0,east:Math.PI,north:Math.PI/2}[lane]);
+    c.scale((lane==='north'?g.h:g.w)/2,(lane==='north'?g.w:g.h)/3);
     block(c,-1,-1.5,2,3,active?'#ed642529':'#392f2314');
     c.strokeStyle=active?'#b44734':'#52493966';c.lineWidth=.055;c.setLineDash([.18,.15]);
     c.strokeRect(-1,-1.5,2,3);c.setLineDash([]);
@@ -31,7 +32,7 @@ function gates(c,view){
     if(run.phase!=='battle'){
       // The approach can contain mines or wrecks. Keep both signs at the gate.
       const north=lane==='north', final=active&&run.wave===8;
-      const y=north ? .52 : g.y-2.1;
+      const y=north ? .52 : g.y-g.h/2-.6;
       badge(c,north&&final?g.x-1.09:g.x,y,{west:'ЗАПАД',north:'СЕВЕР',east:'ВОСТОК'}[lane],color,'#fff7e2',.36);
       if(final){
         const boss=view.attack.groups.some(a=>a.id==='boss' && a.lane===lane);
