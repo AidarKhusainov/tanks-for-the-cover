@@ -2,6 +2,7 @@
 
 const { recognised } = require('./tactics.js');
 const { angleDifference } = require('./vehicles.js');
+const { driveWithBarricades } = require('./barricade-movement.js');
 
 const EPS = 1e-8;
 const clamp = (value, limit) => Math.max(-limit, Math.min(value, limit));
@@ -13,16 +14,19 @@ function steer(run, actor, heading, speed, dt, geometry, limit = Infinity) {
   const old = actor.driveSpeed || 0;
   const request = old * speed < 0 ? 0 : speed;
   actor.driveSpeed = old + clamp(request - old, dt * 16);
-  const travel = clamp((old + actor.driveSpeed) / 2 * dt, limit);
+  const budget = (old + actor.driveSpeed) / 2 * dt;
+  const travel = clamp(budget, limit);
   const mid = actor.bodyAngle + turn / 2;
   actor.bodyAngle += turn;
   const next = { x: actor.x + travel * Math.cos(mid), y: actor.y + travel * Math.sin(mid) };
-  if (!geometry.segmentFree(run, actor, actor, next)) {
-    actor.driveSpeed = 0;
-    return false;
-  }
-  Object.assign(actor, next);
-  return true;
+  return driveWithBarricades(run,actor,next,Math.abs(budget),dt,point=>{
+    if (!geometry.segmentFree(run, actor, actor, point)) {
+      actor.driveSpeed = 0;
+      return false;
+    }
+    Object.assign(actor, point);
+    return true;
+  });
 }
 
 function intersects(actor, shot, from, to) {
@@ -34,7 +38,7 @@ function intersects(actor, shot, from, to) {
 // The battle step moves a tank first, then sweeps the projectile. Clip the
 // flight at the first other collider before testing each candidate trajectory.
 function forecast(run, geometry, actor, shot, flight, dt, next, speed, dodge) {
-  const copy = { id: actor.id, x: actor.x, y: actor.y, r: actor.r, bodyAngle: actor.bodyAngle, driveSpeed: actor.driveSpeed };
+  const copy = { id: actor.id, type: actor.type, x: actor.x, y: actor.y, r: actor.r, bodyAngle: actor.bodyAngle, driveSpeed: actor.driveSpeed };
   // Only the current step may be a tiny remainder of a browser frame.
   // Subsequent predictions use the simulation's normal 60 Hz step.
   for (let from = 0; from < flight;) {
@@ -45,7 +49,8 @@ function forecast(run, geometry, actor, shot, flight, dt, next, speed, dodge) {
     } else if (next) {
       const dx = next.x - copy.x, dy = next.y - copy.y;
       const ratio = Math.min(1, step * speed / Math.max(EPS, Math.hypot(dx, dy)));
-      geometry.move(run, copy, dx * ratio, dy * ratio);
+      const end = { x:copy.x+dx*ratio, y:copy.y+dy*ratio };
+      driveWithBarricades(run,copy,end,step*speed,step,point=>geometry.move(run,copy,point.x-copy.x,point.y-copy.y));
     }
     if (intersects(copy, shot, from, to)) return 'hit';
     from = to;

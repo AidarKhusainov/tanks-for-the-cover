@@ -192,6 +192,37 @@ function minefields(c,world,ghost){
     c.restore();
   }
 }
+function barricadeSections(c,point,preview){
+  const rotated=point.orientation===90;
+  for(const rect of point.sections||[]){
+    const {x,y,w,h}=rect;
+    c.save();
+    c.translate(x+w/2,y+h/2);
+    if(rotated)c.rotate(Math.PI/2);
+    const length=rotated?h:w,depth=rotated?w:h;
+    c.beginPath();c.rect(-length/2,-depth/2,length,depth);c.clip();
+    if(preview)block(c,-length/2,-depth/2,length,depth,'#ffa84c49');
+    const width=Math.min(.37,length*.88),count=Math.max(1,Math.round(length/.54));
+    c.strokeStyle='#342d2b';c.lineWidth=.07;
+    c.beginPath();
+    for(let i=0;i<=count*4;i++){
+      const along=(i/(count*4)-.5)*length;
+      const off=(i%2===0?-.11:.12)*Math.min(depth,1);
+      if(i===0)c.moveTo(along,off);else c.lineTo(along,off);
+    }
+    c.stroke();
+    for(let i=0;i<count;i++){
+      const left=(i+.5)*length/count-length/2;
+      const leg=Math.min(.29,depth*.43);
+      c.beginPath();c.moveTo(left-width/2,-leg);c.lineTo(left+width/2,leg);
+      c.moveTo(left-width/2,leg);c.lineTo(left+width/2,-leg);
+      c.moveTo(left,-leg*.53);c.lineTo(left,leg*1.25);
+      c.strokeStyle='#f1c17f';c.lineWidth=.16;c.stroke();
+      c.strokeStyle='#3d4650';c.lineWidth=.085;c.stroke();
+    }
+    c.restore();
+  }
+}
 function defenses(c,run,ghost){
   const world=run.world;
   for(const wreck of world.wrecks){
@@ -204,6 +235,7 @@ function defenses(c,run,ghost){
   for(const p of world.emplacements){
     c.save();if(ghost===p)c.globalAlpha=.72;
     if(p.kind==='barricade'){
+      barricadeSections(c,p,ghost===p);
       const x=p.x-p.r,y=p.y-p.r*.75;
       block(c,x,y,p.r*2,p.r*1.5,INK);
       for(let j=0;j<3;j++)block(c,x+.04,y+.05+p.r*j*.45,p.r*2-.08,p.r*.35,'#c28754');

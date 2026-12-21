@@ -228,7 +228,10 @@ function prepare(session,branches,actions,finalMines=false) {
         // Leave the road open to close in with the short flame cone.
         const needsAccess=run.weapons[run.world.player.weaponId].type==='flame';
         const kind=north&&!needsAccess&&!(finalMines&&run.wave===8)?'barricade':'mine';
-        if(act('workshop',{command:{type:'build',kind,wreckId:body.id}}).ok) continue;
+        const command={type:'build',kind,wreckId:body.id};
+        // Keep the sections along the northern approach for this interception plan.
+        if(kind==='barricade')command.orientation=90;
+        if(act('workshop',{command}).ok) continue;
       }
       act('workshop',{command:{type:'scrap-wreck',wreckId:body.id}});
     }

@@ -1,7 +1,7 @@
 'use strict';
 const {icon,landscape}=require('./art.js');
 const {button,escape,scrapMark}=require('./dom.js');
-const {armorHint,workshopModel,weaponLabel,directionLabel}=require('./model.js');
+const {armorHint,workshopModel,weaponLabel,directionLabel,barricadeReport}=require('./model.js');
 const {BATTLE}=require('../content/vehicles.js');
 const {ECONOMY,ARMOR}=require('../content/economy.js');
 const {renderChoices,attackSummary}=require('./choices.js');
@@ -74,6 +74,7 @@ function receiptLine(r){
   if(r.healed>0)facts.push(`<span>${icon('tank')} Танк${r.revived?' вернулся':''} · восстановлено +${Math.ceil(r.healed)} HP бесплатно</span>`);
   if(r.turrets)facts.push(`<span class="loss">Турели −${r.turrets}</span>`);
   if(r.barricades)facts.push(`<span class="loss">Баррикады −${r.barricades}</span>`);
+  if(r.barricadeSlow)facts.push(`<span>${icon('barricade')} ${barricadeReport(r.barricadeSlow)}</span>`);
   for(const g of r.guns)facts.push(`<span>${icon(g.type)} ${g.returned?'Вернулось с турели':'Трофей'} · ${weaponLabel(g.type)} → склад</span>`);
   if(r.fields)facts.push(`<span class="loss">Минные поля −${r.fields}</span>`);
   if(r.free)facts.push('<span>Получено бесплатное подключение</span>');
@@ -165,7 +166,7 @@ function helpPanel(view,guided){
     <p>Сначала идут шесть танков, затем Сверхтяж. Предупреждение о таране длится 1,55 с, с 1200 HP — 1,4 с, с 600 HP — 1,25 с. Красная полоса — таран. Штаб теряет ${BATTLE.boss.structureDamage} HP. Каждое минное поле останавливает сверхтяжа один раз. Повторные подрывы только наносят урон. Можно встать на пути, если у танка больше ${BATTLE.boss.tankDamage} HP. С разгоном удар снимет ${BATTLE.boss.tankDamage} HP, а погибший танк не остановит босса. Сопровождение выходит до гибели сверхтяжа.</p>
     <h3>Между волнами</h3>
     <p>Нажмите на корпус, танк, штаб, постройку или ворота. С клавиатуры используйте Tab и Enter. Наведение или фокус показывает результат. На сенсорном экране коснитесь действия для просмотра и нажмите ещё раз для подтверждения. Esc закроет меню. До старта можно отменить операции мастерской вместе с расстановкой. Отряд можно сменить отдельно, бонус останется.</p>
-    <p>Из среднего корпуса получатся мины или баррикада. Броню штаба, турели и баррикады можно усилить за лом.</p>
+    <p>Из среднего корпуса получатся мины или баррикада. Перед покупкой поверните секции ежей и проверьте проходы. Броню штаба, турели и баррикады можно усилить за лом.</p>
     <p>С ${BATTLE.sapper.firstWave}-й волны танк может вызвать Сапёра, если видит на пути два поля с пятью зарядами в сумме или больше. Уничтожьте танк до конца отсчёта. Попытка одна на волну. Жёлтый Сапёр не стреляет и теряет ${BATTLE.sapper.cost} HP за каждый снятый заряд.</p>
     <p>Дайте носителю с золотой отделкой башни выехать из ворот. Подбейте его там, где хотите установить турель. Чтобы автоогонь не помешал, в меню турели или штаба прикажите орудию пропускать носителей. Трофей попадёт на склад даже при потере корпуса.</p>
     <p>Штаб → Склад. Поставьте трофей на танк, в штаб или на тяжёлый корпус. Первое подключение автоогня бесплатно. Зелёная область показывает зону автоогня.</p>

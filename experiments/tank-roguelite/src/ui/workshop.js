@@ -4,6 +4,7 @@ const {escape,commandButton,origin,button}=require('./dom.js');
 const {ECONOMY,DEFENSES}=require('../content/economy.js');
 const {ENEMIES,BATTLE}=require('../content/vehicles.js');
 const {mineReach}=require('../domain/battle/defenses.js');
+const {BARRICADE_SPEED}=require('../domain/battle/barricades.js');
 const {weaponStats}=require('../domain/battle/weapons.js');
 const {armorOffer,connectionCost}=require('../domain/run/workshop.js');
 
@@ -25,7 +26,6 @@ function mineLegend(mine){
 
 function purchase(view,label,action,symbol,detail='',danger=false){
   const result=view.quote(action);
-  if(result.ok&&action.kind==='barricade')detail=result.state.world.emplacements.at(-1).hp+' HP. '+detail;
   if(result.ok&&action.kind==='mine')detail+=' '+mineLegend(result.state.world.mines.at(-1));
   const reason=result.reason==='insufficient-scrap'?'Не хватает лома.':reasonLabel(result.reason);
   return commandButton(label,action,{symbol,danger,cost:result.required??result.cost,refund:result.refund,
@@ -151,13 +151,25 @@ function repair(view,model){
     (amount?(amount>10?fix(10):'')+fix(amount):note('Для ремонта нужен лом.'));
 }
 
+const sectionSlow=Math.round((1-BARRICADE_SPEED)*100);
+const sectionHint=`Ежи с проволокой замедляют лёгкие, средние танки и сапёра на ${sectionSlow}%.`;
+function barricadePanel(view,body){
+  const action={type:'build',kind:'barricade',wreckId:body.id,orientation:0,distribution:'split'};
+  return heading('Баррикада','barricade')+
+    note(sectionHint)+
+    '<label class="field">Направление секций<select data-role="barricade-orientation"><option value="0">Запад — восток</option><option value="90">Север — юг</option></select></label>'+
+    '<label class="field">Расположение<select data-role="barricade-distribution"><option value="split">По одной с каждой стороны</option><option value="negative">Обе к западу</option><option value="positive">Обе к востоку</option></select></label>'+
+    '<p id="barricade-forecast" data-barricade-forecast aria-live="polite"></p>'+
+    commandButton('Построить',action,{symbol:'barricade',cost:ECONOMY.barricade,disabled:!view.quote(action).ok});
+}
+
 function wreckMenu(view,model,body,selectedId){
   const heavy=body.type==='heavy';
   const build=(kind,title,detail)=>purchase(view,title,{type:'build',kind,wreckId:body.id},kind,detail);
   const actions=heavy
     ?(model.mounts.length>=4?note('Уже стоят две турели. Сначала уберите одну.'):
       branch('equipment','point','Турель',heading('Турель','point')+installation(view,model,selectedId,null,body)))
-    :build('barricade','Баррикада','Перекроет путь вместо корпуса. '+delay('barricade'))+
+    :branch('barricade','barricade','Баррикада',barricadePanel(view,body),'−'+ECONOMY.barricade)+
       build('mine','Мины',`Проход открыт · ${DEFENSES.mine.charges} × ${DEFENSES.mine.damage} урона за отдельные въезды. ${delay('mine')}${sapperHint(view.run)}`);
   return heading(heavy?'Тяжёлый корпус':'Средний корпус','tool')+
     note(`До конца волны ${body.expiresAfterWave}. ${heavy?'Для турели.':''}`)+
@@ -232,7 +244,8 @@ function renderObjectMenu(view,id,selectedWeaponId){
   const body=model.wrecks.find(w=>w.id===id);
   if(body)return wreckMenu(view,model,body,selectedWeaponId);
   const barricade=run.world.emplacements.find(p=>p.id===id&&p.kind==='barricade');
-  if(barricade)return heading('Баррикада','barricade')+note(hp(barricade))+note(delay('barricade'))+
+  if(barricade)return heading('Баррикада','barricade')+note(hp(barricade))+
+    (barricade.sections?.length?note(sectionHint):'')+note(delay('barricade'))+
     stack(fortify(view,barricade)+remove(view,id,'Убрать баррикаду'));
   const mine=run.world.mines.find(m=>m.id===id);
   if(mine)return heading(`Мины №${run.world.mines.indexOf(mine)+1}`,'mine')+note(`Заряды · ${mine.charges} из ${DEFENSES.mine.charges} · по ${mine.damage} за вход`)+
@@ -252,10 +265,34 @@ function previewText(result,command,run){
     const object=command.pointId==='base'?world.base:world.emplacements.find(p=>p.id===command.pointId);
     detail.push(`Прочность после укрепления — ${hp(object)}. Укрепить можно один раз.`);
   }
-  if(command?.kind==='barricade'||command?.kind==='mine'){
-    if(command.kind==='barricade')detail.push(`Баррикада · ${result.state.world.emplacements.at(-1).hp} HP.`);
-    if(command.kind==='mine')detail.push(mineLegend(result.state.world.mines.at(-1)));
-    detail.push(delay(command.kind));
+  if(command?.kind==='barricade'){
+    const point=result.state.world.emplacements.at(-1);
+    const access=result.access||[];
+    detail.push(`Центр · ${point.hp} HP. Цена ${price(result.cost)}.`);
+    if(!point.sections?.length)detail.push('Места для секций нет.');
+    const current=access.find(route=>route.kind==='current');
+    const niche=access.find(route=>route.kind==='niche');
+    if(current)detail.push(`Путь отсюда к штабу ${current.points.length?'открыт':'перекрыт'}.`);
+    if(niche)detail.push(`Выезд из ниши ${niche.points.length?'открыт':'перекрыт'}.`);
+    if(result.warning)detail.push(barricadeWarning);
+    const forecast=result.barricadeForecast||[];
+    if(forecast.length){
+      const labels={light:'лёгкий',medium:'средний',heavy:'тяжёлый',boss:'сверхтяж',sapper:'сапёр'};
+      const decisions={blocked:'путь закрыт',breach:'пойдёт на пролом',
+        'clear-barricade':'путь закрыт, расчистит центр','clear-wreck':'расчистит проход'};
+      detail.push(forecast.map(route=>{
+        const estimate=route.delay>.05?`≈ +${route.delay.toFixed(1).replace('.',',')} с`:'';
+        const effect=decisions[route.decision]||estimate||
+          (route.replanned?'обходит баррикаду к штабу':'попадёт под замедление');
+        return `${directionLabel(route.lane)} · ${labels[route.type]} · ${effect}`;
+      }).join('\n'));
+    }else detail.push('Следующая атака обойдёт баррикаду по текущему прогнозу.');
+    detail.push('Пунктир — враги. Бирюзовые линии — проходы для вашего танка.');
+    if(result.unaffordable)detail.push('Не хватает лома.');
+    return detail.join('\n');
+  }
+  if(command?.kind==='mine'){
+    detail.push(mineLegend(result.state.world.mines.at(-1)),delay('mine'));
   }
   if(command?.type==='dismantle')detail.push(removal(run,command.pointId));
   if(command?.type==='repair')detail.push(`Штаб получит ${command.amount} HP.`);
@@ -265,4 +302,5 @@ function previewText(result,command,run){
   detail.push(`Остаток: ${result.state.scrap}.`);
   return detail.join(' ');
 }
-module.exports={renderObjectMenu,previewText,moves,gunName,repairAmount};
+const barricadeWarning='Проход будет закрыт. Можно строить и начать волну.';
+module.exports={renderObjectMenu,previewText,barricadeWarning,moves,gunName,repairAmount};

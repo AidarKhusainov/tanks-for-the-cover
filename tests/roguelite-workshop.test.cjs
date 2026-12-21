@@ -112,7 +112,7 @@ test('fortification stacks consistently with the barricade upgrade in either ord
     assert.equal(command(run,{type:'skip-carriers',pointId,enabled:true},geometry).ok,false);
     undo(run);
     assert.equal(run.world.emplacements[0].hp,285);
-    assert.equal(run.scrap,18);
+    assert.equal(run.scrap,19);
   }
 });
 test('each automatic gun can ignore carriers independently across swaps, removal and undo',()=>{

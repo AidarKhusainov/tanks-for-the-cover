@@ -1,13 +1,14 @@
 'use strict';
 
 const { ENEMIES, BATTLE, bossPlates } = require('../../content/vehicles.js');
-const { updatePlayer } = require('./vehicles.js');
+const { updatePlayer, entryLine } = require('./vehicles.js');
 const { fireWeapon, stepProjectiles } = require('./weapons.js');
 const { stepEmplacements } = require('./emplacements.js');
 const { assignRoles } = require('./tactics.js');
 const { stepEnemy } = require('./targets.js');
 const { stepBoss, pauseBoss } = require('./boss.js');
 const { stepMines } = require('./defenses.js');
+const { driveWithBarricades, recordBarricadeSlowdown } = require('./barricade-movement.js');
 const { callForSapper, resolveCalls, stepSapper, releaseSupport, reportedMines, clearPassage } = require('./sapper.js');
 
 function updateTimers(run, dt) {
@@ -23,22 +24,9 @@ function updateTimers(run, dt) {
   run.world.effects = run.world.effects.filter(effect => effect.ttl > 0);
 }
 
-// Speed through the short approach, in map units per second.
-const ENTRY_SPEED = 4;
-function entryLine(enemy,item,geometry) {
-  const gate = geometry.arena.gates[item.lane];
-  const axis = item.lane === 'north' ? 'y' : 'x';
-  const across = axis === 'y' ? 'x' : 'y';
-  const sign = item.lane === 'east' ? -1 : 1;
-  const edge = sign < 0 ? geometry.arena.width : 0;
-  const lip = edge + sign * enemy.r;
-  const halfWidth = (across === 'x' ? gate.w : gate.h) / 2;
-  return {axis,across,sign,edge,lip,halfWidth,gate};
-}
-
 function beginEntry(run, enemy, item, geometry, due) {
   if (!geometry.arena?.gates?.[item.lane]) return geometry.positionFree(run, enemy, enemy.x, enemy.y);
-  const {axis,across,sign,edge,lip,halfWidth,gate}=entryLine(enemy,item,geometry);
+  const {axis,across,sign,edge,lip,halfWidth,gate}=entryLine(enemy,item.lane,geometry.arena);
   const closeOrder = !!item.after;
   const waiting = run.world.waveTime - due < (closeOrder ? .35 : 1);
   const slots = [item.passageSlot ?? gate[across]];
@@ -61,24 +49,31 @@ function beginEntry(run, enemy, item, geometry, due) {
 function driveIn(run, enemy, dt, geometry, emit) {
   const {axis, sign, lip, end} = enemy.entry;
   const from = {x:enemy.x, y:enemy.y};
-  const travel = Math.min(ENTRY_SPEED * dt, (end - enemy[axis]) * sign);
-  const next = enemy[axis] + sign * travel;
-  // Until the rear clears the map edge the reserved footprint is sufficient.
-  if ((next - lip) * sign <= 0) enemy[axis] = next;
-  else {
-    if ((enemy[axis] - lip) * sign < 0) enemy[axis] = lip;
-    const delta = next - enemy[axis];
-    geometry.move(run, enemy, axis === 'x' ? delta : 0, axis === 'y' ? delta : 0);
-  }
+  const budget = BATTLE.entrySpeed * dt;
+  const travel = Math.min(budget, (end - enemy[axis]) * sign);
+  const intended = { ...from, [axis]: enemy[axis] + sign * travel };
+  let expected = travel;
+  driveWithBarricades(run,enemy,intended,budget,dt,point=>{
+    const next=point[axis];
+    expected=(next-from[axis])*sign;
+    // Until the rear clears the map edge the reserved footprint is sufficient.
+    if ((next - lip) * sign <= 0) enemy[axis] = next;
+    else {
+      if ((enemy[axis] - lip) * sign < 0) enemy[axis] = lip;
+      const delta = next - enemy[axis];
+      geometry.move(run, enemy, axis === 'x' ? delta : 0, axis === 'y' ? delta : 0);
+    }
+  });
   const moved = (enemy[axis] - from[axis]) * sign;
   enemy.driveSpeed = moved / dt;
   enemy.trackDistance = (enemy.trackDistance || 0) + moved;
-  if (Math.abs(enemy[axis] - end) < 1e-8 || moved < travel - 1e-8) {
+  const blocked=moved < expected - 1e-8;
+  if (Math.abs(enemy[axis] - end) < 1e-8 || blocked) {
     delete enemy.entry;
     // Reuse ordinary steering to brake and turn onto the first route.
     // The final fraction of a time step does not change the arrival speed.
     if (enemy.type !== 'boss') {
-      enemy.driveSpeed = moved < travel - 1e-8 ? 0 : ENTRY_SPEED;
+      enemy.driveSpeed = blocked ? 0 : BATTLE.entrySpeed;
       enemy.returning = true;
     }
   }
@@ -105,7 +100,7 @@ function releaseReserve(run,geometry,emit) {
     const fields=reportedMines(run,item);
     if(fields.length){
       const lead={...geometry.spawn(item.lane),id:item.id,type:item.type,r:ENEMIES[item.type].r};
-      const {axis,across,lip,gate,halfWidth}=entryLine(lead,item,geometry);
+      const {axis,across,lip,gate,halfWidth}=entryLine(lead,item.lane,geometry.arena);
       const slot=geometry.entrySlots(run,lead,axis,lip,gate[across],halfWidth).find(value=>{
         const start={...lead,[across]:value};
         return clearPassage(run,start,{...start,[axis]:lip},fields,geometry);
@@ -225,8 +220,11 @@ function stepBattle(run, dt, input, geometry, emit) {
     if (enemy.entry && enemy.bossPhase !== 'pause') driveIn(run, enemy, dt, geometry, emit);
     else if (enemy.type === 'boss') stepBoss(run, enemy, dt, geometry, emit);
     else if (enemy.type === 'sapper') stepSapper(run,enemy,dt,geometry,emit);
-    else if (!enemy.sprint && !enemy.breach && callForSapper(run,enemy,dt,geometry,emit)) continue;
-    else { stepEnemy(run, enemy, dt, geometry, emit); stepMines(run, enemy, previous, geometry, emit); }
+    else if (enemy.sprint || enemy.breach || !callForSapper(run,enemy,dt,geometry,emit)) {
+      stepEnemy(run, enemy, dt, geometry, emit);
+      stepMines(run, enemy, previous, geometry, emit);
+    }
+    recordBarricadeSlowdown(run,enemy,dt);
   }
   stepProjectiles(run, dt, geometry, emit);
   resolveCalls(run,emit);

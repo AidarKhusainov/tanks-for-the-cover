@@ -99,3 +99,40 @@ test('first shot records the actual intersected target instead of only a directi
 test('lost point location and voluntary dismantle remain distinguishable on result',()=>{
  const s=create();const r=s.run;r.phase='battle';r.world.base.hp=0;r.lastPointLoss={wave:1,pointId:'east',x:22,y:9};r.world.emplacements=[{id:'west',kind:'point',x:6,y:9,r:.45,hp:100}];s.step(.02,{});assert.ok(r.result.lastPoint.includes('утрачена'));assert.ok(r.result.lastPoint.includes('1'));
 });
+
+test('battle views retain scouting and defer route searches until preparation',()=>{
+ const s=create({arenaId:'fork-large'}),r=s.run,w=r.world;
+ Object.assign(r,{phase:'prep',wave:6,choices:{6:'raid'},upgradeChosen:true});
+ const center={id:'barrier',kind:'barricade',x:30,y:10,r:.45,hp:190,sections:[]};
+ w.emplacements=[center];
+ const calls=[];
+ s.simulation.geometry.previewPaths=(run,plan)=>{
+  const path={wave:plan.wave,hp:run.world.emplacements[0].hp,wrecks:run.world.wrecks.length};
+  calls.push(path);
+  return [path];
+ };
+ const planned=s.view();
+ assert.deepEqual(planned.paths,[{wave:6,hp:190,wrecks:0}]);
+ assert.deepEqual(planned.futurePaths,[{wave:7,hp:190,wrecks:0}]);
+ s.view();
+ assert.equal(calls.length,2);
+
+ assert.ok(s.action('start-wave').ok);
+ for(let i=0;i<3;i++){
+  center.hp-=10;
+  w.wrecks.push({id:'wreck-'+i,kind:'wreck',type:'medium',x:10+i,y:10,r:.45,hp:45,expiresAfterWave:7});
+  const battle=s.view();
+  assert.equal(battle.attack.wave,6);
+  assert.equal(battle.futureAttack.wave,7);
+  assert.equal(calls.length,2);
+  assert.equal(battle.paths,planned.paths);
+  assert.equal(battle.futurePaths,planned.futurePaths);
+ }
+ w.queue=[];
+ s.step(.02,{});
+ assert.equal(s.run.phase,'prep');
+ const after=s.view();
+ assert.deepEqual(after.paths,[{wave:7,hp:160,wrecks:3}]);
+ assert.deepEqual(after.futurePaths,[]);
+ assert.equal(calls.length,3);
+});

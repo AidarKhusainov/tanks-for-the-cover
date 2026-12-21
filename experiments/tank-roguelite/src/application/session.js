@@ -12,6 +12,27 @@ const {createProfileStore}=require('../adapters/profile-store.js');
 const {createSimulation}=require('../adapters/tank-core.js');
 const {createJournal}=require('./journal.js');
 const {weaponStats,aimPreview}=require('../domain/battle/weapons.js');
+const followingAttack=run=>[2,6].includes(run.wave)?planWave({...run,wave:run.wave+1}):null;
+
+function barricadeSummary(run,opening){
+ const slow=run.world.barricadeSlow;
+ if(!opening?.barricade && !slow?.enemyIds.length)return null;
+ return {enemies:slow?.enemyIds.length||0,seconds:slow?.seconds||0};
+}
+
+function barricadeForecast(paths,before,id){
+ return paths.flatMap(path=>{
+  const previous=before.find(old=>old.lane===path.lane&&old.type===path.type);
+  const comparable=Number.isFinite(path.hqSeconds)&&Number.isFinite(previous?.hqSeconds);
+  const delay=comparable?Math.max(0,path.hqSeconds-previous.hqSeconds):null;
+  const decision=path.points.length?path.decision:'blocked';
+  const previousDecision=previous?.points.length?previous.decision:'blocked';
+  const replanned=!!previous&&(previousDecision!==decision||previous.targetId!==path.targetId);
+  if(!(path.barricadeIds?.includes(id)||path.targetId===id||replanned||delay>.05))return [];
+  return [{lane:path.lane,type:path.type,decision,replanned,delay}];
+ });
+}
+
 function createSession({core,store=createProfileStore(null),seed=1,arenaId='fork',sessionId='local-session',clock=()=>0,buildId='source',initialRun,sceneId}={}){
  const journal=createJournal(sessionId,clock,buildId);let serial=0,pending=[],notice='',screen=null,previousTraining=null,trainingStep=0,pausedBeforeHangar=false,hidden=false,pathKey='',cachedPaths=[],cachedFuturePaths=[];
  // Keep a receipt per run. Training can suspend a preparation and later restore it.
@@ -76,7 +97,8 @@ function createSession({core,store=createProfileStore(null),seed=1,arenaId='fork
   const breach=outcome==='lost'?{...loss,lane,description:`Штаб потерян на волне ${run.wave}. ${advice}`}:null;
   const points=run.world.emplacements.filter(p=>p.kind==='point'&&p.hp>0).length;
   const lastPoint=run.lastPointLoss?`Точка уничтожена на волне ${run.lastPointLoss.wave}; её позиция утрачена. Сохранилось точек: ${points}.`:points?`Сохранилось огневых точек: ${points}.`:'К концу боя полевых точек не осталось.';
-  run.result={outcome,wave:run.wave,battleTime:run.time,kills:run.stats.kills,unlocks:[],breach,lastPoint,highlight};
+  run.result={outcome,wave:run.wave,battleTime:run.time,kills:run.stats.kills,unlocks:[],breach,lastPoint,highlight,
+   barricadeSlow:barricadeSummary(run,opening)};
   publish('run-result',{...run.result,vehicle:run.vehicle});
   const before=unlocksAtStart.get(run.id)||[];
   run.result.unlocks=[...session.profile.vehicles,...session.profile.weapons].filter(x=>!before.includes(x));
@@ -115,7 +137,7 @@ function createSession({core,store=createProfileStore(null),seed=1,arenaId='fork
     }),
     turrets:lost.filter(p=>p.kind==='point').length,barricades:lost.filter(p=>p.kind==='barricade').length,
     free:run.freeConnections-opening.free,fields:opening.fields-world.mines.length,
-    wrecks:world.wrecks.length,atGate:opening.atGate
+    wrecks:world.wrecks.length,atGate:opening.atGate,barricadeSlow:barricadeSummary(run,opening)
    });
    opening=null;
   }
@@ -163,11 +185,15 @@ function createSession({core,store=createProfileStore(null),seed=1,arenaId='fork
    const allowed=launchStatus(run);if(!allowed.ok)return allowed;
    opening={scrap:run.scrap,base:run.world.base.hp,kills:run.stats.kills,deaths:run.stats.deaths,
     sites:run.world.emplacements.map(({id,kind,weaponId})=>({id,kind,weaponId})),
+    barricade:run.world.emplacements.some(p=>p.kind==='barricade'&&p.hp>0&&Array.isArray(p.sections)),
     fields:run.world.mines.length,free:run.freeConnections,atGate:0};
    if(run.phase==='deployment'){
     run.world.projectiles=[];run.world.effects=[];run.world.player.cooldown=0;
    }
-   const plan=planWave(run);run.world.queue=plan.queue.map(e=>({...e}));run.world.waveTime=0;run.world.sapperCalls=[];run.world.enemies=run.world.enemies.filter(e=>e.kind!=='target');run.waveDamage=0;run.phase='battle';run.history=[];
+   const plan=planWave(run);
+   refreshPaths(run,plan,followingAttack(run));
+   run.world.queue=plan.queue.map(e=>({...e}));run.world.waveTime=0;run.world.sapperCalls=[];run.world.enemies=run.world.enemies.filter(e=>e.kind!=='target');run.waveDamage=0;run.phase='battle';run.history=[];
+   run.world.barricadeSlow={enemyIds:[],seconds:0};
    publish('wave-start',{plan});return{ok:true};
   }
   if(type==='workshop'){
@@ -223,10 +249,21 @@ function createSession({core,store=createProfileStore(null),seed=1,arenaId='fork
    const contours=id==='range'?[...sectors(session.run,false,weaponId),...sectors(copy,false,weaponId)]:[];
    return{ok:true,state:copy,events:[],contours};
   }
-  const result=workshop.command(copy,command,session.simulation.geometry,{preview:true});
+  const geometry=session.simulation.geometry;
+  const isBarricade=command?.type==='build'&&command.kind==='barricade';
+  let result=workshop.command(copy,command,geometry,{preview:true});
+  const unaffordable=isBarricade&&result.reason==='insufficient-scrap';
+  if(unaffordable)result=workshop.command({...copy,scrap:result.required},command,geometry,{preview:true});
   if(!result.ok)return {...result,paths:[],sectors:[]};
   const {state}=result;
-  return {...result,paths:session.simulation.geometry.previewPaths(state,planWave(state)),sectors:sectors(state)};
+  const plan=planWave(state);
+  if(!isBarricade)return {...result,paths:geometry.previewPaths(state,plan),sectors:sectors(state)};
+  const options={allTypes:true};
+  const paths=geometry.previewPaths(state,plan,options);
+  const before=geometry.previewPaths(copy,plan,options);
+  const point=state.world.emplacements.at(-1);
+  return {...result,paths,unaffordable,sectors:sectors(state),
+   barricadeForecast:barricadeForecast(paths,before,point.id)};
  };
  function sectors(run,stationary=false,weaponId){
   const geometry=session.simulation.geometry;
@@ -237,14 +274,18 @@ function createSession({core,store=createProfileStore(null),seed=1,arenaId='fork
    return{id:mount.id,x:mount.x,y:mount.y,range:spec.range,points};
   });
  }
- session.view=()=>{
-  const run=session.run,attack=run.trainingComplete?null:planWave(run),futureAttack=[2,6].includes(run.wave)?planWave({...run,wave:run.wave+1}):null;
-  const key=JSON.stringify([run.id,run.seed,run.wave,run.choices,run.world.wrecks.map(w=>[w.id,w.x,w.y,w.r,w.hp]),run.world.emplacements.map(p=>[p.id,p.x,p.y,p.r,p.hp])]);
+ function refreshPaths(run,attack,futureAttack){
+  const key=JSON.stringify([run.id,run.seed,run.wave,run.choices,!!attack,run.world.wrecks.map(w=>[w.id,w.x,w.y,w.r,w.hp]),run.world.emplacements.map(p=>[p.id,p.x,p.y,p.r,p.hp,p.sections])]);
   if(key!==pathKey){
    cachedPaths=attack?session.simulation.geometry.previewPaths(run,attack):[];
    cachedFuturePaths=futureAttack?session.simulation.geometry.previewPaths(run,futureAttack):[];
    pathKey=key;
   }
+ }
+ session.view=()=>{
+  const run=session.run,attack=run.trainingComplete?null:planWave(run),futureAttack=followingAttack(run);
+  // During battle expose the launch plans. Live hull changes refresh them in preparation.
+  if(['prep','deployment'].includes(run.phase))refreshPaths(run,attack,futureAttack);
   const player=run.world.player;
   const aim=player.alive&&!screen&&!run.paused&&['deployment','battle'].includes(run.phase)
    ?aimPreview(run,player,session.simulation.geometry):null;

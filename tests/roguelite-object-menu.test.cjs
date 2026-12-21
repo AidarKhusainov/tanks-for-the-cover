@@ -3,6 +3,7 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
 const {createHeadlessSession}=require('./roguelite-fixtures.cjs');
+const {planWave}=require('../experiments/tank-roguelite/src/domain/run/waves.js');
 const {createWeapon}=require('../experiments/tank-roguelite/src/domain/run/equipment.js');
 const {renderObjectMenu,previewText}=require('../experiments/tank-roguelite/src/ui/workshop.js');
 const commands=html=>[...html.matchAll(/data-command="([^"]+)"/g)].map(m=>JSON.parse(m[1].replaceAll('&quot;','"')));
@@ -162,4 +163,90 @@ test('hovered repairs and construction cannot spend the last scrap until committ
   assert.match(previewText(s.preview(repair),repair,r),/5 HP/);
   assert.equal(r.world.base.hp,151);
   assert.equal(r.scrap,1);
+});
+
+test('barricade purchase offers orientation and section layout before spending anything',()=>{
+  const {s,r,menu}=setup();
+  const html=menu('box');
+  assert.match(html,/data-branch="barricade"/);
+  assert.match(html,/data-role="barricade-orientation"/);
+  assert.match(html,/data-role="barricade-distribution"/);
+  assert.match(html,/data-barricade-forecast/);
+  assert.deepEqual(commands(html).find(c=>c.kind==='barricade'),{
+    type:'build',kind:'barricade',wreckId:'box',orientation:0,distribution:'split'
+  });
+  assert.equal(r.scrap,9);
+  r.scrap=0;
+  const action={type:'build',kind:'barricade',wreckId:'box',orientation:90,distribution:'negative'};
+  const preview=s.preview(action);
+  assert.ok(preview.ok&&preview.unaffordable);
+  assert.match(previewText(preview,action,r),/190 HP.*Цена 1 ед. лома/);
+  assert.equal(s.action('workshop',{command:action}).reason,'insufficient-scrap');
+  assert.equal(r.world.emplacements.length,0);
+});
+
+test('barricade forecast distinguishes a closed player passage from a bypassing attack',()=>{
+  const {s,r}=setup();
+  const action={type:'build',kind:'barricade',wreckId:'box'};
+  const preview=s.preview(action);
+  const text=previewText({...preview,access:[
+    {kind:'current',points:[]},{kind:'niche',points:[{x:2,y:3},{x:3,y:3}]}
+  ],warning:'last-exit-blocked',barricadeForecast:[]},action,r);
+  assert.match(text,/Путь .* к штабу перекрыт/);
+  assert.match(text,/Выезд из ниши открыт/);
+  assert.match(text,/строить и начать волну/i);
+  assert.match(text,/Следующая атака обойдёт/);
+});
+
+test('a bypass already caused by an existing barricade does not count for a new site',()=>{
+  const {s,r}=setup();
+  const placed={id:'older',kind:'barricade',hp:190,x:8,y:12,r:.45,sections:[]};
+  r.world.emplacements.push(placed);
+  s.simulation.geometry.previewPaths=()=>[{
+    lane:'east',type:'medium',decision:'advance',targetId:null,
+    points:[{x:26,y:12},{x:22,y:12}],hqSeconds:6,barricadeIds:[placed.id]
+  }];
+  const action={type:'build',kind:'barricade',wreckId:'box'};
+  const preview=s.preview(action);
+  assert.deepEqual(preview.barricadeForecast,[]);
+  assert.match(previewText(preview,action,r),/Следующая атака обойдёт/);
+});
+
+test('the large fork preview compares only routes that reach HQ before and after the build',()=>{
+  const s=createHeadlessSession({arenaId:'fork-large'}),r=s.run;
+  Object.assign(r,{phase:'prep',wave:4,scrap:1,choices:{4:'scrap'}});
+  r.world.wrecks=[{id:'donor',kind:'wreck',type:'medium',x:30,y:6,r:.45,hp:45,maxHp:45,expiresAfterWave:4}];
+  r.world.enemies=[];
+  const action={type:'build',kind:'barricade',wreckId:'donor'};
+  const before=s.simulation.geometry.previewPaths(r,planWave(r),{allTypes:true});
+  const preview=s.preview(action);
+  const northHeavy=p=>p.lane==='north'&&p.type==='heavy';
+  const northMedium=p=>p.lane==='north'&&p.type==='medium';
+
+  assert.equal(before.find(northHeavy).decision,'breach');
+  assert.equal(before.find(northHeavy).targetId,'donor');
+  assert.equal(preview.paths.find(northHeavy).decision,'advance');
+  assert.equal(preview.paths.find(northHeavy).targetId,null);
+  assert.equal(preview.barricadeForecast.find(northHeavy).delay,null);
+  assert.ok(preview.barricadeForecast.find(northMedium).delay>.05);
+  const forecast=previewText(preview,action,r);
+  assert.match(forecast,/север · тяжёлый · обходит баррикаду к штабу/);
+  assert.match(forecast,/север · средний · ≈ \+0,7 с/);
+});
+
+test('a boss aiming to ram the new center gets a qualitative forecast',()=>{
+  const {s,r}=setup();
+  Object.assign(r,{wave:8,choices:{4:'scrap',6:'raid'}});
+  r.world.wrecks=[{id:'donor',kind:'wreck',type:'medium',x:22,y:10.7,r:.45,hp:45,maxHp:45}];
+  const action={type:'build',kind:'barricade',wreckId:'donor'};
+  const before=s.simulation.geometry.previewPaths(r,planWave(r),{allTypes:true});
+  const preview=s.preview(action);
+  const boss=p=>p.type==='boss';
+  assert.equal(before.find(boss).decision,'breach');
+  assert.equal(before.find(boss).targetId,'donor');
+  assert.equal(before.find(boss).hqSeconds,null);
+  assert.equal(preview.paths.find(boss).decision,'breach');
+  assert.equal(preview.paths.find(boss).hqSeconds,null);
+  assert.equal(preview.barricadeForecast.find(boss).delay,null);
+  assert.match(previewText(preview,action,r),/восток · сверхтяж · пойдёт на пролом\n/);
 });

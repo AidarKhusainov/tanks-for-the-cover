@@ -141,12 +141,11 @@ function drawArrow(ctx,from,to,color,width=.055){
   ctx.strokeStyle=color;ctx.fillStyle=color;ctx.lineWidth=width;ctx.beginPath();ctx.moveTo(from.x,from.y);ctx.lineTo(to.x,to.y);ctx.stroke();
   ctx.beginPath();ctx.moveTo(to.x,to.y);ctx.lineTo(to.x-size*Math.cos(angle-.5),to.y-size*Math.sin(angle-.5));ctx.lineTo(to.x-size*Math.cos(angle+.5),to.y-size*Math.sin(angle+.5));ctx.closePath();ctx.fill();
 }
-function drawPaths(ctx,paths,{color,dash}){
+function drawPaths(ctx,paths,{color,dash,ink='#ac3828'}){
   ctx.save();
   for(const path of paths||[]){
     const points=path.points||[];
     if(points.length<2)continue;
-    const ink='#ac3828';
     ctx.beginPath();ctx.moveTo(points[0].x,points[0].y);
     for(const point of points.slice(1))ctx.lineTo(point.x,point.y);
     ctx.setLineDash(dash);ctx.lineWidth=.155;ctx.strokeStyle=ink;ctx.stroke();

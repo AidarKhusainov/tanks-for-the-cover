@@ -6,8 +6,8 @@ const vm=require('node:vm');
 const MODULES=[
  'content/arenas.js','content/vehicles.js','content/weapons.js','content/economy.js','content/waves.js',
  'domain/run/state.js','domain/run/waves.js','domain/run/equipment.js','domain/run/settlement.js','domain/run/workshop.js','domain/run/upgrades.js',
- 'domain/battle/vehicles.js','domain/battle/weapons.js','domain/battle/emplacements.js','domain/battle/defenses.js','domain/battle/evasion.js','domain/battle/tactics.js','domain/battle/targets.js','domain/battle/boss.js','domain/battle/sapper.js','domain/battle/simulation.js',
- 'domain/profile.js','adapters/profile-store.js','adapters/tank-core.js','application/journal.js','application/session.js',
+ 'domain/battle/vehicles.js','domain/battle/weapons.js','domain/battle/emplacements.js','domain/battle/defenses.js','domain/battle/barricades.js','domain/battle/barricade-movement.js','domain/battle/evasion.js','domain/battle/tactics.js','domain/battle/targets.js','domain/battle/boss.js','domain/battle/sapper.js','domain/battle/simulation.js',
+ 'domain/profile.js','adapters/profile-store.js','adapters/tank-core.js','adapters/barricade-routing.js','application/journal.js','application/session.js',
  'ui/input.js','ui/model.js','ui/art.js','ui/dom.js','ui/signals.js','ui/terrain.js','ui/superheavy.js','ui/sprites.js','ui/board.js','ui/workshop.js','ui/choices.js','ui/upgrades.js','ui/onboarding.js','ui/hangar.js','ui/result.js','ui/audio.js','ui/layout.js','ui/map.js','ui/field.js','ui/index.js','main.js'
 ];
 function spatialSource(){

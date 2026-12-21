@@ -3,6 +3,7 @@
 const { BATTLE } = require('../../content/vehicles.js');
 const { canReachTarget, weaponStats } = require('./weapons.js');
 const { segmentDistance, mineReach } = require('./defenses.js');
+const { driveWithBarricades } = require('./barricade-movement.js');
 
 const distance = (a,b) => Math.hypot(a.x-b.x,a.y-b.y);
 const rank = {boss:4,heavy:3,medium:2,light:1};
@@ -116,17 +117,26 @@ function formationMove(run,unit,lead,threat,geometry) {
   const sapper=run.world.enemies.find(e=>e.id===unit.supportId && active(e));
   if(!lead || unit===lead || (!sapper && (!assault(lead) || lead.entry || distance(lead,unit)>4)))return null;
   const {base}=run.world;
-  const lane=lead.sprint?.end || lead.waitingLane || (['warning','charge'].includes(lead.bossPhase) && lead.chargeEnd);
+  const barricade=lead.barricadeLane && run.world.emplacements.find(point=>point.id===lead.barricadeLane && point.hp>0);
+  const lane=lead.sprint?.end || lead.waitingLane || (['warning','charge'].includes(lead.bossPhase) && lead.chargeEnd) || barricade;
   const reach=weaponStats(run,lead).range;
   const target=lane || (distance(lead,base)<=reach+1 && geometry.visible(run,lead,base,{excludeIds:[unit.id]}) && base) ||
     (threat && (distance(lead,threat)<=reach || sprintEnd(run,lead,threat,geometry,[unit.id])) && threat);
   const spacing=unit.r+lead.r+.18;
+  if(barricade && unit.barricadeYield?.id===barricade.id &&
+      segmentDistance(lead,target,unit.barricadeYield.pos)>=spacing &&
+      (distance(unit,unit.barricadeYield.pos)<.06 || safe(run,unit,unit.barricadeYield.pos,geometry,visibleMines(run,unit,geometry)))) {
+    return {pos:unit.barricadeYield.pos,intent:'clear'};
+  }
   if(target && segmentDistance(lead,target,unit)<spacing){
     const across=offset(lead,target,0,1);
     const side=(unit.x-lead.x)*(across.x-lead.x)+(unit.y-lead.y)*(across.y-lead.y)>=0?1:-1;
     for(const sign of [side,-side]){
-      const pos=offset(unit,{x:unit.x+target.x-lead.x,y:unit.y+target.y-lead.y},0,.85*sign);
-      if(safe(run,unit,pos,geometry,visibleMines(run,unit,geometry)))return {pos,intent:'clear'};
+      const pos=offset(unit,{x:unit.x+target.x-lead.x,y:unit.y+target.y-lead.y},0,(barricade?spacing+.08:.85)*sign);
+      if(safe(run,unit,pos,geometry,visibleMines(run,unit,geometry))){
+        if(barricade) unit.barricadeYield={id:barricade.id,pos};
+        return {pos,intent:'clear'};
+      }
     }
   }
   // A committed ram or sprint takes priority over stepping into a line of fire.
@@ -248,13 +258,14 @@ function driveSprint(run,unit,dt,geometry) {
   }
   const travel=BATTLE.sprint.speed*dt, gap=distance(unit,end);
   const pos=offset(unit,end,Math.min(travel,gap),0);
-  const free=geometry.segmentFree(run,unit,unit,pos);
-  if(free){
-    Object.assign(unit,pos);
-    unit.trackDistance=(unit.trackDistance||0)+Math.min(travel,gap);
-  }
+  const free=driveWithBarricades(run,unit,pos,travel,dt,point=>{
+    if(!geometry.segmentFree(run,unit,unit,point))return false;
+    unit.trackDistance=(unit.trackDistance||0)+distance(unit,point);
+    Object.assign(unit,point);
+    return true;
+  });
   unit.driveSpeed=free?BATTLE.sprint.speed:0;
-  if(!free || gap<=travel){
+  if(!free || distance(unit,end)<=1e-8){
     unit.sprint=null;
     unit.sprintReady=run.world.time+BATTLE.sprint.cooldown;
     unit.routeCache=null;

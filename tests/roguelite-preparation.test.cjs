@@ -12,6 +12,26 @@ const plain=html=>html.replace(/<[^>]+>/g,'').replace(/\s+/g,' ');
 const dock=s=>dockContent(s.view(),preparationStep(s.view()),'',false);
 const apply=(s,command)=>assert.equal(s.action('workshop',{command}).ok,true);
 
+test('barricade slowdown is reported per wave and the next wave resets the counters',()=>{
+  const s=createHeadlessSession(),r=s.run;
+  Object.assign(r,{phase:'prep',wave:2,scrap:1});
+  r.world.wrecks=[{id:'hull',kind:'wreck',type:'medium',x:12,y:11,r:.45,hp:45}];
+  apply(s,{type:'build',kind:'barricade',wreckId:'hull'});
+  const [point]=r.world.emplacements;
+  assert.ok(s.action('start-wave').ok);
+  r.world.barricadeSlow={enemyIds:['one','two'],seconds:4.25};
+  r.world.queue=[];
+  s.step(.05,{});
+  assert.equal(r.wave,3);
+  assert.ok(r.world.emplacements.includes(point));
+  assert.match(plain(receiptLine(s.view().receipt)),/затронуто врагов 2 .* 4,3 с суммарно/);
+  assert.ok(s.action('start-wave').ok);
+  assert.deepEqual(r.world.barricadeSlow,{enemyIds:[],seconds:0});
+  r.world.base.hp=0;
+  s.step(.05,{});
+  assert.deepEqual(s.view().result.barricadeSlow,{enemies:0,seconds:0});
+});
+
 test('Esc closes repeated scouting without overriding actual readiness or spending a second bonus',()=>{
   const s=scene('second-scout'),nav=preparationNavigation();
   assert.equal(nav.panel(s.view()),'scout');
