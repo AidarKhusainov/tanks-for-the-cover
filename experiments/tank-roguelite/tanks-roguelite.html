@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#101724">
-<meta name="roguelite-build" content="912ae51bafcd">
+<meta name="roguelite-build" content="7eaba8ee77b9">
 <title>Танчики — Трофейная оборона</title>
 <style>
 *{box-sizing:border-box}
@@ -609,7 +609,7 @@ button.spot.mine-preview i{visibility:hidden}
       return graph;
     }
 
-    path(from, target, obstacles = []) {
+    path(from, target, obstacles = [], skipGraph) {
       const radius = from.r ?? TANK_RADIUS;
       const ignored = [from.id, target.id].filter(Boolean);
       const objects = obstacles.filter(object => !ignored.includes(object.id));
@@ -628,9 +628,13 @@ button.spot.mine-preview i{visibility:hidden}
       if (!validGoals.length) return null;
       const closest = list => list.slice().sort((a,b) => distance(a,from)-distance(b,from));
       for (const point of closest(validGoals)) if (this.segmentFree(from,point,radius,objects)) return [{x:from.x,y:from.y},point];
-      const {nodes} = this._graph(radius);
-      const near = point => nodes.filter(node => node.free && distance(node,point) <= .8 &&
+      const graph = this._graph(radius), connectorDistance = .8;
+      if (skipGraph?.({graph, from, goals: validGoals, radius, obstacles: objects, connectorDistance})) return null;
+      const {nodes} = graph;
+      const near = point => nodes.filter(node => node.free && distance(node,point) <= connectorDistance &&
         this.segmentFree(point,node,radius,objects));
+      const starts = near(from);
+      if (!starts.length) return null;
       const ends = new Map();
       for (const point of validGoals) for (const node of near(point)) {
         const cost = distance(node,point);
@@ -640,7 +644,7 @@ button.spot.mine-preview i{visibility:hidden}
       const previous = new Int32Array(nodes.length); previous.fill(-1);
       const heuristic = point => Math.min(...validGoals.map(goal => distance(point,goal)));
       const heap = new MinHeap();
-      for (const node of near(from)) {
+      for (const node of starts) {
         const travelled = distance(node,from); costs[node.id] = travelled;
         heap.push({id:node.id,travelled,cost:travelled+heuristic(node)});
       }
@@ -718,6 +722,38 @@ ARENAS['fork-large']={...first,id:'fork-large',name:'Большая развил
  niche:rect(first.niche),gates:Object.fromEntries(Object.entries(first.gates).map(([lane,g])=>[lane,rect(g)])),
  walls:first.walls.map(rect),roads:first.roads.map(rect),rough:first.rough.map(rect),
  landmarks:first.landmarks.map(point),intercepts:first.intercepts.map(point)
+};
+// The river reaches both board edges. Only the wooden deck connects the banks.
+ARENAS['mill-crossing']={
+ id:'mill-crossing',name:'Мельничная переправа',summary:'Два берега · 64 × 44',terrainSeed:146,
+ description:'На севере единственный мост, на западе мельница, на востоке склады. К восточному перехвату ведёт сухой объезд поймы.',
+ width:64,height:44,
+ base:{x:32,y:32,w:2,h:2},playerStart:{x:32,y:39},target:{x:32,y:35.8},
+ niche:{x:29.6,y:36.5,w:4.8,h:4.5},
+ gates:{west:{x:1.5,y:25,w:2,h:4},east:{x:62.5,y:31.5,w:2,h:4},north:{x:28,y:1.5,w:4,h:2}},
+ water:[{x:0,y:10,w:26,h:5},{x:30,y:10,w:34,h:5}],
+ bridge:{x:26,y:10,w:4,h:5},
+ rough:[{x:24.5,y:16.75,w:21.5,h:10.5},{x:29,y:15,w:17,h:1.75}],
+ walls:[
+  {x:16,y:4,w:6,h:4.5},{x:34,y:4,w:5,h:4},
+  {x:18,y:17,w:3,h:5},{x:29.8,y:15.2,w:2.7,h:1.45},
+  {x:12,y:22.3,w:4,h:4},{x:18,y:29.75,w:3,h:5},{x:45.5,y:30,w:4.5,h:4.4,style:'warehouse'},
+  {x:29,y:36.5,w:.6,h:5},{x:34.4,y:36.5,w:.6,h:5},{x:29,y:41,w:6,h:.5}
+ ],
+ roadCenterlines:[
+  [[28,0],[28,16],[23.25,16],[23.25,28.5]],
+  [[0,25],[7,25],[10.5,28.5],[54,28.5],[57,31.5],[64,31.5]],
+  [[32,28.5],[32,30.7]]
+ ],
+ mill:{x:19.55,y:19.58},
+ piers:[{x:11.25,y:9.35,w:1.1,h:1.4},{x:50,y:14.15,w:1.1,h:1.4}],
+ landmarks:[
+  {x:23,y:11.8,label:'Мост'},{x:14,y:18.55,label:'Мельница'},
+  {x:38,y:21,label:'Пойма'},{x:52,y:33.5,label:'Склады'},
+  {x:32,y:39,label:'Ремонтная ниша'}
+ ],
+ intercepts:[{x:28,y:16},{x:10,y:28},{x:40,y:28}],
+ testRoutes:[[[28,16],[24,16],[24,28],[40,28]],[[28,16],[40,28]],[[10,28],[54,28]]]
 };
 module.exports={ARENAS};
 
@@ -1127,7 +1163,8 @@ function apply(run,action,geometry) {
     if(barricade) {
       const access=geometry.barricadeAccess?.(run)??[];
       const blocked=legacyBlocked || access.some(route=>!route.points.length);
-      barricadeDetails={access,warning:blocked?'last-exit-blocked':null};
+      const warning=geometry.bridgeBlocked?.(run,id)?'bridge-blocked':blocked?'last-exit-blocked':null;
+      barricadeDetails={access,warning};
     }
   } else if(action.type==='skip-carriers'||action.type==='fortify') {
     const object=action.pointId==='base'?run.world.base:run.world.emplacements.find(p=>p.id===action.pointId);
@@ -1719,7 +1756,7 @@ function buildSections(arena,body,{orientation,distribution}) {
   const bounds=transform({x:0,y:0,w:arena.width,h:arena.height});
   const center=transform(body);
   const {base}=arena;
-  const walls=[...arena.walls,{x:base.x-base.w/2,y:base.y-base.h/2,w:base.w,h:base.h}].map(transform);
+  const walls=[...arena.walls,...(arena.water??[]),{x:base.x-base.w/2,y:base.y-base.h/2,w:base.w,h:base.h}].map(transform);
   const bottom=Math.max(0,center.y-depth/2);
   const top=Math.min(bounds.h,center.y+depth/2);
   const sectionLength=Math.max(0,(width-2*body.r)/2);
@@ -2746,7 +2783,12 @@ function stepEnemy(run, enemy, dt, geometry, emit) {
   const delayed = enemy.stuckTime >= BATTLE.clearanceDelay;
   const blocker = advancing && delayed && blockingPlayer(run, enemy, route, geometry);
   let target = blocker || breachTarget || goal;
-  if (!blocker && !breachTarget && advancing && (obstructed || delayed)) {
+  // At the bridge, a static route can reopen before the leading vehicle
+  // leaves the gap. Wait for it instead of firing at another nearby centre.
+  const bridge = geometry.arena?.bridge;
+  const atCrossing = bridge && enemy.y <= bridge.y + bridge.h + enemy.r;
+  const needsClearance = obstructed || (delayed && !atCrossing);
+  if (!blocker && !breachTarget && advancing && needsClearance) {
     const obstacle = (obstructed && geometry.barricadeObstruction?.(run,enemy,base)) ||
       blockingObject(run, enemy, base, geometry);
     if (obstacle) {
@@ -3171,7 +3213,8 @@ function plan(run,boss,geometry,emit) {
   }
   let goal=base, path=geometry.path(run,boss,base);
   if (!path) {
-    goal=blockingObject(run,boss,base,geometry)||base;
+    goal=(geometry.arena?.bridge && geometry.barricadeObstruction(run,boss,base)) ||
+      blockingObject(run,boss,base,geometry) || base;
     if (goal!==base) path=geometry.path(run,boss,goal);
   }
   const points=(path||[]).filter(p=>distance(boss,p)>.02);
@@ -3791,7 +3834,10 @@ const contains=(rect,x,y)=>x>=rect.x&&x<=rect.x+rect.w&&y>=rect.y&&y<=rect.y+rec
 function createGeometry(core,arena){
  if(typeof core?.Geometry!=='function')throw new Error('В ядре отсутствует Geometry API');
  const config={W:arena.width,H:arena.height,WALLS:arena.walls,BASE_RECT:{x:arena.base.x-arena.base.w/2,y:arena.base.y-arena.base.h/2,w:arena.base.w,h:arena.base.h}};
- const spatial=new core.Geometry(config);
+ // Water participates in the cached navigation graph and swept hull tests.
+ // It never enters the raycast geometry used for shots, sight or fire sectors.
+ const fireGeometry=new core.Geometry(config);
+ const spatial=arena.water?.length?new core.Geometry({...config,WALLS:[...arena.walls,...arena.water]}):fireGeometry;
  const colliders=run=>[run.world.base,run.world.player,...run.world.enemies,...run.world.wrecks,...run.world.emplacements].filter(x=>x&&x.hp>0&&x.alive!==false);
  // Reserve space for the hull crossing the boundary. Rays still hit its real position.
  function footprint(actor) {
@@ -3825,7 +3871,7 @@ function createGeometry(core,arena){
   segmentFree(run,actor,from,to,excludeIds=[]){return spatial.segmentFree(from,to,actor.r,obstacles(run),[actor.id,...excludeIds]);},
   move(run,actor,dx,dy){return spatial.move(actor,dx,dy,obstacles(run));},
   path(run,actor,target,options={}){
-   return routeAroundBarricades(spatial,actor,target,obstacles(run,{ignoreActors:true,...options}));
+   return routeAroundBarricades(spatial,actor,target,obstacles(run,{ignoreActors:true,...options}),arena.bridge);
   },
   hasBarricades(run){return run.world.emplacements.some(live);},
   barricadeObstruction(run,actor,target){
@@ -3848,7 +3894,7 @@ function createGeometry(core,arena){
   },
   onBoard(x,y){return x>=0 && x<=arena.width && y>=0 && y<=arena.height;},
   raycast(run,from,to,{excludeIds=[]}={}){
-   const hit=spatial.raycast(from,to,colliders(run),[from.id,...excludeIds].filter(Boolean));
+   const hit=fireGeometry.raycast(from,to,colliders(run),[from.id,...excludeIds].filter(Boolean));
    if(hit?.object.entry && !api.onBoard(from.x+(to.x-from.x)*hit.t,from.y+(to.y-from.y)*hit.t))return null;
    return hit;
   },
@@ -3878,6 +3924,25 @@ function createGeometry(core,arena){
    }
    return [{kind:'current',points:current},{kind:'niche',points:exit}];
   },
+  bridgeBlocked(run,barricadeId){
+   const bridge=arena.bridge;
+   if(!bridge)return false;
+   const site=run.world.emplacements.find(point=>point.id===barricadeId);
+   if(!site || !live(site))return false;
+   // The warning is about the player's crossing. The attack forecast uses
+   // the actual enemy types in each lane separately.
+   const r=run.world.player.r;
+   const reach=r+site.r;
+   if(site.x<bridge.x-reach || site.x>bridge.x+bridge.w+reach ||
+    site.y<bridge.y-reach || site.y>bridge.y+bridge.h+reach)return false;
+   // Sample several landing positions with a stand-off target. Compare
+   // the resulting layout with and without this particular centre.
+   const south={x:bridge.x+bridge.w/2,y:bridge.y+bridge.h+3,r:bridge.w/3};
+   const actor={id:'bridge-probe',r,...api.spawn('north')};
+   const solids=obstacles(run,{ignoreActors:true});
+   const canCross=objects=>!!routeAroundBarricades(spatial,actor,south,objects,bridge);
+   return !canCross(solids) && canCross(solids.filter(point=>point.id!==site.id));
+  },
   canBuild(run,proposal){
    const copy=JSON.parse(JSON.stringify(run));
    copy.world.wrecks=[]; // These can always be cleared with any starting weapon.
@@ -3899,7 +3964,7 @@ function createGeometry(core,arena){
      let target=type==='boss'?openingBlocker(run,actor,api)?.hit:directBreachTarget(run,actor,base,api);
      let points=api.path(run,actor,target||base);
      let decision=target?'breach':points?'advance':'blocked';
-     if(!target && !points && type!=='boss'){
+     if(!target && !points && (type!=='boss'||arena.bridge)){
       target=api.barricadeObstruction(run,actor,base);
       if(target){points=api.path(run,actor,target);decision='clear-barricade';}
      }
@@ -3970,7 +4035,7 @@ function measurePath(actor, points, sections=[]) {
 // The common graph is sampled every half cell. Insert a local bridge at the
 // exact midpoint of a narrow gap next to a barricade, then attach both ends
 // via the common planner. Every leg is validated with the actual hull radius.
-function throughNarrowGap(spatial, actor, target, objects, barriers, limit) {
+function throughNarrowGap(spatial, actor, target, objects, barriers, limit, skipGraph) {
   if (!barriers.length) return null;
   const {W,H,WALLS,BASE_RECT}=spatial.config;
   const boundary=[
@@ -3986,11 +4051,21 @@ function throughNarrowGap(spatial, actor, target, objects, barriers, limit) {
   function tryBridge(a,b) {
     if(!spatial.segmentFree(a,b,actor.r,objects,ignored))return false;
     for(const [entry,exit] of [[a,b],[b,a]]){
+      const gapLength=distance(entry,exit), remaining=distance(actor,exit);
+      const approach=distance(actor,entry)+gapLength;
+      // A hull already in the gap can be slightly off its centre line.
+      // Keep its progress if the actual swept circle still clears the exit.
+      const dx=exit.x-entry.x,dy=exit.y-entry.y;
+      const ax=actor.x-entry.x,ay=actor.y-entry.y;
+      const along=ax*dx+ay*dy,across=ax*dy-ay*dx;
+      const inside=along>=-EPS && along<=gapLength**2+EPS &&
+        Math.abs(across)<=actor.r*gapLength+EPS &&
+        spatial.segmentFree(actor,exit,actor.r,objects,[actor.id]);
       // Reject routes whose best possible length exceeds the current choice.
-      if(distance(actor,entry)+distance(entry,exit)+distance(exit,target)-standOff>=bestDistance)continue;
-      const prefix=spatial.path(actor,entry,objects);
+      if((inside?remaining:approach)+distance(exit,target)-standOff>=bestDistance)continue;
+      const prefix=inside?[{x:actor.x,y:actor.y}]:spatial.path(actor,entry,objects,skipGraph);
       if(!prefix)continue;
-      const suffix=spatial.path({...actor,...exit},target,objects);
+      const suffix=spatial.path({...actor,...exit},target,objects,skipGraph);
       if(!suffix)continue;
       const points=[...prefix,...suffix],length=measurePath(actor,points).length;
       if(length<bestDistance){best=points;bestDistance=length;}
@@ -4032,14 +4107,32 @@ function throughNarrowGap(spatial, actor, target, objects, barriers, limit) {
   return best;
 }
 
-function routeAroundBarricades(spatial, actor, target, objects) {
-  const native=spatial.path(actor,target,objects);
+// The shared planner connects adjacent rows and can attach a start or
+// goal up to connectorDistance away. A row that has no free grid point
+// between those connectors proves the graph search cannot cross the river.
+// Keep the exact straight-route and narrow-gap checks for real hulls.
+function bridgeGraphCut(spatial, bridge, {graph, from, goals, radius, obstacles, connectorDistance}) {
+  const {nodes, columns, rows, cell}=graph;
+  for(let row=Math.max(0,Math.ceil(bridge.y/cell-.5));row<rows;row++){
+    const y=nodes[row*columns].y;
+    if(y>bridge.y+bridge.h)break;
+    const side=Math.sign(from.y-y);
+    if(Math.abs(from.y-y)<=connectorDistance || !goals.every(goal=>(y-goal.y)*side>connectorDistance))continue;
+    const rowNodes=nodes.slice(row*columns,(row+1)*columns);
+    if(!rowNodes.some(node=>node.free&&spatial.positionFree(node.x,node.y,radius,obstacles)))return true;
+  }
+  return false;
+}
+
+function routeAroundBarricades(spatial, actor, target, objects, bridge) {
+  const skipGraph=bridge&&objects.length?probe=>bridgeGraphCut(spatial,bridge,probe):undefined;
+  const native=spatial.path(actor,target,objects,skipGraph);
   const sites=objects.filter(live);
   if(!sites.length)return native;
   function refine(path,solids,barriers){
     if(path?.length===2)return path;
     const limit=measurePath(actor,path)?.length??Infinity;
-    return throughNarrowGap(spatial,actor,target,solids,barriers,limit)||path;
+    return throughNarrowGap(spatial,actor,target,solids,barriers,limit,skipGraph)||path;
   }
   const ordinary=refine(native,objects,sites);
   if(!ordinary || !['light','medium'].includes(actor.type))return ordinary;
@@ -4057,7 +4150,7 @@ function routeAroundBarricades(spatial, actor, target, objects) {
   const candidates=native&&native!==ordinary?[native]:[];
   for(const group of alternatives){
     const additional=hardSections(group),solids=[...objects,...additional];
-    candidates.push(refine(spatial.path(actor,target,solids),solids,[...sites,...additional]));
+    candidates.push(refine(spatial.path(actor,target,solids,skipGraph),solids,[...sites,...additional]));
   }
   for (const points of candidates) {
     const candidate=measurePath(actor,points,sections);
@@ -4871,6 +4964,8 @@ module.exports={drawChargeLanes,breachWarnings,signalText,drawPaths,drawArrow,dr
 'use strict';
 // Art is painted at 16 pixels per world unit and cached independently of combat.
 const TILE=16;
+const crossingColors={water:'#367f91',deck:'#c39058',mud:'#96905e',road:'#e8c488'};
+const crossingRoadWidth=2.55;
 function cachedLayer(paint){
   const cache=new WeakMap();
   return (ctx,arena)=>{
@@ -4886,6 +4981,62 @@ function cachedLayer(paint){
     ctx.drawImage(cache.get(arena),0,0,arena.width,arena.height);
   };
 }
+function crossingRoads(c,lines){
+  c.save();c.scale(TILE,TILE);c.lineCap='round';c.lineJoin='round';
+  c.beginPath();
+  for(const [[x,y],...rest] of lines){
+    c.moveTo(x,y);
+    for(const [nextX,nextY] of rest)c.lineTo(nextX,nextY);
+  }
+  for(const [width,color] of [[2.9,'#729648'],[2.72,'#b49c62'],[crossingRoadWidth,crossingColors.road]]){
+    c.lineWidth=width;c.strokeStyle=color;c.stroke();
+  }
+  c.lineWidth=.07;c.strokeStyle='#b48752';
+  c.setLineDash([.36,.59]);c.stroke();
+  c.restore();
+}
+function riverGround(arena,box,random,pick){
+  const {bridge}=arena;
+  for(const bank of arena.water){
+    const x=Math.round(bank.x*TILE),y=Math.round(bank.y*TILE),w=Math.round(bank.w*TILE),h=Math.round(bank.h*TILE);
+    box(x,y,w,h,crossingColors.water);
+    for(const [dy,size,color] of [[0,3,'#3b6261'],[3,4,'#55a39f'],[h-7,4,'#52a1a4'],[h-3,3,'#436f65']]){
+      box(x,y+dy,w,size,color);
+    }
+    for(let i=0;i<w/4;i++){
+      box(x+random()*(w-18),y+7+random()*(h-16),5+random()*12,1,pick(['#4192a1','#4e97a3','#327487','#43889d']));
+    }
+    for(let i=0;i<w/12;i++){
+      const a=x+random()*(w-10)+4;
+      const edge=i%2===0?y:y+h;
+      if(bridge && a>=bridge.x*TILE-11 && a<=(bridge.x+bridge.w)*TILE+11)continue;
+      box(a-2,edge,8,2,'#28544b80');
+      for(let j=0;j<4;j++){
+        const stem=edge-2-random()*8;
+        box(a+j*2,stem,1,edge+2-stem,pick(['#637b40','#386746','#4d7b4a']));
+        box(a+j*2,stem,1,2,pick(['#a6b568','#84634a']));
+      }
+    }
+  }
+  function deck(rect,rails){
+    const x=Math.round(rect.x*TILE),y=Math.round(rect.y*TILE),w=Math.round(rect.w*TILE),h=Math.round(rect.h*TILE);
+    box(x,y,w,h,'#694f42');
+    for(let row=0;row<h;row+=6){
+      const size=Math.min(6,h-row),shade=pick([crossingColors.deck,'#bb8654','#cd9b61','#d6a56a']);
+      box(x+2,y+row,w-4,size-1,shade);
+      box(x+3,y+row,w-6,1,'#dfb278');
+      box(x+6+random()*(w-14),y+row+2,4,1,'#a06f50');
+    }
+    for(const side of [x,x+w-2]){
+      box(side,y,2,h,rails?'#5a433e':'#8b673f');
+      for(let j=2;j<h-2;j+=rails?18:Math.max(8,h-6)){
+        box(side-1,y+j,4,4,'#513e37');box(side-1,y+j,4,2,'#dec28b');
+      }
+    }
+  }
+  for(const pier of arena.piers??[])deck(pier,false);
+  if(bridge)deck(bridge,true);
+}
 const terrain=cachedLayer((c,arena)=>{
   let seed=arena.terrainSeed??330;
   const random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
@@ -4900,7 +5051,8 @@ const terrain=cachedLayer((c,arena)=>{
     }
   }
   const contains=(r,x,y,pad=0)=>x>=r.x*TILE-pad&&x<(r.x+r.w)*TILE+pad&&y>=r.y*TILE-pad&&y<(r.y+r.h)*TILE+pad;
-  const isRoad=(x,y,pad)=>arena.roads.some(r=>contains(r,x,y,pad));
+  const roads=arena.roads??[];
+  const isRoad=(x,y,pad)=>roads.some(r=>contains(r,x,y,pad));
   const isRough=(x,y)=>arena.rough.some(r=>contains(r,x,y));
   // Patchwork turf, short grass and small clusters of flowers.
   box(0,0,W,H,'#85b656');
@@ -4909,13 +5061,17 @@ const terrain=cachedLayer((c,arena)=>{
     const color=pick(['#80b153','#8dbd5c','#8ab958','#79ac51','#83b456']);
     for(let j=0;j<5;j++)box(x+random()*26-13,y+random()*13-7,random()*24+5,3+random()*10,color);
   }
+  if(arena.roadCenterlines)crossingRoads(c,arena.roadCenterlines);
   for(const r of arena.rough){
     const x=r.x*TILE,y=r.y*TILE,w=r.w*TILE,h=r.h*TILE;
-    box(x,y,w,h,'#ae9859');
+    box(x,y,w,h,arena.water?crossingColors.mud:'#ae9859');
     for(let j=0;j<w*h/25;j++){
       const a=x+random()*(w-5),b=y+random()*(h-2);
-      box(a,b,3+random()*4,2,pick(['#a38c53','#bda566','#9e8d55','#c0ab6b']));
-      if(j%4===0){box(a,b,4,2,'#90794a');box(a,b-1,3,2,'#dbc18a');}
+      box(a,b,3+random()*4,2,pick(arena.water?['#8b845d','#a09b69','#797d58','#ac9b6d']:['#a38c53','#bda566','#9e8d55','#c0ab6b']));
+      if(j%4===0){
+        box(a,b,4,2,arena.water?'#647866':'#90794a');
+        box(a,b-1,3,arena.water?1:2,arena.water?'#8ba184':'#dbc18a');
+      }
     }
   }
   for(let i=0;i<2600;i++){
@@ -4929,7 +5085,7 @@ const terrain=cachedLayer((c,arena)=>{
   }
   // Draw the union before adding detailing so intersections remain open.
   for(const [pad,color] of [[3,'#729648'],[2,'#af9b58'],[1,'#e1ba76'],[0,'#e8c488']]){
-    for(const road of arena.roads){
+    for(const road of roads){
       const x=road.x*TILE,y=road.y*TILE,w=road.w*TILE,h=road.h*TILE;
       box(x-pad,y-pad,w+2*pad,h+2*pad,color);
       for(let j=0;j<w+h;j++){
@@ -4939,7 +5095,7 @@ const terrain=cachedLayer((c,arena)=>{
       }
     }
   }
-  for(const r of arena.roads){
+  for(const r of roads){
     const x=r.x*TILE,y=r.y*TILE,w=r.w*TILE,h=r.h*TILE,horizontal=w>h;
     for(let i=0;i<w*h/23;i++){
       const a=x+random()*(w-5),b=y+random()*(h-2);
@@ -4993,11 +5149,74 @@ const terrain=cachedLayer((c,arena)=>{
     for(let j=0;j<5;j++)box(x,ny+3+j*11,2,7,'#dae5bc');
   }
   for(let j=0;j<7;j++)for(const d of [-1,1])box(W/2+j*d,ny+4+j*.65,2,3,'#e4f0c7');
+  if(arena.water)riverGround(arena,box,random,pick);
   c.restore();
 });
+function waterFlow(c,arena,time){
+  for(const bank of arena.water??[]){
+    c.save();c.beginPath();c.rect(bank.x,bank.y,bank.w,bank.h);c.clip();
+    for(let i=0;i<7;i++){
+      const y=bank.y+.45+i*(bank.h-.9)/6;
+      const space=4+(i%3)*1.5;
+      c.fillStyle=i%2?'#9ad2d4b0':'#67bdcbb0';
+      for(let x=bank.x+(i*1.8+time*(.8+(i%3)*.22))%space-space;x<bank.x+bank.w;x+=space){
+        const length=.35+(i%3)*.22;
+        if(arena.piers?.some(p=>x+length>=p.x&&x<=p.x+p.w&&y>=p.y&&y<=p.y+p.h))continue;
+        c.fillRect(x,y,length,.09);
+        c.fillRect(x+length,y+.07,.26,.065);
+      }
+    }
+    c.restore();
+  }
+}
+function millSails(c,arena,time){
+  if(!arena.mill)return;
+  const {x,y}=arena.mill;
+  c.save();c.translate(x,y);
+  c.fillStyle='#985c41';c.fillRect(-.84,-.84,1.68,1.68);
+  c.fillStyle='#d4a170';c.fillRect(-.71,-.71,1.42,1.42);
+  c.rotate(.55+time*.7);
+  for(let i=0;i<4;i++){
+    c.rotate(Math.PI/2);
+    c.fillStyle='#614636';c.fillRect(-.08,-2.36,.16,2.36);
+    c.fillRect(-.33,-2.39,.64,1.52);
+    c.fillStyle='#e8d2a3';c.fillRect(-.25,-2.32,.48,1.38);
+    c.fillStyle='#b69971';
+    for(let j=0;j<5;j++)c.fillRect(-.25,-2.25+j*.27,.48,.05);
+    c.fillRect(-.04,-2.32,.08,1.38);
+  }
+  c.fillStyle='#61514c';c.beginPath();c.arc(0,0,.29,0,Math.PI*2);c.fill();
+  c.fillStyle='#ffdf9a';c.beginPath();c.arc(0,0,.14,0,Math.PI*2);c.fill();
+  c.restore();
+}
 const buildings=cachedLayer((c,arena)=>{
   c.save();c.scale(1/TILE,1/TILE);
   function box(x,y,w,h,color){c.fillStyle=color;c.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h));}
+  function warehouse(x,y,w,h){
+    const eave=h-15,ridge=Math.round(eave*.47);
+    box(x,y,w,h,'#344650');
+    box(x+1,y+1,w-2,ridge,'#93b2be');
+    box(x+1,y+ridge,w-2,eave-ridge,'#638b9d');
+    for(let col=3;col<w-2;col+=5){
+      box(x+col,y+2,1,eave-2,'#486871');
+      box(x+col+1,y+2,1,ridge-1,'#b3ccd2');
+      box(x+col+1,y+ridge,1,eave-ridge,'#7fa0ac');
+    }
+    box(x+1,y+ridge-1,w-2,2,'#b6cacf');
+    box(x+1,y+eave,w-2,2,'#2d495b');
+    box(x+1,y+eave+2,w-2,12,'#74838a');
+    // Two roller gates with painted loading bays on the south facade.
+    for(const centre of [Math.round(w*.28),Math.round(w*.72)]){
+      const left=x+centre-9,top=y+eave+2;
+      box(left,top,18,12,'#374450');
+      box(left+2,top+2,14,9,'#9aa5a4');
+      for(let row=4;row<11;row+=3)box(left+2,top+row,14,1,'#5d737a');
+      for(const offset of [-2,18]){
+        box(left+offset,top+4,2,7,'#dfb858');
+        box(left+offset,top+6,2,2,'#4a4945');
+      }
+    }
+  }
   function wall(x,y,w,h){
     const wide=w>20&&h>20;
     box(x+3,y+4,w+2,h+2,'#2c392b4a');box(x+1,y+2,w+2,h+2,'#2c392b3b');
@@ -5031,10 +5250,13 @@ const buildings=cachedLayer((c,arena)=>{
       }
     }
   }
-  for(const r of arena.walls)wall(...[r.x,r.y,r.w,r.h].map(v=>Math.round(v*TILE)));
+  for(const r of arena.walls){
+    const draw=r.style==='warehouse'?warehouse:wall;
+    draw(...[r.x,r.y,r.w,r.h].map(v=>Math.round(v*TILE)));
+  }
   c.restore();
 });
-module.exports={terrain,buildings};
+module.exports={terrain,buildings,waterFlow,millSails,crossingColors,crossingRoadWidth};
 
 },
 "ui/superheavy.js":function(module,exports,require){
@@ -5405,7 +5627,7 @@ const {ENEMIES}=require('../content/vehicles.js');
 const {mineReach}=require('../domain/battle/defenses.js');
 const {drawPaths,drawBattleSignals,drawArrow,drawChargeLanes}=require('./signals.js');
 const {pathLayers,visibleSectors,breachMarker}=require('./model.js');
-const {terrain,buildings}=require('./terrain.js');
+const {terrain,buildings,waterFlow,millSails}=require('./terrain.js');
 const {circle,block,badge,tank,headquarters,minefields,defenses}=require('./sprites.js');
 
 function gates(c,view){
@@ -5485,12 +5707,12 @@ function mineRanges(c,mine){
   circle(c,mine.x,mine.y,boss,null,'#ffdb78',.06);
   c.restore();
 }
-function drawWorld(c,run,guided=false,ghost,{arena,selectedId,pickingUpgrade}={}){
+function drawWorld(c,run,guided=false,ghost,{arena,selectedId,pickingUpgrade,artTime=0}={}){
   const world=run.world;
   const mine=ghost?.kind==='mine'?ghost:world.mines.find(m=>m.id===selectedId);
   if(mine)mineRanges(c,mine);
   minefields(c,world,ghost);
-  if(arena)buildings(c,arena);
+  if(arena){buildings(c,arena);millSails(c,arena,artTime);}
   defenses(c,run,ghost);headquarters(c,world.base,run);
   for(const o of [world.base,...world.emplacements]){
     if(o.fortified){
@@ -5549,7 +5771,8 @@ function drawAim(c,view){
   c.restore();
 }
 function drawBoard(canvas,view,{preview,command,selectedId,selectedWeapon,guided}={}){
-  const rect=canvas.getBoundingClientRect(),ratio=canvas.ownerDocument.defaultView.devicePixelRatio||1;
+  const win=canvas.ownerDocument.defaultView;
+  const rect=canvas.getBoundingClientRect(),ratio=win.devicePixelRatio||1;
   if(!rect.width||!rect.height)return;
   const width=Math.round(rect.width*ratio),height=Math.round(rect.height*ratio);
   if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height;}
@@ -5557,6 +5780,9 @@ function drawBoard(canvas,view,{preview,command,selectedId,selectedWeapon,guided
   c.setTransform(fit.scale,0,0,fit.scale,fit.x,fit.y);c.lineCap='round';c.lineJoin='round';
   c.save();c.beginPath();c.rect(0,0,view.arena.width,view.arena.height);c.clip();
   terrain(c,view.arena);
+  const animateWater=view.arena.water&&!win.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  const artTime=animateWater?(win.performance?.now()??0)/1000:0;
+  waterFlow(c,view.arena,artTime);
   const run=view.run,world=run.world,proposal=preview?.ok?preview:null;
   const sectors=visibleSectors(view,proposal);
   drawSectors(c,command?.target?.kind==='tank'?sectors:sectors.filter(s=>s.id!=='player'));
@@ -5570,7 +5796,7 @@ function drawBoard(canvas,view,{preview,command,selectedId,selectedWeapon,guided
   const removingMine=command?.type==='dismantle'&&world.mines.some(m=>m.id===command.pointId);
   const scene=removingMine?run:proposal?.state||run;
   drawChargeLanes(c,view);
-  drawWorld(c,scene,guided,ghost,{arena:view.arena,selectedId,pickingUpgrade:view.pickingUpgrade});
+  drawWorld(c,scene,guided,ghost,{arena:view.arena,selectedId,pickingUpgrade:view.pickingUpgrade,artTime});
   if(proposal?.access)drawPaths(c,proposal.access,{color:'#9bffe9',ink:'#146153',dash:[]});
   drawBattleSignals(c,view);
   if(run.phase==='prep'){
@@ -5607,7 +5833,7 @@ function drawBoard(canvas,view,{preview,command,selectedId,selectedWeapon,guided
   }
   c.restore();
 }
-function renderArena(c,arena){terrain(c,arena);buildings(c,arena);}
+function renderArena(c,arena){terrain(c,arena);waterFlow(c,arena,0);buildings(c,arena);millSails(c,arena,0);}
 module.exports={drawBoard,renderArena,drawWorld};
 
 },
@@ -5888,7 +6114,7 @@ function previewText(result,command,run){
     const niche=access.find(route=>route.kind==='niche');
     if(current)detail.push(`Путь отсюда к штабу ${current.points.length?'открыт':'перекрыт'}.`);
     if(niche)detail.push(`Выезд из ниши ${niche.points.length?'открыт':'перекрыт'}.`);
-    if(result.warning)detail.push(barricadeWarning);
+    if(result.warning)detail.push(barricadeWarning(result.warning));
     const forecast=result.barricadeForecast||[];
     if(forecast.length){
       const labels={light:'лёгкий',medium:'средний',heavy:'тяжёлый',boss:'сверхтяж',sapper:'сапёр'};
@@ -5916,7 +6142,12 @@ function previewText(result,command,run){
   detail.push(`Остаток: ${result.state.scrap}.`);
   return detail.join(' ');
 }
-const barricadeWarning='Проход будет закрыт. Можно строить и начать волну.';
+function barricadeWarning(reason,applied=false){
+  if(reason==='bridge-blocked')return applied
+    ?'Мост перекрыт. Можно начать волну.'
+    :'Постройка перекроет мост. Можно строить и начать волну.';
+  return applied?'Проход закрыт. Можно начать волну.':'Проход будет закрыт. Можно строить и начать волну.';
+}
 module.exports={renderObjectMenu,previewText,barricadeWarning,moves,gunName,repairAmount};
 
 },
@@ -6355,14 +6586,24 @@ module.exports={renderOnboarding,createGuide,guideCard};
 'use strict';
 const {escape}=require('./dom.js');
 const {weaponLabel,vehicleLabel,formatTime}=require('./model.js');
+const {crossingColors,crossingRoadWidth}=require('./terrain.js');
 function arenaMap(arena){
   const rect=(r,fill)=>`<rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" fill="${fill}"/>`;
-  return `<svg viewBox="0 0 ${arena.width} ${arena.height}" role="img" aria-label="Схема арены ${escape(arena.name)}"><rect width="${arena.width}" height="${arena.height}" fill="#83b454"/>${(arena.roads||[]).map(r=>rect(r,'#e7c484')).join('')}${(arena.walls||[]).map(r=>rect(r,'#9b5038')).join('')}<rect x="${arena.base.x-arena.base.w/2}" y="${arena.base.y-arena.base.h/2}" width="${arena.base.w}" height="${arena.base.h}" fill="#174997"/>${Object.values(arena.gates||{}).map(g=>`<circle cx="${g.x}" cy="${g.y}" r=".65" fill="#e04837"/>`).join('')}<circle cx="${arena.playerStart.x}" cy="${arena.playerStart.y}" r=".55" fill="#2179ff"/></svg>`;
+  const roads=(arena.roadCenterlines??[]).map(line=>`<polyline points="${line.map(point=>point.join(',')).join(' ')}" fill="none" stroke="${crossingColors.road}" stroke-width="${crossingRoadWidth}" stroke-linecap="round" stroke-linejoin="round"/>`).join('');
+  const crossing=arena.water
+    ? (arena.rough??[]).map(r=>rect(r,crossingColors.mud)).join('')+
+      arena.water.map(r=>rect(r,crossingColors.water)).join('')+
+      (arena.bridge?rect(arena.bridge,crossingColors.deck):'')
+    : '';
+  return `<svg viewBox="0 0 ${arena.width} ${arena.height}" role="img" aria-label="Схема арены ${escape(arena.name)}"><rect width="${arena.width}" height="${arena.height}" fill="#83b454"/>${(arena.roads||[]).map(r=>rect(r,'#e7c484')).join('')}${roads}${crossing}${(arena.walls||[]).map(r=>rect(r,r.style==='warehouse'?'#7797a7':'#9b5038')).join('')}<rect x="${arena.base.x-arena.base.w/2}" y="${arena.base.y-arena.base.h/2}" width="${arena.base.w}" height="${arena.base.h}" fill="#174997"/>${Object.values(arena.gates||{}).map(g=>`<circle cx="${g.x}" cy="${g.y}" r=".65" fill="#e04837"/>`).join('')}<circle cx="${arena.playerStart.x}" cy="${arena.playerStart.y}" r=".55" fill="#2179ff"/></svg>`;
 }
 function renderHangar(view,selection){
   const profile=view.profile,arenas=view.arenas,selectedArena=selection.arenaId||view.run.arenaId,vehicle=selection.vehicle||view.run.vehicle,weapon=selection.weaponType||'cannon';
+  const vehicleTips=selectedArena==='mill-crossing'
+    ? {tracks:'90 HP · срезают путь через пойму',wheels:'60 HP · быстрее на сухой дороге'}
+    : {tracks:'90 HP · устойчивы на камнях',wheels:'60 HP · быстрее на дороге'};
   const records=Object.entries(profile.records).map(([key,record])=>{const [arenaId,vehicleId]=key.split(':');return `<li><strong>${escape(arenas.find(arena=>arena.id===arenaId).name)} · ${vehicleLabel(vehicleId)}</strong><span>${record.won?'Победа':`Волна ${record.wave}`} · ${formatTime(record.battleTime)} · ${record.kills} целей</span></li>`;}).join('');
-  return `<section class="hangar" aria-labelledby="hangar-title"><span class="eyebrow">Трофейная оборона</span><h2 id="hangar-title">Ангар</h2><div class="arena-grid">${arenas.map(arena=>`<label class="arena-card${arena.id===selectedArena?' selected':''}"><input type="radio" name="arena" value="${escape(arena.id)}"${arena.id===selectedArena?' checked':''}>${arenaMap(arena)}<strong>${escape(arena.name)}</strong><span>${escape(arena.summary)}</span></label>`).join('')}</div><fieldset><legend>Платформа</legend><div class="vehicle-grid">${['tracks','wheels'].map(id=>{const open=profile.vehicles.includes(id);return `<label class="vehicle-card${vehicle===id?' selected':''}${open?'':' locked'}"><input type="radio" name="vehicle" value="${id}"${vehicle===id?' checked':''}${open?'':' disabled'}><strong>${id==='tracks'?'▰':'◉'} ${vehicleLabel(id)}</strong><span>${id==='tracks'?'90 HP · устойчивы на камнях':'60 HP · быстрее на дороге'}</span>${open?'':'<small>Открываются после первого боя.</small>'}</label>`;}).join('')}</div></fieldset><label class="field">Стартовое орудие<select data-role="hangar-weapon">${['cannon','flame','tesla'].map(type=>`<option value="${type}"${weapon===type?' selected':''}${profile.weapons.includes(type)?'':' disabled'}>${weaponLabel(type)}${profile.weapons.includes(type)?'':' — попадите из трофея по врагу'}</option>`).join('')}</select></label><details><summary>Личные результаты и мастерство</summary><ul class="record-list">${records||'<li>Первый результат ещё впереди.</li>'}</ul><p class="muted">Победите на колёсах. Попадите по врагам из одного трофейного орудия на танке и на турели за один забег.</p>${profile.mastery?.length?`<p class="reward">Выполнено: ${escape(profile.mastery.map(id=>({'victory-wheels':'Победа на колёсах','gun-tank-and-point':'Один ствол на танке и точке'}[id]||id)).join(', '))}</p>`:''}</details></section>`;
+  return `<section class="hangar" aria-labelledby="hangar-title"><span class="eyebrow">Трофейная оборона</span><h2 id="hangar-title">Ангар</h2><div class="arena-grid">${arenas.map(arena=>`<label class="arena-card${arena.id===selectedArena?' selected':''}"><input type="radio" name="arena" value="${escape(arena.id)}"${arena.id===selectedArena?' checked':''}>${arenaMap(arena)}<strong>${escape(arena.name)}</strong><span>${escape(arena.summary)}</span></label>`).join('')}</div><fieldset><legend>Платформа</legend><div class="vehicle-grid">${['tracks','wheels'].map(id=>{const open=profile.vehicles.includes(id);return `<label class="vehicle-card${vehicle===id?' selected':''}${open?'':' locked'}"><input type="radio" name="vehicle" value="${id}"${vehicle===id?' checked':''}${open?'':' disabled'}><strong>${id==='tracks'?'▰':'◉'} ${vehicleLabel(id)}</strong><span>${vehicleTips[id]}</span>${open?'':'<small>Открываются после первого боя.</small>'}</label>`;}).join('')}</div></fieldset><label class="field">Стартовое орудие<select data-role="hangar-weapon">${['cannon','flame','tesla'].map(type=>`<option value="${type}"${weapon===type?' selected':''}${profile.weapons.includes(type)?'':' disabled'}>${weaponLabel(type)}${profile.weapons.includes(type)?'':' — попадите из трофея по врагу'}</option>`).join('')}</select></label><details><summary>Личные результаты и мастерство</summary><ul class="record-list">${records||'<li>Первый результат ещё впереди.</li>'}</ul><p class="muted">Победите на колёсах. Попадите по врагам из одного трофейного орудия на танке и на турели за один забег.</p>${profile.mastery?.length?`<p class="reward">Выполнено: ${escape(profile.mastery.map(id=>({'victory-wheels':'Победа на колёсах','gun-tank-and-point':'Один ствол на танке и точке'}[id]||id)).join(', '))}</p>`:''}</details></section>`;
 }
 module.exports={renderHangar,arenaMap};
 
@@ -7121,7 +7362,7 @@ function createUI({root,onAction,onPreview,storage}){
       const changes={repair:'Штаб отремонтирован',swap:'Орудие установлено',build:'Оборона построена',dismantle:'Демонтировано',
         fortify:'Броня усилена','skip-carriers':payload.command.enabled?'Орудие пропускает носителей':'Орудие снова стреляет по всем'};
       const hp=command.type==='repair'?' · '+Math.ceil(result.state.world.base.hp)+' HP':'';
-      const warning=result.warning?' · '+barricadeWarning:'';
+      const warning=result.warning?' · '+barricadeWarning(result.warning,true):'';
       announce(transfer||(changes[command.type]||'Разобрано')+hp+warning,result.refund-result.cost);
     }
     if(!sheetKind&&!navigation.panel(view)&&fieldInputActive(view)&&!['export-journal','download'].includes(type))focusBoard();

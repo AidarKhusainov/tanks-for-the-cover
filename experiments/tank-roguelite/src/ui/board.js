@@ -4,7 +4,7 @@ const {ENEMIES}=require('../content/vehicles.js');
 const {mineReach}=require('../domain/battle/defenses.js');
 const {drawPaths,drawBattleSignals,drawArrow,drawChargeLanes}=require('./signals.js');
 const {pathLayers,visibleSectors,breachMarker}=require('./model.js');
-const {terrain,buildings}=require('./terrain.js');
+const {terrain,buildings,waterFlow,millSails}=require('./terrain.js');
 const {circle,block,badge,tank,headquarters,minefields,defenses}=require('./sprites.js');
 
 function gates(c,view){
@@ -84,12 +84,12 @@ function mineRanges(c,mine){
   circle(c,mine.x,mine.y,boss,null,'#ffdb78',.06);
   c.restore();
 }
-function drawWorld(c,run,guided=false,ghost,{arena,selectedId,pickingUpgrade}={}){
+function drawWorld(c,run,guided=false,ghost,{arena,selectedId,pickingUpgrade,artTime=0}={}){
   const world=run.world;
   const mine=ghost?.kind==='mine'?ghost:world.mines.find(m=>m.id===selectedId);
   if(mine)mineRanges(c,mine);
   minefields(c,world,ghost);
-  if(arena)buildings(c,arena);
+  if(arena){buildings(c,arena);millSails(c,arena,artTime);}
   defenses(c,run,ghost);headquarters(c,world.base,run);
   for(const o of [world.base,...world.emplacements]){
     if(o.fortified){
@@ -148,7 +148,8 @@ function drawAim(c,view){
   c.restore();
 }
 function drawBoard(canvas,view,{preview,command,selectedId,selectedWeapon,guided}={}){
-  const rect=canvas.getBoundingClientRect(),ratio=canvas.ownerDocument.defaultView.devicePixelRatio||1;
+  const win=canvas.ownerDocument.defaultView;
+  const rect=canvas.getBoundingClientRect(),ratio=win.devicePixelRatio||1;
   if(!rect.width||!rect.height)return;
   const width=Math.round(rect.width*ratio),height=Math.round(rect.height*ratio);
   if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height;}
@@ -156,6 +157,9 @@ function drawBoard(canvas,view,{preview,command,selectedId,selectedWeapon,guided
   c.setTransform(fit.scale,0,0,fit.scale,fit.x,fit.y);c.lineCap='round';c.lineJoin='round';
   c.save();c.beginPath();c.rect(0,0,view.arena.width,view.arena.height);c.clip();
   terrain(c,view.arena);
+  const animateWater=view.arena.water&&!win.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  const artTime=animateWater?(win.performance?.now()??0)/1000:0;
+  waterFlow(c,view.arena,artTime);
   const run=view.run,world=run.world,proposal=preview?.ok?preview:null;
   const sectors=visibleSectors(view,proposal);
   drawSectors(c,command?.target?.kind==='tank'?sectors:sectors.filter(s=>s.id!=='player'));
@@ -169,7 +173,7 @@ function drawBoard(canvas,view,{preview,command,selectedId,selectedWeapon,guided
   const removingMine=command?.type==='dismantle'&&world.mines.some(m=>m.id===command.pointId);
   const scene=removingMine?run:proposal?.state||run;
   drawChargeLanes(c,view);
-  drawWorld(c,scene,guided,ghost,{arena:view.arena,selectedId,pickingUpgrade:view.pickingUpgrade});
+  drawWorld(c,scene,guided,ghost,{arena:view.arena,selectedId,pickingUpgrade:view.pickingUpgrade,artTime});
   if(proposal?.access)drawPaths(c,proposal.access,{color:'#9bffe9',ink:'#146153',dash:[]});
   drawBattleSignals(c,view);
   if(run.phase==='prep'){
@@ -206,5 +210,5 @@ function drawBoard(canvas,view,{preview,command,selectedId,selectedWeapon,guided
   }
   c.restore();
 }
-function renderArena(c,arena){terrain(c,arena);buildings(c,arena);}
+function renderArena(c,arena){terrain(c,arena);waterFlow(c,arena,0);buildings(c,arena);millSails(c,arena,0);}
 module.exports={drawBoard,renderArena,drawWorld};

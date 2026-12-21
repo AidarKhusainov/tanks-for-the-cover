@@ -11,7 +11,7 @@ function buildSections(arena,body,{orientation,distribution}) {
   const bounds=transform({x:0,y:0,w:arena.width,h:arena.height});
   const center=transform(body);
   const {base}=arena;
-  const walls=[...arena.walls,{x:base.x-base.w/2,y:base.y-base.h/2,w:base.w,h:base.h}].map(transform);
+  const walls=[...arena.walls,...(arena.water??[]),{x:base.x-base.w/2,y:base.y-base.h/2,w:base.w,h:base.h}].map(transform);
   const bottom=Math.max(0,center.y-depth/2);
   const top=Math.min(bounds.h,center.y+depth/2);
   const sectionLength=Math.max(0,(width-2*body.r)/2);

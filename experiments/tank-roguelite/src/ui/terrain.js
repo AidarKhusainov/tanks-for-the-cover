@@ -1,6 +1,8 @@
 'use strict';
 // Art is painted at 16 pixels per world unit and cached independently of combat.
 const TILE=16;
+const crossingColors={water:'#367f91',deck:'#c39058',mud:'#96905e',road:'#e8c488'};
+const crossingRoadWidth=2.55;
 function cachedLayer(paint){
   const cache=new WeakMap();
   return (ctx,arena)=>{
@@ -16,6 +18,62 @@ function cachedLayer(paint){
     ctx.drawImage(cache.get(arena),0,0,arena.width,arena.height);
   };
 }
+function crossingRoads(c,lines){
+  c.save();c.scale(TILE,TILE);c.lineCap='round';c.lineJoin='round';
+  c.beginPath();
+  for(const [[x,y],...rest] of lines){
+    c.moveTo(x,y);
+    for(const [nextX,nextY] of rest)c.lineTo(nextX,nextY);
+  }
+  for(const [width,color] of [[2.9,'#729648'],[2.72,'#b49c62'],[crossingRoadWidth,crossingColors.road]]){
+    c.lineWidth=width;c.strokeStyle=color;c.stroke();
+  }
+  c.lineWidth=.07;c.strokeStyle='#b48752';
+  c.setLineDash([.36,.59]);c.stroke();
+  c.restore();
+}
+function riverGround(arena,box,random,pick){
+  const {bridge}=arena;
+  for(const bank of arena.water){
+    const x=Math.round(bank.x*TILE),y=Math.round(bank.y*TILE),w=Math.round(bank.w*TILE),h=Math.round(bank.h*TILE);
+    box(x,y,w,h,crossingColors.water);
+    for(const [dy,size,color] of [[0,3,'#3b6261'],[3,4,'#55a39f'],[h-7,4,'#52a1a4'],[h-3,3,'#436f65']]){
+      box(x,y+dy,w,size,color);
+    }
+    for(let i=0;i<w/4;i++){
+      box(x+random()*(w-18),y+7+random()*(h-16),5+random()*12,1,pick(['#4192a1','#4e97a3','#327487','#43889d']));
+    }
+    for(let i=0;i<w/12;i++){
+      const a=x+random()*(w-10)+4;
+      const edge=i%2===0?y:y+h;
+      if(bridge && a>=bridge.x*TILE-11 && a<=(bridge.x+bridge.w)*TILE+11)continue;
+      box(a-2,edge,8,2,'#28544b80');
+      for(let j=0;j<4;j++){
+        const stem=edge-2-random()*8;
+        box(a+j*2,stem,1,edge+2-stem,pick(['#637b40','#386746','#4d7b4a']));
+        box(a+j*2,stem,1,2,pick(['#a6b568','#84634a']));
+      }
+    }
+  }
+  function deck(rect,rails){
+    const x=Math.round(rect.x*TILE),y=Math.round(rect.y*TILE),w=Math.round(rect.w*TILE),h=Math.round(rect.h*TILE);
+    box(x,y,w,h,'#694f42');
+    for(let row=0;row<h;row+=6){
+      const size=Math.min(6,h-row),shade=pick([crossingColors.deck,'#bb8654','#cd9b61','#d6a56a']);
+      box(x+2,y+row,w-4,size-1,shade);
+      box(x+3,y+row,w-6,1,'#dfb278');
+      box(x+6+random()*(w-14),y+row+2,4,1,'#a06f50');
+    }
+    for(const side of [x,x+w-2]){
+      box(side,y,2,h,rails?'#5a433e':'#8b673f');
+      for(let j=2;j<h-2;j+=rails?18:Math.max(8,h-6)){
+        box(side-1,y+j,4,4,'#513e37');box(side-1,y+j,4,2,'#dec28b');
+      }
+    }
+  }
+  for(const pier of arena.piers??[])deck(pier,false);
+  if(bridge)deck(bridge,true);
+}
 const terrain=cachedLayer((c,arena)=>{
   let seed=arena.terrainSeed??330;
   const random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
@@ -30,7 +88,8 @@ const terrain=cachedLayer((c,arena)=>{
     }
   }
   const contains=(r,x,y,pad=0)=>x>=r.x*TILE-pad&&x<(r.x+r.w)*TILE+pad&&y>=r.y*TILE-pad&&y<(r.y+r.h)*TILE+pad;
-  const isRoad=(x,y,pad)=>arena.roads.some(r=>contains(r,x,y,pad));
+  const roads=arena.roads??[];
+  const isRoad=(x,y,pad)=>roads.some(r=>contains(r,x,y,pad));
   const isRough=(x,y)=>arena.rough.some(r=>contains(r,x,y));
   // Patchwork turf, short grass and small clusters of flowers.
   box(0,0,W,H,'#85b656');
@@ -39,13 +98,17 @@ const terrain=cachedLayer((c,arena)=>{
     const color=pick(['#80b153','#8dbd5c','#8ab958','#79ac51','#83b456']);
     for(let j=0;j<5;j++)box(x+random()*26-13,y+random()*13-7,random()*24+5,3+random()*10,color);
   }
+  if(arena.roadCenterlines)crossingRoads(c,arena.roadCenterlines);
   for(const r of arena.rough){
     const x=r.x*TILE,y=r.y*TILE,w=r.w*TILE,h=r.h*TILE;
-    box(x,y,w,h,'#ae9859');
+    box(x,y,w,h,arena.water?crossingColors.mud:'#ae9859');
     for(let j=0;j<w*h/25;j++){
       const a=x+random()*(w-5),b=y+random()*(h-2);
-      box(a,b,3+random()*4,2,pick(['#a38c53','#bda566','#9e8d55','#c0ab6b']));
-      if(j%4===0){box(a,b,4,2,'#90794a');box(a,b-1,3,2,'#dbc18a');}
+      box(a,b,3+random()*4,2,pick(arena.water?['#8b845d','#a09b69','#797d58','#ac9b6d']:['#a38c53','#bda566','#9e8d55','#c0ab6b']));
+      if(j%4===0){
+        box(a,b,4,2,arena.water?'#647866':'#90794a');
+        box(a,b-1,3,arena.water?1:2,arena.water?'#8ba184':'#dbc18a');
+      }
     }
   }
   for(let i=0;i<2600;i++){
@@ -59,7 +122,7 @@ const terrain=cachedLayer((c,arena)=>{
   }
   // Draw the union before adding detailing so intersections remain open.
   for(const [pad,color] of [[3,'#729648'],[2,'#af9b58'],[1,'#e1ba76'],[0,'#e8c488']]){
-    for(const road of arena.roads){
+    for(const road of roads){
       const x=road.x*TILE,y=road.y*TILE,w=road.w*TILE,h=road.h*TILE;
       box(x-pad,y-pad,w+2*pad,h+2*pad,color);
       for(let j=0;j<w+h;j++){
@@ -69,7 +132,7 @@ const terrain=cachedLayer((c,arena)=>{
       }
     }
   }
-  for(const r of arena.roads){
+  for(const r of roads){
     const x=r.x*TILE,y=r.y*TILE,w=r.w*TILE,h=r.h*TILE,horizontal=w>h;
     for(let i=0;i<w*h/23;i++){
       const a=x+random()*(w-5),b=y+random()*(h-2);
@@ -123,11 +186,74 @@ const terrain=cachedLayer((c,arena)=>{
     for(let j=0;j<5;j++)box(x,ny+3+j*11,2,7,'#dae5bc');
   }
   for(let j=0;j<7;j++)for(const d of [-1,1])box(W/2+j*d,ny+4+j*.65,2,3,'#e4f0c7');
+  if(arena.water)riverGround(arena,box,random,pick);
   c.restore();
 });
+function waterFlow(c,arena,time){
+  for(const bank of arena.water??[]){
+    c.save();c.beginPath();c.rect(bank.x,bank.y,bank.w,bank.h);c.clip();
+    for(let i=0;i<7;i++){
+      const y=bank.y+.45+i*(bank.h-.9)/6;
+      const space=4+(i%3)*1.5;
+      c.fillStyle=i%2?'#9ad2d4b0':'#67bdcbb0';
+      for(let x=bank.x+(i*1.8+time*(.8+(i%3)*.22))%space-space;x<bank.x+bank.w;x+=space){
+        const length=.35+(i%3)*.22;
+        if(arena.piers?.some(p=>x+length>=p.x&&x<=p.x+p.w&&y>=p.y&&y<=p.y+p.h))continue;
+        c.fillRect(x,y,length,.09);
+        c.fillRect(x+length,y+.07,.26,.065);
+      }
+    }
+    c.restore();
+  }
+}
+function millSails(c,arena,time){
+  if(!arena.mill)return;
+  const {x,y}=arena.mill;
+  c.save();c.translate(x,y);
+  c.fillStyle='#985c41';c.fillRect(-.84,-.84,1.68,1.68);
+  c.fillStyle='#d4a170';c.fillRect(-.71,-.71,1.42,1.42);
+  c.rotate(.55+time*.7);
+  for(let i=0;i<4;i++){
+    c.rotate(Math.PI/2);
+    c.fillStyle='#614636';c.fillRect(-.08,-2.36,.16,2.36);
+    c.fillRect(-.33,-2.39,.64,1.52);
+    c.fillStyle='#e8d2a3';c.fillRect(-.25,-2.32,.48,1.38);
+    c.fillStyle='#b69971';
+    for(let j=0;j<5;j++)c.fillRect(-.25,-2.25+j*.27,.48,.05);
+    c.fillRect(-.04,-2.32,.08,1.38);
+  }
+  c.fillStyle='#61514c';c.beginPath();c.arc(0,0,.29,0,Math.PI*2);c.fill();
+  c.fillStyle='#ffdf9a';c.beginPath();c.arc(0,0,.14,0,Math.PI*2);c.fill();
+  c.restore();
+}
 const buildings=cachedLayer((c,arena)=>{
   c.save();c.scale(1/TILE,1/TILE);
   function box(x,y,w,h,color){c.fillStyle=color;c.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h));}
+  function warehouse(x,y,w,h){
+    const eave=h-15,ridge=Math.round(eave*.47);
+    box(x,y,w,h,'#344650');
+    box(x+1,y+1,w-2,ridge,'#93b2be');
+    box(x+1,y+ridge,w-2,eave-ridge,'#638b9d');
+    for(let col=3;col<w-2;col+=5){
+      box(x+col,y+2,1,eave-2,'#486871');
+      box(x+col+1,y+2,1,ridge-1,'#b3ccd2');
+      box(x+col+1,y+ridge,1,eave-ridge,'#7fa0ac');
+    }
+    box(x+1,y+ridge-1,w-2,2,'#b6cacf');
+    box(x+1,y+eave,w-2,2,'#2d495b');
+    box(x+1,y+eave+2,w-2,12,'#74838a');
+    // Two roller gates with painted loading bays on the south facade.
+    for(const centre of [Math.round(w*.28),Math.round(w*.72)]){
+      const left=x+centre-9,top=y+eave+2;
+      box(left,top,18,12,'#374450');
+      box(left+2,top+2,14,9,'#9aa5a4');
+      for(let row=4;row<11;row+=3)box(left+2,top+row,14,1,'#5d737a');
+      for(const offset of [-2,18]){
+        box(left+offset,top+4,2,7,'#dfb858');
+        box(left+offset,top+6,2,2,'#4a4945');
+      }
+    }
+  }
   function wall(x,y,w,h){
     const wide=w>20&&h>20;
     box(x+3,y+4,w+2,h+2,'#2c392b4a');box(x+1,y+2,w+2,h+2,'#2c392b3b');
@@ -161,7 +287,10 @@ const buildings=cachedLayer((c,arena)=>{
       }
     }
   }
-  for(const r of arena.walls)wall(...[r.x,r.y,r.w,r.h].map(v=>Math.round(v*TILE)));
+  for(const r of arena.walls){
+    const draw=r.style==='warehouse'?warehouse:wall;
+    draw(...[r.x,r.y,r.w,r.h].map(v=>Math.round(v*TILE)));
+  }
   c.restore();
 });
-module.exports={terrain,buildings};
+module.exports={terrain,buildings,waterFlow,millSails,crossingColors,crossingRoadWidth};

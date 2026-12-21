@@ -327,7 +327,8 @@ function plan(run,boss,geometry,emit) {
   }
   let goal=base, path=geometry.path(run,boss,base);
   if (!path) {
-    goal=blockingObject(run,boss,base,geometry)||base;
+    goal=(geometry.arena?.bridge && geometry.barricadeObstruction(run,boss,base)) ||
+      blockingObject(run,boss,base,geometry) || base;
     if (goal!==base) path=geometry.path(run,boss,goal);
   }
   const points=(path||[]).filter(p=>distance(boss,p)>.02);

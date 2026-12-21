@@ -37,4 +37,36 @@ ARENAS['fork-large']={...first,id:'fork-large',name:'Большая развил
  walls:first.walls.map(rect),roads:first.roads.map(rect),rough:first.rough.map(rect),
  landmarks:first.landmarks.map(point),intercepts:first.intercepts.map(point)
 };
+// The river reaches both board edges. Only the wooden deck connects the banks.
+ARENAS['mill-crossing']={
+ id:'mill-crossing',name:'Мельничная переправа',summary:'Два берега · 64 × 44',terrainSeed:146,
+ description:'На севере единственный мост, на западе мельница, на востоке склады. К восточному перехвату ведёт сухой объезд поймы.',
+ width:64,height:44,
+ base:{x:32,y:32,w:2,h:2},playerStart:{x:32,y:39},target:{x:32,y:35.8},
+ niche:{x:29.6,y:36.5,w:4.8,h:4.5},
+ gates:{west:{x:1.5,y:25,w:2,h:4},east:{x:62.5,y:31.5,w:2,h:4},north:{x:28,y:1.5,w:4,h:2}},
+ water:[{x:0,y:10,w:26,h:5},{x:30,y:10,w:34,h:5}],
+ bridge:{x:26,y:10,w:4,h:5},
+ rough:[{x:24.5,y:16.75,w:21.5,h:10.5},{x:29,y:15,w:17,h:1.75}],
+ walls:[
+  {x:16,y:4,w:6,h:4.5},{x:34,y:4,w:5,h:4},
+  {x:18,y:17,w:3,h:5},{x:29.8,y:15.2,w:2.7,h:1.45},
+  {x:12,y:22.3,w:4,h:4},{x:18,y:29.75,w:3,h:5},{x:45.5,y:30,w:4.5,h:4.4,style:'warehouse'},
+  {x:29,y:36.5,w:.6,h:5},{x:34.4,y:36.5,w:.6,h:5},{x:29,y:41,w:6,h:.5}
+ ],
+ roadCenterlines:[
+  [[28,0],[28,16],[23.25,16],[23.25,28.5]],
+  [[0,25],[7,25],[10.5,28.5],[54,28.5],[57,31.5],[64,31.5]],
+  [[32,28.5],[32,30.7]]
+ ],
+ mill:{x:19.55,y:19.58},
+ piers:[{x:11.25,y:9.35,w:1.1,h:1.4},{x:50,y:14.15,w:1.1,h:1.4}],
+ landmarks:[
+  {x:23,y:11.8,label:'Мост'},{x:14,y:18.55,label:'Мельница'},
+  {x:38,y:21,label:'Пойма'},{x:52,y:33.5,label:'Склады'},
+  {x:32,y:39,label:'Ремонтная ниша'}
+ ],
+ intercepts:[{x:28,y:16},{x:10,y:28},{x:40,y:28}],
+ testRoutes:[[[28,16],[24,16],[24,28],[40,28]],[[28,16],[40,28]],[[10,28],[54,28]]]
+};
 module.exports={ARENAS};

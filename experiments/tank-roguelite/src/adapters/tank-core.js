@@ -10,7 +10,10 @@ const contains=(rect,x,y)=>x>=rect.x&&x<=rect.x+rect.w&&y>=rect.y&&y<=rect.y+rec
 function createGeometry(core,arena){
  if(typeof core?.Geometry!=='function')throw new Error('В ядре отсутствует Geometry API');
  const config={W:arena.width,H:arena.height,WALLS:arena.walls,BASE_RECT:{x:arena.base.x-arena.base.w/2,y:arena.base.y-arena.base.h/2,w:arena.base.w,h:arena.base.h}};
- const spatial=new core.Geometry(config);
+ // Water participates in the cached navigation graph and swept hull tests.
+ // It never enters the raycast geometry used for shots, sight or fire sectors.
+ const fireGeometry=new core.Geometry(config);
+ const spatial=arena.water?.length?new core.Geometry({...config,WALLS:[...arena.walls,...arena.water]}):fireGeometry;
  const colliders=run=>[run.world.base,run.world.player,...run.world.enemies,...run.world.wrecks,...run.world.emplacements].filter(x=>x&&x.hp>0&&x.alive!==false);
  // Reserve space for the hull crossing the boundary. Rays still hit its real position.
  function footprint(actor) {
@@ -44,7 +47,7 @@ function createGeometry(core,arena){
   segmentFree(run,actor,from,to,excludeIds=[]){return spatial.segmentFree(from,to,actor.r,obstacles(run),[actor.id,...excludeIds]);},
   move(run,actor,dx,dy){return spatial.move(actor,dx,dy,obstacles(run));},
   path(run,actor,target,options={}){
-   return routeAroundBarricades(spatial,actor,target,obstacles(run,{ignoreActors:true,...options}));
+   return routeAroundBarricades(spatial,actor,target,obstacles(run,{ignoreActors:true,...options}),arena.bridge);
   },
   hasBarricades(run){return run.world.emplacements.some(live);},
   barricadeObstruction(run,actor,target){
@@ -67,7 +70,7 @@ function createGeometry(core,arena){
   },
   onBoard(x,y){return x>=0 && x<=arena.width && y>=0 && y<=arena.height;},
   raycast(run,from,to,{excludeIds=[]}={}){
-   const hit=spatial.raycast(from,to,colliders(run),[from.id,...excludeIds].filter(Boolean));
+   const hit=fireGeometry.raycast(from,to,colliders(run),[from.id,...excludeIds].filter(Boolean));
    if(hit?.object.entry && !api.onBoard(from.x+(to.x-from.x)*hit.t,from.y+(to.y-from.y)*hit.t))return null;
    return hit;
   },
@@ -97,6 +100,25 @@ function createGeometry(core,arena){
    }
    return [{kind:'current',points:current},{kind:'niche',points:exit}];
   },
+  bridgeBlocked(run,barricadeId){
+   const bridge=arena.bridge;
+   if(!bridge)return false;
+   const site=run.world.emplacements.find(point=>point.id===barricadeId);
+   if(!site || !live(site))return false;
+   // The warning is about the player's crossing. The attack forecast uses
+   // the actual enemy types in each lane separately.
+   const r=run.world.player.r;
+   const reach=r+site.r;
+   if(site.x<bridge.x-reach || site.x>bridge.x+bridge.w+reach ||
+    site.y<bridge.y-reach || site.y>bridge.y+bridge.h+reach)return false;
+   // Sample several landing positions with a stand-off target. Compare
+   // the resulting layout with and without this particular centre.
+   const south={x:bridge.x+bridge.w/2,y:bridge.y+bridge.h+3,r:bridge.w/3};
+   const actor={id:'bridge-probe',r,...api.spawn('north')};
+   const solids=obstacles(run,{ignoreActors:true});
+   const canCross=objects=>!!routeAroundBarricades(spatial,actor,south,objects,bridge);
+   return !canCross(solids) && canCross(solids.filter(point=>point.id!==site.id));
+  },
   canBuild(run,proposal){
    const copy=JSON.parse(JSON.stringify(run));
    copy.world.wrecks=[]; // These can always be cleared with any starting weapon.
@@ -118,7 +140,7 @@ function createGeometry(core,arena){
      let target=type==='boss'?openingBlocker(run,actor,api)?.hit:directBreachTarget(run,actor,base,api);
      let points=api.path(run,actor,target||base);
      let decision=target?'breach':points?'advance':'blocked';
-     if(!target && !points && type!=='boss'){
+     if(!target && !points && (type!=='boss'||arena.bridge)){
       target=api.barricadeObstruction(run,actor,base);
       if(target){points=api.path(run,actor,target);decision='clear-barricade';}
      }
