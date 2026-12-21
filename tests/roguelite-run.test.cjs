@@ -34,6 +34,31 @@ test('wheeled flame starter can save both courtyards through the boss with the o
   assert.ok(finale.escortSpawned>0);
 });
 
+test('the bot interrupts a boss pause only for a reachable lethal escort',()=>{
+  const {createPolicy}=require('../tools/roguelite-scenes.cjs');
+  const {diagnosticSession,enemyFixture}=require('./roguelite-fixtures.cjs');
+  const {weaponStats}=require('../experiments/tank-roguelite/src/domain/battle/weapons.js');
+  const session=diagnosticSession({weaponType:'tesla'}),{run}=session,{player}=run.world;
+  const boss=enemyFixture({id:'boss',type:'boss',weaponType:'cannon',bossPhase:'pause',x:15,y:4});
+  const escort=enemyFixture({id:'escort',type:'light',weaponType:'cannon',x:17,y:7});
+  Object.assign(player,{x:15,y:7,angle:0,hp:1});
+  run.world.enemies=[boss,escort];
+  const input=()=>createPolicy(session).input();
+  assert.deepEqual(input(),{x:0,y:0,aimX:escort.x,aimY:escort.y,fire:true});
+
+  player.hp=weaponStats(run,escort).damage+1;
+  player.angle=-Math.PI/2;
+  assert.deepEqual(input(),{x:0,y:0,aimX:boss.x,aimY:boss.y,fire:true});
+
+  player.hp=1;
+  escort.x=21; // Inside the player's range, outside the escort's range.
+  assert.deepEqual(input(),{x:0,y:0,aimX:boss.x,aimY:boss.y,fire:true});
+
+  player.angle=0;
+  Object.assign(escort,{type:'heavy',weaponType:'tesla',x:21.6}); // Both beams reach the hulls at the edge of their range.
+  assert.deepEqual(input(),{x:0,y:0,aimX:escort.x,aimY:escort.y,fire:true});
+});
+
 test('boss clock starts on actual spawn, separating charges, shots and deaths from earlier waves',()=>{
   const {finaleMetrics}=require('../tools/roguelite-scenes.cjs');
   const run={time:120,world:{player:{weaponId:'trophy'}},weapons:{trophy:{type:'tesla'}}};

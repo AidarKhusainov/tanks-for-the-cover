@@ -8,12 +8,13 @@ const {createWeapon}=require('../experiments/tank-roguelite/src/domain/run/equip
 const {offerUpgrades}=require('../experiments/tank-roguelite/src/domain/run/upgrades.js');
 const {canStart}=require('../experiments/tank-roguelite/src/domain/run/workshop.js');
 const {createProfileStore}=require('../experiments/tank-roguelite/src/adapters/profile-store.js');
-const {weaponStats}=require('../experiments/tank-roguelite/src/domain/battle/weapons.js');
+const {weaponStats,canReachTarget}=require('../experiments/tank-roguelite/src/domain/battle/weapons.js');
 const {BATTLE,VEHICLES}=require('../experiments/tank-roguelite/src/content/vehicles.js');
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const round=n=>Math.round(n*1000)/1000;
 const {movement}=require('../experiments/tank-roguelite/src/ui/input.js');
 const STEP=.1;
+const FIRE_RANGE_MARGIN=.3;
 function segmentDistance(point,a,b) {
   const dx=b.x-a.x,dy=b.y-a.y,denominator=dx*dx+dy*dy;
   const t=denominator?Math.max(0,Math.min(1,((point.x-a.x)*dx+(point.y-a.y)*dy)/denominator)):0;
@@ -75,7 +76,7 @@ function createPolicy(session,{intercept=true,circleBehind=false}={}) {
       previousTargets.set(target.id,{x:target.x,y:target.y,time:run.world.time});
     }
     const desired=Math.atan2(position.y-player.y,position.x-player.x),error=Math.abs(Math.atan2(Math.sin(desired-player.angle),Math.cos(desired-player.angle)));
-    return {...(move&&(!visible||!inRange)?movement(target):{x:0,y:0}),aimX:position.x,aimY:position.y,fire:visible&&distance(player,target)<=spec.range+.3&&error<.16};
+    return {...(move&&(!visible||!inRange)?movement(target):{x:0,y:0}),aimX:position.x,aimY:position.y,fire:visible&&distance(player,target)<=spec.range+FIRE_RANGE_MARGIN&&error<.16};
   }
   function duel(boss,targets,gun) {
     const {run,simulation}=session,{player,base}=run.world,geometry=simulation.geometry;
@@ -84,6 +85,13 @@ function createPolicy(session,{intercept=true,circleBehind=false}={}) {
     if(boss.entry && !geometry.onBoard(boss.x,boss.y)){
       const gate=geometry.spawn(boss.entryLane);
       return {aimX:gate.x,aimY:gate.y};
+    }
+    // Surviving the next shot takes priority over the boss's open armour.
+    if(boss.bossPhase==='pause') {
+      const lethalEscort=targets.find(e=>e!==boss && weaponStats(run,e)?.damage>=player.hp &&
+        distance(player,e)<=gun.range+FIRE_RANGE_MARGIN && geometry.visible(run,player,e) &&
+        canReachTarget(run,player,e,geometry) && canReachTarget(run,e,player,geometry));
+      if(lethalEscort)return aim(lethalEscort,false);
     }
     const marked=['warning','charge'].includes(boss.bossPhase);
     // The opening now has two fronts. A gunner already firing on HQ
