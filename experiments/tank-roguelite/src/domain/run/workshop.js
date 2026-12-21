@@ -1,5 +1,7 @@
 const {ECONOMY,DEFENSES,ARMOR}=require('../../content/economy.js');
 const {UPGRADE_EFFECTS}=require('../../content/weapons.js');
+const {ARENAS}=require('../../content/arenas.js');
+const {buildSections}=require('../battle/barricades.js');
 const clone=value=>JSON.parse(JSON.stringify(value));
 const preparationFields=['scrap','repairAvailable','freeConnections','world','weapons','pendingWeapons'];
 function snapshot(run) {
@@ -26,7 +28,7 @@ function armorOffer(object) {
 }
 function fail(reason) {return {ok:false,cost:0,refund:0,events:[],reason};}
 function apply(run,action,geometry) {
-  let cost=0,refund=0;
+  let cost=0,refund=0,barricadeDetails;
   if(action.type==='swap') {
     const gun=availableWeapon(run,action.weaponId);
     if(!gun) return fail('weapon-unavailable');
@@ -63,17 +65,32 @@ function apply(run,action,geometry) {
     if(run.scrap<cost) return {...fail('insufficient-scrap'),required:cost};
     const radius=action.kind==='mine'?DEFENSES.mine.r:body.r;
     const proposal={kind:action.kind,wreckId:body.id,weaponId:gun?.id,x:body.x,y:body.y,r:radius};
-    if(!geometry || !geometry.canBuild(run,proposal)) return {...fail('last-exit-blocked'),required:cost};
+    const barricade=action.kind==='barricade';
+    if(!geometry || (!barricade && !geometry.canBuild(run,proposal))) return {...fail('last-exit-blocked'),required:cost};
+    const orientation=action.orientation??0,distribution=action.distribution??'split';
+    if(barricade && (![0,90].includes(orientation) || !['split','negative','positive'].includes(distribution)))
+      return fail('invalid-barricade-layout');
+    const legacyBlocked=barricade && !geometry.barricadeAccess && geometry.canBuild && !geometry.canBuild(run,proposal);
     const id=`${run.id}:${action.kind}:${body.id}`;
     if(action.kind==='mine') run.world.mines.push({id,kind:'mine',side:'player',x:body.x,y:body.y,r:radius,charges:DEFENSES.mine.charges,damage:DEFENSES.mine.damage});
     else {
-      const improved=action.kind==='barricade' && run.upgrades.includes('barricade');
+      const improved=barricade && run.upgrades.includes('barricade');
       const hp=DEFENSES[action.kind].hp*(improved?UPGRADE_EFFECTS.barricade:1);
       const point={id,kind:action.kind,side:'player',x:body.x,y:body.y,r:body.r,hp,maxHp:hp,cooldown:0,upgrades:improved?['barricade']:[]};
+      if(barricade) {
+        point.orientation=orientation;
+        point.distribution=distribution;
+        point.sections=buildSections(geometry.arena??ARENAS[run.arenaId],body,point);
+      }
       if(gun) {point.weaponId=gun.id;gun.location={kind:'point',id};spendConnection(run);}
       run.world.emplacements.push(point);
     }
     run.world.wrecks=run.world.wrecks.filter(w=>w.id!==body.id);
+    if(barricade) {
+      const access=geometry.barricadeAccess?.(run)??[];
+      const blocked=legacyBlocked || access.some(route=>!route.points.length);
+      barricadeDetails={access,warning:blocked?'last-exit-blocked':null};
+    }
   } else if(action.type==='skip-carriers'||action.type==='fortify') {
     const object=action.pointId==='base'?run.world.base:run.world.emplacements.find(p=>p.id===action.pointId);
     if(!object||object.hp<=0) return fail('building-unavailable');
@@ -119,7 +136,7 @@ function apply(run,action,geometry) {
     run.world.base.hp+=action.amount;run.repairAvailable-=action.amount;
   } else return fail('unknown-command');
   run.scrap+=refund-cost;
-  return {ok:true,cost,refund,events:[{type:'workshop-applied',action:clone(action),cost,refund}],reason:null};
+  return {ok:true,cost,refund,events:[{type:'workshop-applied',action:clone(action),cost,refund}],reason:null,...barricadeDetails};
 }
 function command(run,action,geometry,{preview=false}={}) {
   if(run.phase!=='prep') return {...fail('preparation-only'),state:preview?clone(run):run};

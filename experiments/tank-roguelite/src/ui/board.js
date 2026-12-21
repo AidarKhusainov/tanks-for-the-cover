@@ -170,6 +170,7 @@ function drawBoard(canvas,view,{preview,command,selectedId,selectedWeapon,guided
   const scene=removingMine?run:proposal?.state||run;
   drawChargeLanes(c,view);
   drawWorld(c,scene,guided,ghost,{arena:view.arena,selectedId,pickingUpgrade:view.pickingUpgrade});
+  if(proposal?.access)drawPaths(c,proposal.access,{color:'#9bffe9',ink:'#146153',dash:[]});
   drawBattleSignals(c,view);
   if(run.phase==='prep'){
     if(proposal&&command?.type==='build'&&command.kind!=='mine'){

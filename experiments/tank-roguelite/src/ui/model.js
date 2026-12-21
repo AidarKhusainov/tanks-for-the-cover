@@ -12,6 +12,9 @@ function weaponLabel(type){return WEAPON_LABELS[type]||type;}
 function vehicleLabel(type){return VEHICLE_LABELS[type]||type;}
 function directionLabel(direction){return DIRECTIONS[direction]||direction||'подход';}
 function formatTime(seconds){const time=Math.max(0,Math.floor(seconds||0));return `${Math.floor(time/60)}:${String(time%60).padStart(2,'0')}`;}
+function barricadeReport({enemies,seconds}){
+  return `Ежи · затронуто врагов ${enemies} · под замедлением ${seconds.toFixed(1).replace('.',',')} с суммарно`;
+}
 function healthSegments(base,available=0){const max=base?.maxHp||170,current=Math.max(0,Math.min(max,base?.hp||0)),repair=Math.max(0,Math.min(max-current,available));return {current,repair,lost:max-current-repair,max,repairMax:current+repair};}
 function locationLabel(location){if(location.kind==='tank')return 'Танк';if(location.kind==='base')return 'Штаб';if(location.kind==='point')return 'Полевая точка';return 'Склад';}
 function workshopModel(run){
@@ -59,6 +62,7 @@ const REASONS={
  'insufficient-scrap':'Не хватает лома. Разберите ненужное шасси или продолжите без трат.',
  'wreck-unavailable':'Шасси уже использовано или разрушено.',
  'invalid-building':'Выберите доступный вариант переоборудования.',
+ 'invalid-barricade-layout':'Выберите направление и расположение секций.',
  'heavy-chassis-required':'Для огневой точки нужно тяжёлое шасси.',
  'medium-chassis-required':'Для баррикады и мин нужно среднее шасси.',
  'point-capacity':'На поле уже две огневые точки. Сначала демонтируйте одну.',
@@ -78,4 +82,4 @@ const REASONS={
  'upgrade-already-owned':'Это улучшение уже установлено.'
 };
 function reasonLabel(reason){return REASONS[reason]||reason||'Действие недоступно.';}
-module.exports={armorHint,preparationNavigation,preferredWeapon,preparationStep,breachMarker,visibleSectors,fieldInputActive,pathLayers,reasonLabel,weaponLabel,vehicleLabel,directionLabel,formatTime,healthSegments,locationLabel,workshopModel,resultModel};
+module.exports={armorHint,preparationNavigation,preferredWeapon,preparationStep,breachMarker,visibleSectors,fieldInputActive,pathLayers,reasonLabel,weaponLabel,vehicleLabel,directionLabel,formatTime,barricadeReport,healthSegments,locationLabel,workshopModel,resultModel};

@@ -7,6 +7,7 @@ const { angleDifference } = require('./vehicles.js');
 
 const { recognised, observe, formationMove, approach, flameFlank, startSprint, driveSprint, offset } = require('./tactics.js');
 const { continueDodge, evade } = require('./evasion.js');
+const { driveWithBarricades } = require('./barricade-movement.js');
 
 const EPS = 1e-8;
 const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -28,10 +29,12 @@ function nextWaypoint(run, actor, path, geometry, tolerance = .06) {
 function followPath(run, actor, path, dt, geometry, speed, tolerance = .06) {
   const next = nextWaypoint(run, actor, path, geometry, tolerance);
   if (!next) return false;
-  const dx = next.x - actor.x, dy = next.y - actor.y, d = Math.hypot(dx, dy), travel = Math.min(d, speed * dt);
+  const dx = next.x - actor.x, dy = next.y - actor.y, d = Math.hypot(dx, dy), budget = speed * dt;
+  const ratio = Math.min(1,budget/d);
   actor.bodyAngle = Math.atan2(dy, dx);
   const previous = { x: actor.x, y: actor.y };
-  geometry.move(run, actor, dx / d * travel, dy / d * travel);
+  const end = { x: actor.x + dx*ratio, y: actor.y + dy*ratio };
+  driveWithBarricades(run,actor,end,budget,dt,point=>geometry.move(run,actor,point.x-previous.x,point.y-previous.y));
   return distance(previous, actor) > 1e-5;
 }
 
@@ -96,11 +99,17 @@ function blockingObject(run, actor, goal, geometry) {
 function directBreachTarget(run, enemy, goal, geometry) {
   if (enemy.type !== 'heavy') return null;
   const hit = geometry.raycast(run, enemy, goal, { excludeIds: [run.world.player.id, ...run.world.enemies.map(e => e.id)] });
-  if (!hit || !['wreck', 'barricade'].includes(hit.kind)) return null;
+  if (!hit || !['wreck', 'barricade'].includes(hit.kind)) {
+    if (geometry.hasBarricades?.(run) && !cachedPath(run,enemy,goal,geometry)) {
+      return geometry.barricadeObstruction(run,enemy,goal);
+    }
+    return null;
+  }
   const block=hit.object;
   const bypass=cachedPath(run,enemy,goal,geometry);
-  if(!bypass)return block;
+  if(!bypass && !geometry.hasBarricades?.(run))return block;
   const path=cachedPath(run,enemy,block,geometry);
+  if(!bypass)return path?block:geometry.barricadeObstruction(run,enemy,goal);
   if(!path)return null;
   const length=points=>points.reduce((d,p,i)=>d+distance(i?points[i-1]:enemy,p),0);
   const hits=Math.ceil(block.hp/BATTLE.breachDamage);
@@ -430,7 +439,6 @@ function stepEnemy(run, enemy, dt, geometry, emit) {
   const pulse=spec.id!=='cannon' && pulseAim(run,enemy,geometry,spec,aim,goal);
   if (pulse?.decisive) goal=base;
   if (!pulse?.decisive && startSprint(run,enemy,threat,geometry,emit)) return;
-  const formation = !decisive && !pulse?.decisive && formationMove(run,enemy,lead,threat,geometry);
   const hunting = goal === player && enemy.pressure;
   const counter = goal === player && enemy.type !== 'light';
   // Do not lock the entire column behind a counterfiring tank in a gate.
@@ -447,7 +455,8 @@ function stepEnemy(run, enemy, dt, geometry, emit) {
   const blocker = advancing && delayed && blockingPlayer(run, enemy, route, geometry);
   let target = blocker || breachTarget || goal;
   if (!blocker && !breachTarget && advancing && (obstructed || delayed)) {
-    const obstacle = blockingObject(run, enemy, base, geometry);
+    const obstacle = (obstructed && geometry.barricadeObstruction?.(run,enemy,base)) ||
+      blockingObject(run, enemy, base, geometry);
     if (obstacle) {
       target = obstacle;
       routeTarget = obstacle;
@@ -456,7 +465,11 @@ function stepEnemy(run, enemy, dt, geometry, emit) {
   }
   const obstacle = target.kind === 'wreck' || target.kind === 'barricade';
   const breaching = enemy.type === 'heavy' && obstacle;
-  if (breaching && distance(enemy, target) <= enemy.r + radius(target) + .25) {
+  if(breaching && target.kind==='barricade' && target.sections)enemy.barricadeLane=target.id;
+  else if(enemy.barricadeLane)delete enemy.barricadeLane;
+  const formation = !decisive && !pulse?.decisive && formationMove(run,enemy,lead,threat,geometry);
+  if (breaching && distance(enemy, target) <= enemy.r + radius(target) + .25 &&
+      (!Array.isArray(target.sections) || geometry.visible(run,enemy,target,{excludeIds:[player.id,...run.world.enemies.map(e=>e.id)]}))) {
     enemy.intent = 'breach';
     turnTurret(enemy, target, dt);
     enemy.breach = { targetId: target.id, time: BATTLE.breachWarningSeconds };
@@ -489,7 +502,8 @@ function stepEnemy(run, enemy, dt, geometry, emit) {
     if (hunting) enemy.pressure.blocked = next && !moved ? enemy.pressure.blocked + dt : 0;
   }
 
-  const holding = formation && ['screen', 'support'].includes(formation.intent) &&
+  const holding = formation && (['screen', 'support'].includes(formation.intent) ||
+    (enemy.barricadeYield && formation.intent==='clear')) &&
     distance(enemy, formation.pos) <= .06;
   const moving = !holding && (obstructed || march || !!(hunting && next) ||
     !!(formation && distance(enemy, formation.pos) > .06));

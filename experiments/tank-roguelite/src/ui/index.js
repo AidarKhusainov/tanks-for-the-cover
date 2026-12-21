@@ -8,7 +8,7 @@ const {createGuide}=require('./onboarding.js');
 const {createField}=require('./field.js');
 const {undoLabel,shell,dockContent,receiptLine,pausePanel,helpPanel}=require('./layout.js');
 const {workshopModel,weaponLabel,preferredWeapon,preparationNavigation,preparationStep,resultModel,reasonLabel,fieldInputActive}=require('./model.js');
-const {moves}=require('./workshop.js');
+const {moves,barricadeWarning}=require('./workshop.js');
 const {createUpgradePicker,upgradeTargets}=require('./upgrades.js');
 const {renderHangar}=require('./hangar.js');
 const {renderResult}=require('./result.js');
@@ -97,7 +97,8 @@ function createUI({root,onAction,onPreview,storage}){
       const changes={repair:'Штаб отремонтирован',swap:'Орудие установлено',build:'Оборона построена',dismantle:'Демонтировано',
         fortify:'Броня усилена','skip-carriers':payload.command.enabled?'Орудие пропускает носителей':'Орудие снова стреляет по всем'};
       const hp=command.type==='repair'?' · '+Math.ceil(result.state.world.base.hp)+' HP':'';
-      announce(transfer||(changes[command.type]||'Разобрано')+hp,result.refund-result.cost);
+      const warning=result.warning?' · '+barricadeWarning:'';
+      announce(transfer||(changes[command.type]||'Разобрано')+hp+warning,result.refund-result.cost);
     }
     if(!sheetKind&&!navigation.panel(view)&&fieldInputActive(view)&&!['export-journal','download'].includes(type))focusBoard();
   }
@@ -218,6 +219,9 @@ function createUI({root,onAction,onPreview,storage}){
   }
   function change(event){
     const el=event.target;
+    if(['barricade-orientation','barricade-distribution'].includes(el.dataset.role)){
+      field.changeBarricade();return;
+    }
     if(el.dataset.role==='weapon-select'){
       field.changeWeapon(el.value);return;
     }

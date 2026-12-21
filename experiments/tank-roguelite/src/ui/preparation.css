@@ -30,6 +30,8 @@
 .operation .cost{font-size:15px;color:var(--gold)}
 .consequence{grid-column:1/-1;margin:0}
 .popup-content .operation-title{position:relative}
+.popup-content [data-barricade-forecast]{white-space:pre-line}
+.popup-content [data-barricade-forecast].warning{color:#ffcb82}
 .operation-title .after{position:absolute;inset:0;display:grid;align-content:center;
   color:#fff5ae;background:#284462;margin:0;font-size:13px;pointer-events:none}
 .popup-content .operation.confirm-touch{background:#284462}

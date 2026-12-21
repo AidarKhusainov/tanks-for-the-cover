@@ -30,6 +30,12 @@ function createField(root,onPreview){
       return;
     }
     const a=point(items.find(o=>o.id===id));
+    if(page==='barricade'&&area.clientWidth>2*box.offsetWidth+96){
+      const x=a.x<area.clientWidth/2?area.clientWidth-box.offsetWidth-12:12;
+      const y=Math.max(66,Math.min(a.y-box.offsetHeight/2,area.clientHeight-box.offsetHeight-12));
+      position(box,{x,y});
+      return;
+    }
     const buttons=[...ring.children],size=buttons[0]?.offsetWidth||44;
     const avoid=items.filter(o=>o.id!==id).map(point);
     if(id==='base')avoid.push({x:a.x,y:a.y+.066*frame.clientHeight+8,r:19});
@@ -42,7 +48,7 @@ function createField(root,onPreview){
     }
   }
   function clearPreview(force=false){
-    if(armed&&!force)return;
+    if(!force&&(armed||page==='barricade'))return;
     armed?.classList.remove('confirm-touch');armed=null;
     preview=null;command=null;
     trigger?.classList.remove('mine-preview');
@@ -51,6 +57,12 @@ function createField(root,onPreview){
   }
   function armTouch(el){
     if(armed===el)return false;
+    if(page==='barricade'){
+      armed=el;
+      el.classList.add('confirm-touch');
+      el.querySelector('.operation-title').insertAdjacentHTML('beforeend','<span class="after">Подтвердить</span>');
+      return true;
+    }
     clearPreview(true);armed=el;el.classList.add('confirm-touch');
     previewAction(el);return true;
   }
@@ -124,6 +136,7 @@ function createField(root,onPreview){
       }
     }
     if(page==='info')box.querySelector('.stack')?.remove();
+    if(page==='barricade')changeBarricade();
     const shortcuts=box.querySelector('details');
     if(shortcuts)shortcuts.ontoggle=()=>{if(shortcuts.isConnected)locate();};
     box.scrollTop=0;locate();
@@ -146,8 +159,28 @@ function createField(root,onPreview){
     box.querySelector('select')?.focus({preventScroll:true});
     box.querySelector('select')?.closest('.field')?.scrollIntoView({block:'nearest',container:'nearest'});
   }
+  function changeBarricade(){
+    const orientation=box.querySelector('[data-role="barricade-orientation"]');
+    const distribution=box.querySelector('[data-role="barricade-distribution"]');
+    const build=box.querySelector('[data-command]');
+    const forecast=box.querySelector('[data-barricade-forecast]');
+    const rotated=orientation.value==='90';
+    distribution.options[1].textContent=rotated?'Обе к северу':'Обе к западу';
+    distribution.options[2].textContent=rotated?'Обе к югу':'Обе к востоку';
+    armed?.classList.remove('confirm-touch');
+    armed=null;
+    build.querySelector('.after')?.remove();
+    command={type:'build',kind:'barricade',wreckId:id,orientation:Number(orientation.value),distribution:distribution.value};
+    build.dataset.command=JSON.stringify(command);
+    preview=onPreview(command);
+    build.disabled=!preview.ok||!!preview.unaffordable;
+    build.setAttribute('aria-describedby','barricade-forecast');
+    forecast.textContent=previewText(preview,command,view.run);
+    forecast.classList.toggle('warning',!!preview.warning);
+    locate();
+  }
   function previewAction(el){
-    if(!el||!id||!popup.contains(el))return;
+    if(page==='barricade'||!el||!id||!popup.contains(el))return;
     if(armed&&armed!==el)clearPreview(true);
     const radial=ring.contains(el);
     const action=el.dataset.command;
@@ -255,7 +288,7 @@ function createField(root,onPreview){
       animation.onfinish=()=>prize.remove();
     }
   }
-  return {canvas,armTouch,open,enter,back,close,changeWeapon,render,clearPreview,previewAction,feedback,loot,
+  return {canvas,armTouch,open,enter,back,close,changeWeapon,changeBarricade,render,clearPreview,previewAction,feedback,loot,
     setHover(value){hovered=value;},
     get id(){return id;},get placing(){return placing;},get trigger(){return trigger;},get tipId(){return tipId;}};
 }

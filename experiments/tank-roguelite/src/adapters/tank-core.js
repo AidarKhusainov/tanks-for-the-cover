@@ -1,6 +1,10 @@
 'use strict';
 const {openingBlocker}=require('../domain/battle/boss.js');
-const {ENEMIES}=require('../content/vehicles.js');
+const {ENEMIES,BATTLE}=require('../content/vehicles.js');
+const {BARRICADE_SPEED,isSlowedEnemy}=require('../domain/battle/barricades.js');
+const {segmentDistance}=require('../domain/battle/defenses.js');
+const {entryLine}=require('../domain/battle/vehicles.js');
+const {routeAroundBarricades,measurePath,live}=require('./barricade-routing.js');
 const {directBreachTarget}=require('../domain/battle/targets.js');
 const contains=(rect,x,y)=>x>=rect.x&&x<=rect.x+rect.w&&y>=rect.y&&y<=rect.y+rect.h;
 function createGeometry(core,arena){
@@ -13,7 +17,9 @@ function createGeometry(core,arena){
   const e=actor.entry;
   return e && (actor[e.axis]-e.lip)*e.sign<0 ? {...actor,[e.axis]:e.lip} : actor;
  }
- const obstacles=(run,{ignoreWrecks=false,ignoreActors=false}={})=>colliders(run).filter(o=>o.id!=='base'&&(!ignoreWrecks||o.kind!=='wreck')&&(!ignoreActors||!['enemy','player'].includes(o.kind))).map(footprint);
+ const obstacles=(run,{ignoreWrecks=false,ignoreActors=false,ignoreBarricades=false}={})=>colliders(run).filter(o=>o.id!=='base'&&
+  (!ignoreWrecks||o.kind!=='wreck')&&(!ignoreActors||!['enemy','player'].includes(o.kind))&&(!ignoreBarricades||!live(o))).map(footprint);
+ const obstructionCache=new WeakMap();
  const api={arena,
   spawn(lane){const gate=arena.gates[lane];if(!gate)throw new Error('Неизвестные ворота: '+lane);return{x:gate.x,y:gate.y};},
   // The approach is still part of the gate. Early kills leave no chassis.
@@ -37,7 +43,28 @@ function createGeometry(core,arena){
   positionFree(run,actor,x,y,options={}){const p=actor.entry?footprint({...actor,x,y}):{x,y};return spatial.positionFree(p.x,p.y,actor.r,obstacles(run,options),[actor.id]);},
   segmentFree(run,actor,from,to,excludeIds=[]){return spatial.segmentFree(from,to,actor.r,obstacles(run),[actor.id,...excludeIds]);},
   move(run,actor,dx,dy){return spatial.move(actor,dx,dy,obstacles(run));},
-  path(run,actor,target,options={}){return spatial.path(actor,target,obstacles(run,{ignoreActors:true,...options}));},
+  path(run,actor,target,options={}){
+   return routeAroundBarricades(spatial,actor,target,obstacles(run,{ignoreActors:true,...options}));
+  },
+  hasBarricades(run){return run.world.emplacements.some(live);},
+  barricadeObstruction(run,actor,target){
+   const sites=run.world.emplacements.filter(live);
+   if(!sites.length)return null;
+   const signature=[...sites,...run.world.wrecks].filter(o=>o.hp>0).map(o=>o.id).join('|');
+   const cached=obstructionCache.get(actor);
+   if(cached?.signature===signature && cached.target===target.id && cached.until>run.world.time)return cached.blocker;
+   const route=api.path(run,actor,target,{ignoreBarricades:true});
+   let blocker=null,from=actor;
+   for(const to of route||[]){
+    blocker=sites.filter(site=>segmentDistance(from,to,site)<site.r+actor.r)
+      .sort((a,b)=>Math.hypot(a.x-from.x,a.y-from.y)-Math.hypot(b.x-from.x,b.y-from.y))
+      .find(site=>api.path(run,actor,site))??null;
+    if(blocker)break;
+    from=to;
+   }
+   obstructionCache.set(actor,{blocker,signature,target:target.id,until:run.world.time+.6});
+   return blocker;
+  },
   onBoard(x,y){return x>=0 && x<=arena.width && y>=0 && y<=arena.height;},
   raycast(run,from,to,{excludeIds=[]}={}){
    const hit=spatial.raycast(from,to,colliders(run),[from.id,...excludeIds].filter(Boolean));
@@ -52,6 +79,24 @@ function createGeometry(core,arena){
    for(let y=n.y+actor.r;y<n.y+n.h-actor.r;y+=.4)for(let x=n.x+actor.r;x<n.x+n.w-actor.r;x+=.4)if(api.positionFree(run,actor,x,y))return{x,y};
    return null;
   },
+  barricadeAccess(run){
+   const player=run.world.player,base=run.world.base;
+   const current=api.path(run,player,base)??[];
+   const start=api.returnPosition(run);
+   let exit=[];
+   if(start){
+    const actor={...player,...start};
+    // A small pocket beyond the mouth can still be isolated by a second
+    // row of hulls. Require a route to the field independently of the
+    // current player position and allow for a separately blocked HQ.
+    const destinations=[base,...(arena.intercepts??[]),...Object.values(arena.gates).map(({x,y})=>({x,y}))];
+    for(const target of destinations){
+     const path=api.path(run,actor,target);
+     if(path){exit=path;break;}
+    }
+   }
+   return [{kind:'current',points:current},{kind:'niche',points:exit}];
+  },
   canBuild(run,proposal){
    const copy=JSON.parse(JSON.stringify(run));
    copy.world.wrecks=[]; // These can always be cleared with any starting weapon.
@@ -60,19 +105,42 @@ function createGeometry(core,arena){
    const actor={id:'exit-probe',r:.45,...arena.playerStart};
    return [0,-4,4].some(dx=>api.path(copy,actor,{x:arena.base.x+dx,y:arena.base.y+2.5}));
   },
-  previewPaths(run,plan){
-   // A screen and its slower breakthrough vehicle share a single lane.
+  previewPaths(run,plan,{allTypes=false}={}){
+   const sites=run.world.emplacements.filter(live);
    const lanes=[...new Set(plan.groups.flatMap(g=>g.otherLane?[g.lane,g.otherLane]:[g.lane]))];
-   return lanes.map(lane=>{
+   return lanes.flatMap(lane=>{
     const types=plan.groups.filter(g=>g.lane===lane || g.otherLane===lane).flatMap(g=>g.types.map(t=>t.split(':')[0]));
-    const type=types.find(t=>t==='heavy'||t==='boss')||types[0];
-    const actor={id:'preview',kind:'enemy',type,r:ENEMIES[type].r,...api.spawn(lane)};
-    const target=type==='boss'?openingBlocker(run,actor,api)?.hit:directBreachTarget(run,actor,run.world.base,api);
-    let points=api.path(run,actor,target||run.world.base);
-    const clear=!!points;
-    if(!points)points=api.path(run,actor,run.world.base,{ignoreWrecks:true});
-    return {lane,type,points:points||[],targetId:target?.id??null,
-      decision:target?'breach':clear?'advance':points?'clear-wreck':'blocked'};
+    const lead=types.find(t=>t==='heavy'||t==='boss')||types[0];
+    return [...new Set(allTypes||sites.length?[lead,...types]:[lead])].map(type=>{
+     const {r,speed}=ENEMIES[type];
+     const actor={id:'preview',kind:'enemy',type,r,speed,...api.spawn(lane)};
+     const base=run.world.base;
+     let target=type==='boss'?openingBlocker(run,actor,api)?.hit:directBreachTarget(run,actor,base,api);
+     let points=api.path(run,actor,target||base);
+     let decision=target?'breach':points?'advance':'blocked';
+     if(!target && !points && type!=='boss'){
+      target=api.barricadeObstruction(run,actor,base);
+      if(target){points=api.path(run,actor,target);decision='clear-barricade';}
+     }
+     if(!points){
+      points=api.path(run,actor,base,{ignoreWrecks:true});
+      if(points && !target)decision='clear-wreck';
+     }
+     const routes={lane,type,points:points||[],targetId:target?.id??null,decision};
+     if(!sites.length && !allTypes)return routes;
+     const sections=isSlowedEnemy(actor)?sites.flatMap(site=>site.sections):[];
+     const {axis,edge,sign}=entryLine(actor,lane,arena);
+     const outside={...actor,[axis]:edge-sign*r};
+     const entry=measurePath(outside,[actor],sections);
+     const measure=measurePath(actor,points,sections);
+     const barricadeIds=sections.length?sites.filter(site=>
+      measurePath(outside,[actor],site.sections).slow>1e-8 ||
+      measurePath(actor,points,site.sections)?.slow>1e-8).map(site=>site.id):[];
+     const rate=1/BARRICADE_SPEED-1,entryDelay=entry.slow*rate/BATTLE.entrySpeed;
+     // Partial routes can end at a blocker or assume that wrecks were removed.
+     const hqSeconds=decision==='advance'&&measure?entry.weighted/BATTLE.entrySpeed+measure.weighted/speed:null;
+     return {...routes,barricadeIds,entryDelay,hqSeconds,delay:entryDelay+(measure?measure.slow*rate/speed:0)};
+    });
    });
   }
  };

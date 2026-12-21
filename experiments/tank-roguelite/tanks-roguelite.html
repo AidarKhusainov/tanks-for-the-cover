@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#101724">
-<meta name="roguelite-build" content="57ff9d61ae11">
+<meta name="roguelite-build" content="912ae51bafcd">
 <title>Танчики — Трофейная оборона</title>
 <style>
 *{box-sizing:border-box}
@@ -306,6 +306,8 @@ button.spot.mine-preview i{visibility:hidden}
 .operation .cost{font-size:15px;color:var(--gold)}
 .consequence{grid-column:1/-1;margin:0}
 .popup-content .operation-title{position:relative}
+.popup-content [data-barricade-forecast]{white-space:pre-line}
+.popup-content [data-barricade-forecast].warning{color:#ffcb82}
 .operation-title .after{position:absolute;inset:0;display:grid;align-content:center;
   color:#fff5ae;background:#284462;margin:0;font-size:13px;pointer-events:none}
 .popup-content .operation.confirm-touch{background:#284462}
@@ -737,6 +739,7 @@ const ENEMIES = {
 };
 
 const BATTLE = {
+  entrySpeed: 4,
   sprint: { warning: .6, length: 4.5, speed: 3.4, cooldown: 6 },
   sapper: { firstWave: 6, fields: 2, charges: 5, sight: 4.5, call: 2.2, delay: .2, cycle: .8, cost: 45, perLane: 1, perWave: 1 },
   respawnSeconds: 4, stuckWarningSeconds: 1.5, clearanceDelay: 2.5,
@@ -774,10 +777,10 @@ module.exports = { WEAPONS, CARRIER_WEAPONS, UPGRADE_EFFECTS };
 
 },
 "content/economy.js":function(module,exports,require){
-const ECONOMY=Object.freeze({lightKill:1,wave:2,connection:4,barricade:2,mine:2,repairHpPerScrap:5,scrapWeapon:2,scrapWreck:Object.freeze({medium:2,heavy:3})});
+const ECONOMY=Object.freeze({lightKill:1,wave:2,connection:4,barricade:1,mine:2,repairHpPerScrap:5,scrapWeapon:2,scrapWreck:Object.freeze({medium:2,heavy:3})});
 const DEFENSES=Object.freeze({
   point:Object.freeze({hp:100}),
-  barricade:Object.freeze({hp:190,extraPause:1.2}),
+  barricade:Object.freeze({hp:190,extraPause:1.2,width:2.7,depth:1.8,speed:.4}),
   mine:Object.freeze({damage:70,charges:3,r:.85,extraPause:1.2})
 });
 const ARMOR=Object.freeze({
@@ -1035,6 +1038,8 @@ module.exports={handleEconomyEvent,settleWave};
 "domain/run/workshop.js":function(module,exports,require){
 const {ECONOMY,DEFENSES,ARMOR}=require('../../content/economy.js');
 const {UPGRADE_EFFECTS}=require('../../content/weapons.js');
+const {ARENAS}=require('../../content/arenas.js');
+const {buildSections}=require('../battle/barricades.js');
 const clone=value=>JSON.parse(JSON.stringify(value));
 const preparationFields=['scrap','repairAvailable','freeConnections','world','weapons','pendingWeapons'];
 function snapshot(run) {
@@ -1061,7 +1066,7 @@ function armorOffer(object) {
 }
 function fail(reason) {return {ok:false,cost:0,refund:0,events:[],reason};}
 function apply(run,action,geometry) {
-  let cost=0,refund=0;
+  let cost=0,refund=0,barricadeDetails;
   if(action.type==='swap') {
     const gun=availableWeapon(run,action.weaponId);
     if(!gun) return fail('weapon-unavailable');
@@ -1098,17 +1103,32 @@ function apply(run,action,geometry) {
     if(run.scrap<cost) return {...fail('insufficient-scrap'),required:cost};
     const radius=action.kind==='mine'?DEFENSES.mine.r:body.r;
     const proposal={kind:action.kind,wreckId:body.id,weaponId:gun?.id,x:body.x,y:body.y,r:radius};
-    if(!geometry || !geometry.canBuild(run,proposal)) return {...fail('last-exit-blocked'),required:cost};
+    const barricade=action.kind==='barricade';
+    if(!geometry || (!barricade && !geometry.canBuild(run,proposal))) return {...fail('last-exit-blocked'),required:cost};
+    const orientation=action.orientation??0,distribution=action.distribution??'split';
+    if(barricade && (![0,90].includes(orientation) || !['split','negative','positive'].includes(distribution)))
+      return fail('invalid-barricade-layout');
+    const legacyBlocked=barricade && !geometry.barricadeAccess && geometry.canBuild && !geometry.canBuild(run,proposal);
     const id=`${run.id}:${action.kind}:${body.id}`;
     if(action.kind==='mine') run.world.mines.push({id,kind:'mine',side:'player',x:body.x,y:body.y,r:radius,charges:DEFENSES.mine.charges,damage:DEFENSES.mine.damage});
     else {
-      const improved=action.kind==='barricade' && run.upgrades.includes('barricade');
+      const improved=barricade && run.upgrades.includes('barricade');
       const hp=DEFENSES[action.kind].hp*(improved?UPGRADE_EFFECTS.barricade:1);
       const point={id,kind:action.kind,side:'player',x:body.x,y:body.y,r:body.r,hp,maxHp:hp,cooldown:0,upgrades:improved?['barricade']:[]};
+      if(barricade) {
+        point.orientation=orientation;
+        point.distribution=distribution;
+        point.sections=buildSections(geometry.arena??ARENAS[run.arenaId],body,point);
+      }
       if(gun) {point.weaponId=gun.id;gun.location={kind:'point',id};spendConnection(run);}
       run.world.emplacements.push(point);
     }
     run.world.wrecks=run.world.wrecks.filter(w=>w.id!==body.id);
+    if(barricade) {
+      const access=geometry.barricadeAccess?.(run)??[];
+      const blocked=legacyBlocked || access.some(route=>!route.points.length);
+      barricadeDetails={access,warning:blocked?'last-exit-blocked':null};
+    }
   } else if(action.type==='skip-carriers'||action.type==='fortify') {
     const object=action.pointId==='base'?run.world.base:run.world.emplacements.find(p=>p.id===action.pointId);
     if(!object||object.hp<=0) return fail('building-unavailable');
@@ -1154,7 +1174,7 @@ function apply(run,action,geometry) {
     run.world.base.hp+=action.amount;run.repairAvailable-=action.amount;
   } else return fail('unknown-command');
   run.scrap+=refund-cost;
-  return {ok:true,cost,refund,events:[{type:'workshop-applied',action:clone(action),cost,refund}],reason:null};
+  return {ok:true,cost,refund,events:[{type:'workshop-applied',action:clone(action),cost,refund}],reason:null,...barricadeDetails};
 }
 function command(run,action,geometry,{preview=false}={}) {
   if(run.phase!=='prep') return {...fail('preparation-only'),state:preview?clone(run):run};
@@ -1298,6 +1318,17 @@ const { UPGRADE_EFFECTS } = require('../../content/weapons.js');
 const EPS = 1e-8;
 function angleDifference(a, b) { return Math.atan2(Math.sin(b - a), Math.cos(b - a)); }
 
+function entryLine(actor, lane, arena) {
+  const gate = arena.gates[lane];
+  const axis = lane === 'north' ? 'y' : 'x';
+  const across = axis === 'y' ? 'x' : 'y';
+  const sign = lane === 'east' ? -1 : 1;
+  const edge = sign < 0 ? arena.width : 0;
+  const lip = edge + sign * actor.r;
+  const halfWidth = (across === 'x' ? gate.w : gate.h) / 2;
+  return {axis,across,sign,edge,lip,halfWidth,gate};
+}
+
 function vehicleStats(run) {
   const spec = VEHICLES[run.vehicle];
   const upgrades = new Set([...run.upgrades, ...run.world.player.upgrades]);
@@ -1343,7 +1374,7 @@ function killPlayer(run, emit) {
   emit('player-death', { x: player.x, y: player.y, respawn: player.respawn });
 }
 
-module.exports = { vehicleStats, updatePlayer, restorePlayer, killPlayer, angleDifference };
+module.exports = { vehicleStats, updatePlayer, restorePlayer, killPlayer, angleDifference, entryLine };
 
 },
 "domain/battle/weapons.js":function(module,exports,require){
@@ -1674,11 +1705,186 @@ function stepMines(run, actor, previous, geometry, emit) {
 module.exports = { stepMines, segmentDistance, mineReach, canStopBoss };
 
 },
+"domain/battle/barricades.js":function(module,exports,require){
+'use strict';
+const {DEFENSES}=require('../../content/economy.js');
+
+const {width,depth,speed:BARRICADE_SPEED}=DEFENSES.barricade;
+const EPS=1e-9;
+const quarterTurn=rect=>({x:rect.y,y:rect.x,w:rect.h,h:rect.w});
+const reflect=rect=>({...rect,x:-rect.x-rect.w});
+
+function buildSections(arena,body,{orientation,distribution}) {
+  const transform=orientation===90?quarterTurn:rect=>rect;
+  const bounds=transform({x:0,y:0,w:arena.width,h:arena.height});
+  const center=transform(body);
+  const {base}=arena;
+  const walls=[...arena.walls,{x:base.x-base.w/2,y:base.y-base.h/2,w:base.w,h:base.h}].map(transform);
+  const bottom=Math.max(0,center.y-depth/2);
+  const top=Math.min(bounds.h,center.y+depth/2);
+  const sectionLength=Math.max(0,(width-2*body.r)/2);
+  const sides=distribution==='split'?[[-1,1],[1,1]]:[[distribution==='negative'?-1:1,2]];
+  const sections=[];
+  for(const [sign,count] of sides) {
+    const origin=center.x*sign;
+    const endLimit=sign>0?bounds.w:0;
+    const obstacles=(sign>0?walls:walls.map(reflect)).filter(wall=>
+      wall.x+wall.w>origin && wall.x<origin+body.r+count*sectionLength && wall.y+wall.h>bottom && wall.y<top);
+    // Within each strip the first wall is constant. A section ends at that
+    // wall even if traversable ground continues behind it.
+    const cuts=[...new Set([bottom,top,...obstacles.flatMap(wall=>[
+      Math.max(bottom,wall.y),Math.min(top,wall.y+wall.h)
+    ])])].sort((a,b)=>a-b);
+    for(let index=0;index<count;index++) {
+      const start=origin+body.r+index*sectionLength;
+      const nominalEnd=Math.min(endLimit,start+sectionLength);
+      const strips=[];
+      for(let j=1;j<cuts.length;j++) {
+        const y=cuts[j-1],h=cuts[j]-y;
+        const hits=obstacles.filter(wall=>wall.y<y+h && wall.y+wall.h>y);
+        const end=Math.min(nominalEnd,...hits.map(wall=>wall.x));
+        if(end-start<=EPS || h<=EPS)continue;
+        const w=end-start,previous=strips.at(-1);
+        if(previous && Math.abs(previous.y+previous.h-y)<EPS && Math.abs(previous.w-w)<EPS)previous.h+=h;
+        else strips.push({x:start,y,w,h});
+      }
+      sections.push(...strips.map(rect=>transform(sign>0?rect:reflect(rect))));
+    }
+  }
+  return sections;
+}
+
+function activeSections(run) {
+  return run.world.emplacements.flatMap(point=>point.kind==='barricade' && point.hp>0?point.sections??[]:[]);
+}
+
+function isSlowedEnemy(actor) {
+  return actor.kind!=='player' && (actor.type==='light' || actor.type==='medium' || actor.type==='sapper');
+}
+
+function touches(rect,r,point) {
+  const dx=Math.max(0,rect.x-point.x,point.x-rect.x-rect.w);
+  const dy=Math.max(0,rect.y-point.y,point.y-rect.y-rect.h);
+  return dx*dx+dy*dy<r*r;
+}
+
+function slowsAt(run,actor,position=actor) {
+  return isSlowedEnemy(actor) && activeSections(run).some(rect=>touches(rect,actor.r,position));
+}
+
+function rectInterval(from,dx,dy,x,y,w,h) {
+  let lo=0,hi=1;
+  for(const [origin,delta,start,end] of [[from.x,dx,x,x+w],[from.y,dy,y,y+h]]) {
+    if(delta===0) {
+      if(origin<=start || origin>=end)return null;
+      continue;
+    }
+    const entry=(start-origin)/delta,exit=(end-origin)/delta;
+    lo=Math.max(lo,Math.min(entry,exit));
+    hi=Math.min(hi,Math.max(entry,exit));
+    if(hi<=lo)return null;
+  }
+  return [lo,hi];
+}
+
+function circleInterval(from,dx,dy,lengthSq,x,y,r) {
+  const ox=x-from.x,oy=y-from.y;
+  const distanceSq=(ox*dy-oy*dx)**2/lengthSq;
+  if(distanceSq>=r*r)return null;
+  const middle=(ox*dx+oy*dy)/lengthSq;
+  const half=Math.sqrt((r*r-distanceSq)/lengthSq);
+  const start=Math.max(0,middle-half),end=Math.min(1,middle+half);
+  return end>start?[start,end]:null;
+}
+
+function slowIntervals(sections,r,from,to) {
+  const dx=to.x-from.x,dy=to.y-from.y,lengthSq=dx*dx+dy*dy;
+  if(!lengthSq)return sections.some(rect=>touches(rect,r,from))?[[0,1]]:[];
+  const intervals=[];
+  for(const {x,y,w,h} of sections) {
+    // A tank circle sweeps a rounded rectangle in center coordinates.
+    const pieces=[rectInterval(from,dx,dy,x-r,y,w+2*r,h),rectInterval(from,dx,dy,x,y-r,w,h+2*r)];
+    for(const cx of [x,x+w])for(const cy of [y,y+h])pieces.push(circleInterval(from,dx,dy,lengthSq,cx,cy,r));
+    intervals.push(...pieces.filter(Boolean));
+  }
+  const merged=[];
+  for(const [start,end] of intervals.sort((a,b)=>a[0]-b[0])) {
+    const previous=merged.at(-1);
+    if(previous && start<=previous[1]+EPS)previous[1]=Math.max(previous[1],end);
+    else merged.push([start,end]);
+  }
+  return merged;
+}
+
+function slowFraction(sections,r,from,to) {
+  return slowIntervals(sections,r,from,to).reduce((sum,[start,end])=>sum+end-start,0);
+}
+
+module.exports={BARRICADE_SPEED,buildSections,activeSections,isSlowedEnemy,slowsAt,slowIntervals,slowFraction};
+
+},
+"domain/battle/barricade-movement.js":function(module,exports,require){
+'use strict';
+
+const { BARRICADE_SPEED, activeSections, slowIntervals, slowFraction, slowsAt, isSlowedEnemy } = require('./barricades.js');
+
+const EPS = 1e-8;
+
+// Integrate across the boundaries crossed in this step. The budget is the
+// distance available at free speed, including any fraction left at a waypoint.
+function limitTravel(sections, actor, end, budget) {
+  const length = Math.hypot(end.x - actor.x, end.y - actor.y);
+  if (!length) return end;
+  let previous = 0;
+  for (const [start, finish] of slowIntervals(sections, actor.r, actor, end)) {
+    const dry = (start - previous) * length;
+    if (budget <= dry) return position(previous + budget / length);
+    budget -= dry;
+    const wet = (finish - start) * length / BARRICADE_SPEED;
+    if (budget <= wet) return position(start + budget * BARRICADE_SPEED / length);
+    budget -= wet;
+    previous = finish;
+  }
+  return position(Math.min(1, previous + budget / length));
+
+  function position(fraction) {
+    return { x: actor.x + (end.x - actor.x) * fraction, y: actor.y + (end.y - actor.y) * fraction };
+  }
+}
+
+function driveWithBarricades(run, actor, end, budget, dt, move) {
+  const sections = isSlowedEnemy(actor) && activeSections(run);
+  if (!sections?.length || budget <= EPS) return move(end);
+
+  const from = { x: actor.x, y: actor.y };
+  const result = move(limitTravel(sections, actor, end, budget));
+  const distance = Math.hypot(actor.x - from.x, actor.y - from.y);
+  const wet = distance * slowFraction(sections, actor.r, from, actor) / BARRICADE_SPEED;
+  const dry = distance - wet * BARRICADE_SPEED;
+  const rest = slowsAt(run, actor) ? Math.max(0, budget - dry - wet) : 0;
+  actor.barricadeStepSeconds = dt * Math.min(1, (wet + rest) / budget);
+  return result;
+}
+
+function recordBarricadeSlowdown(run, actor, dt) {
+  if (!isSlowedEnemy(actor)) return;
+  const elapsed = actor.barricadeStepSeconds ?? (slowsAt(run, actor) ? dt : 0);
+  delete actor.barricadeStepSeconds;
+  if (elapsed <= EPS) return;
+  const stats = run.world.barricadeSlow ??= { enemyIds: [], seconds: 0 };
+  if (!stats.enemyIds.includes(actor.id)) stats.enemyIds.push(actor.id);
+  stats.seconds += elapsed;
+}
+
+module.exports = { driveWithBarricades, recordBarricadeSlowdown };
+
+},
 "domain/battle/evasion.js":function(module,exports,require){
 'use strict';
 
 const { recognised } = require('./tactics.js');
 const { angleDifference } = require('./vehicles.js');
+const { driveWithBarricades } = require('./barricade-movement.js');
 
 const EPS = 1e-8;
 const clamp = (value, limit) => Math.max(-limit, Math.min(value, limit));
@@ -1690,16 +1896,19 @@ function steer(run, actor, heading, speed, dt, geometry, limit = Infinity) {
   const old = actor.driveSpeed || 0;
   const request = old * speed < 0 ? 0 : speed;
   actor.driveSpeed = old + clamp(request - old, dt * 16);
-  const travel = clamp((old + actor.driveSpeed) / 2 * dt, limit);
+  const budget = (old + actor.driveSpeed) / 2 * dt;
+  const travel = clamp(budget, limit);
   const mid = actor.bodyAngle + turn / 2;
   actor.bodyAngle += turn;
   const next = { x: actor.x + travel * Math.cos(mid), y: actor.y + travel * Math.sin(mid) };
-  if (!geometry.segmentFree(run, actor, actor, next)) {
-    actor.driveSpeed = 0;
-    return false;
-  }
-  Object.assign(actor, next);
-  return true;
+  return driveWithBarricades(run,actor,next,Math.abs(budget),dt,point=>{
+    if (!geometry.segmentFree(run, actor, actor, point)) {
+      actor.driveSpeed = 0;
+      return false;
+    }
+    Object.assign(actor, point);
+    return true;
+  });
 }
 
 function intersects(actor, shot, from, to) {
@@ -1711,7 +1920,7 @@ function intersects(actor, shot, from, to) {
 // The battle step moves a tank first, then sweeps the projectile. Clip the
 // flight at the first other collider before testing each candidate trajectory.
 function forecast(run, geometry, actor, shot, flight, dt, next, speed, dodge) {
-  const copy = { id: actor.id, x: actor.x, y: actor.y, r: actor.r, bodyAngle: actor.bodyAngle, driveSpeed: actor.driveSpeed };
+  const copy = { id: actor.id, type: actor.type, x: actor.x, y: actor.y, r: actor.r, bodyAngle: actor.bodyAngle, driveSpeed: actor.driveSpeed };
   // Only the current step may be a tiny remainder of a browser frame.
   // Subsequent predictions use the simulation's normal 60 Hz step.
   for (let from = 0; from < flight;) {
@@ -1722,7 +1931,8 @@ function forecast(run, geometry, actor, shot, flight, dt, next, speed, dodge) {
     } else if (next) {
       const dx = next.x - copy.x, dy = next.y - copy.y;
       const ratio = Math.min(1, step * speed / Math.max(EPS, Math.hypot(dx, dy)));
-      geometry.move(run, copy, dx * ratio, dy * ratio);
+      const end = { x:copy.x+dx*ratio, y:copy.y+dy*ratio };
+      driveWithBarricades(run,copy,end,step*speed,step,point=>geometry.move(run,copy,point.x-copy.x,point.y-copy.y));
     }
     if (intersects(copy, shot, from, to)) return 'hit';
     from = to;
@@ -1806,6 +2016,7 @@ module.exports = { continueDodge, evade };
 const { BATTLE } = require('../../content/vehicles.js');
 const { canReachTarget, weaponStats } = require('./weapons.js');
 const { segmentDistance, mineReach } = require('./defenses.js');
+const { driveWithBarricades } = require('./barricade-movement.js');
 
 const distance = (a,b) => Math.hypot(a.x-b.x,a.y-b.y);
 const rank = {boss:4,heavy:3,medium:2,light:1};
@@ -1919,17 +2130,26 @@ function formationMove(run,unit,lead,threat,geometry) {
   const sapper=run.world.enemies.find(e=>e.id===unit.supportId && active(e));
   if(!lead || unit===lead || (!sapper && (!assault(lead) || lead.entry || distance(lead,unit)>4)))return null;
   const {base}=run.world;
-  const lane=lead.sprint?.end || lead.waitingLane || (['warning','charge'].includes(lead.bossPhase) && lead.chargeEnd);
+  const barricade=lead.barricadeLane && run.world.emplacements.find(point=>point.id===lead.barricadeLane && point.hp>0);
+  const lane=lead.sprint?.end || lead.waitingLane || (['warning','charge'].includes(lead.bossPhase) && lead.chargeEnd) || barricade;
   const reach=weaponStats(run,lead).range;
   const target=lane || (distance(lead,base)<=reach+1 && geometry.visible(run,lead,base,{excludeIds:[unit.id]}) && base) ||
     (threat && (distance(lead,threat)<=reach || sprintEnd(run,lead,threat,geometry,[unit.id])) && threat);
   const spacing=unit.r+lead.r+.18;
+  if(barricade && unit.barricadeYield?.id===barricade.id &&
+      segmentDistance(lead,target,unit.barricadeYield.pos)>=spacing &&
+      (distance(unit,unit.barricadeYield.pos)<.06 || safe(run,unit,unit.barricadeYield.pos,geometry,visibleMines(run,unit,geometry)))) {
+    return {pos:unit.barricadeYield.pos,intent:'clear'};
+  }
   if(target && segmentDistance(lead,target,unit)<spacing){
     const across=offset(lead,target,0,1);
     const side=(unit.x-lead.x)*(across.x-lead.x)+(unit.y-lead.y)*(across.y-lead.y)>=0?1:-1;
     for(const sign of [side,-side]){
-      const pos=offset(unit,{x:unit.x+target.x-lead.x,y:unit.y+target.y-lead.y},0,.85*sign);
-      if(safe(run,unit,pos,geometry,visibleMines(run,unit,geometry)))return {pos,intent:'clear'};
+      const pos=offset(unit,{x:unit.x+target.x-lead.x,y:unit.y+target.y-lead.y},0,(barricade?spacing+.08:.85)*sign);
+      if(safe(run,unit,pos,geometry,visibleMines(run,unit,geometry))){
+        if(barricade) unit.barricadeYield={id:barricade.id,pos};
+        return {pos,intent:'clear'};
+      }
     }
   }
   // A committed ram or sprint takes priority over stepping into a line of fire.
@@ -2051,13 +2271,14 @@ function driveSprint(run,unit,dt,geometry) {
   }
   const travel=BATTLE.sprint.speed*dt, gap=distance(unit,end);
   const pos=offset(unit,end,Math.min(travel,gap),0);
-  const free=geometry.segmentFree(run,unit,unit,pos);
-  if(free){
-    Object.assign(unit,pos);
-    unit.trackDistance=(unit.trackDistance||0)+Math.min(travel,gap);
-  }
+  const free=driveWithBarricades(run,unit,pos,travel,dt,point=>{
+    if(!geometry.segmentFree(run,unit,unit,point))return false;
+    unit.trackDistance=(unit.trackDistance||0)+distance(unit,point);
+    Object.assign(unit,point);
+    return true;
+  });
   unit.driveSpeed=free?BATTLE.sprint.speed:0;
-  if(!free || gap<=travel){
+  if(!free || distance(unit,end)<=1e-8){
     unit.sprint=null;
     unit.sprintReady=run.world.time+BATTLE.sprint.cooldown;
     unit.routeCache=null;
@@ -2078,6 +2299,7 @@ const { angleDifference } = require('./vehicles.js');
 
 const { recognised, observe, formationMove, approach, flameFlank, startSprint, driveSprint, offset } = require('./tactics.js');
 const { continueDodge, evade } = require('./evasion.js');
+const { driveWithBarricades } = require('./barricade-movement.js');
 
 const EPS = 1e-8;
 const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -2099,10 +2321,12 @@ function nextWaypoint(run, actor, path, geometry, tolerance = .06) {
 function followPath(run, actor, path, dt, geometry, speed, tolerance = .06) {
   const next = nextWaypoint(run, actor, path, geometry, tolerance);
   if (!next) return false;
-  const dx = next.x - actor.x, dy = next.y - actor.y, d = Math.hypot(dx, dy), travel = Math.min(d, speed * dt);
+  const dx = next.x - actor.x, dy = next.y - actor.y, d = Math.hypot(dx, dy), budget = speed * dt;
+  const ratio = Math.min(1,budget/d);
   actor.bodyAngle = Math.atan2(dy, dx);
   const previous = { x: actor.x, y: actor.y };
-  geometry.move(run, actor, dx / d * travel, dy / d * travel);
+  const end = { x: actor.x + dx*ratio, y: actor.y + dy*ratio };
+  driveWithBarricades(run,actor,end,budget,dt,point=>geometry.move(run,actor,point.x-previous.x,point.y-previous.y));
   return distance(previous, actor) > 1e-5;
 }
 
@@ -2167,11 +2391,17 @@ function blockingObject(run, actor, goal, geometry) {
 function directBreachTarget(run, enemy, goal, geometry) {
   if (enemy.type !== 'heavy') return null;
   const hit = geometry.raycast(run, enemy, goal, { excludeIds: [run.world.player.id, ...run.world.enemies.map(e => e.id)] });
-  if (!hit || !['wreck', 'barricade'].includes(hit.kind)) return null;
+  if (!hit || !['wreck', 'barricade'].includes(hit.kind)) {
+    if (geometry.hasBarricades?.(run) && !cachedPath(run,enemy,goal,geometry)) {
+      return geometry.barricadeObstruction(run,enemy,goal);
+    }
+    return null;
+  }
   const block=hit.object;
   const bypass=cachedPath(run,enemy,goal,geometry);
-  if(!bypass)return block;
+  if(!bypass && !geometry.hasBarricades?.(run))return block;
   const path=cachedPath(run,enemy,block,geometry);
+  if(!bypass)return path?block:geometry.barricadeObstruction(run,enemy,goal);
   if(!path)return null;
   const length=points=>points.reduce((d,p,i)=>d+distance(i?points[i-1]:enemy,p),0);
   const hits=Math.ceil(block.hp/BATTLE.breachDamage);
@@ -2501,7 +2731,6 @@ function stepEnemy(run, enemy, dt, geometry, emit) {
   const pulse=spec.id!=='cannon' && pulseAim(run,enemy,geometry,spec,aim,goal);
   if (pulse?.decisive) goal=base;
   if (!pulse?.decisive && startSprint(run,enemy,threat,geometry,emit)) return;
-  const formation = !decisive && !pulse?.decisive && formationMove(run,enemy,lead,threat,geometry);
   const hunting = goal === player && enemy.pressure;
   const counter = goal === player && enemy.type !== 'light';
   // Do not lock the entire column behind a counterfiring tank in a gate.
@@ -2518,7 +2747,8 @@ function stepEnemy(run, enemy, dt, geometry, emit) {
   const blocker = advancing && delayed && blockingPlayer(run, enemy, route, geometry);
   let target = blocker || breachTarget || goal;
   if (!blocker && !breachTarget && advancing && (obstructed || delayed)) {
-    const obstacle = blockingObject(run, enemy, base, geometry);
+    const obstacle = (obstructed && geometry.barricadeObstruction?.(run,enemy,base)) ||
+      blockingObject(run, enemy, base, geometry);
     if (obstacle) {
       target = obstacle;
       routeTarget = obstacle;
@@ -2527,7 +2757,11 @@ function stepEnemy(run, enemy, dt, geometry, emit) {
   }
   const obstacle = target.kind === 'wreck' || target.kind === 'barricade';
   const breaching = enemy.type === 'heavy' && obstacle;
-  if (breaching && distance(enemy, target) <= enemy.r + radius(target) + .25) {
+  if(breaching && target.kind==='barricade' && target.sections)enemy.barricadeLane=target.id;
+  else if(enemy.barricadeLane)delete enemy.barricadeLane;
+  const formation = !decisive && !pulse?.decisive && formationMove(run,enemy,lead,threat,geometry);
+  if (breaching && distance(enemy, target) <= enemy.r + radius(target) + .25 &&
+      (!Array.isArray(target.sections) || geometry.visible(run,enemy,target,{excludeIds:[player.id,...run.world.enemies.map(e=>e.id)]}))) {
     enemy.intent = 'breach';
     turnTurret(enemy, target, dt);
     enemy.breach = { targetId: target.id, time: BATTLE.breachWarningSeconds };
@@ -2560,7 +2794,8 @@ function stepEnemy(run, enemy, dt, geometry, emit) {
     if (hunting) enemy.pressure.blocked = next && !moved ? enemy.pressure.blocked + dt : 0;
   }
 
-  const holding = formation && ['screen', 'support'].includes(formation.intent) &&
+  const holding = formation && (['screen', 'support'].includes(formation.intent) ||
+    (enemy.barricadeYield && formation.intent==='clear')) &&
     distance(enemy, formation.pos) <= .06;
   const moving = !holding && (obstructed || march || !!(hunting && next) ||
     !!(formation && distance(enemy, formation.pos) > .06));
@@ -3196,13 +3431,14 @@ module.exports={spottedFields,callForSapper,resolveCalls,stepSapper,releaseSuppo
 'use strict';
 
 const { ENEMIES, BATTLE, bossPlates } = require('../../content/vehicles.js');
-const { updatePlayer } = require('./vehicles.js');
+const { updatePlayer, entryLine } = require('./vehicles.js');
 const { fireWeapon, stepProjectiles } = require('./weapons.js');
 const { stepEmplacements } = require('./emplacements.js');
 const { assignRoles } = require('./tactics.js');
 const { stepEnemy } = require('./targets.js');
 const { stepBoss, pauseBoss } = require('./boss.js');
 const { stepMines } = require('./defenses.js');
+const { driveWithBarricades, recordBarricadeSlowdown } = require('./barricade-movement.js');
 const { callForSapper, resolveCalls, stepSapper, releaseSupport, reportedMines, clearPassage } = require('./sapper.js');
 
 function updateTimers(run, dt) {
@@ -3218,22 +3454,9 @@ function updateTimers(run, dt) {
   run.world.effects = run.world.effects.filter(effect => effect.ttl > 0);
 }
 
-// Speed through the short approach, in map units per second.
-const ENTRY_SPEED = 4;
-function entryLine(enemy,item,geometry) {
-  const gate = geometry.arena.gates[item.lane];
-  const axis = item.lane === 'north' ? 'y' : 'x';
-  const across = axis === 'y' ? 'x' : 'y';
-  const sign = item.lane === 'east' ? -1 : 1;
-  const edge = sign < 0 ? geometry.arena.width : 0;
-  const lip = edge + sign * enemy.r;
-  const halfWidth = (across === 'x' ? gate.w : gate.h) / 2;
-  return {axis,across,sign,edge,lip,halfWidth,gate};
-}
-
 function beginEntry(run, enemy, item, geometry, due) {
   if (!geometry.arena?.gates?.[item.lane]) return geometry.positionFree(run, enemy, enemy.x, enemy.y);
-  const {axis,across,sign,edge,lip,halfWidth,gate}=entryLine(enemy,item,geometry);
+  const {axis,across,sign,edge,lip,halfWidth,gate}=entryLine(enemy,item.lane,geometry.arena);
   const closeOrder = !!item.after;
   const waiting = run.world.waveTime - due < (closeOrder ? .35 : 1);
   const slots = [item.passageSlot ?? gate[across]];
@@ -3256,24 +3479,31 @@ function beginEntry(run, enemy, item, geometry, due) {
 function driveIn(run, enemy, dt, geometry, emit) {
   const {axis, sign, lip, end} = enemy.entry;
   const from = {x:enemy.x, y:enemy.y};
-  const travel = Math.min(ENTRY_SPEED * dt, (end - enemy[axis]) * sign);
-  const next = enemy[axis] + sign * travel;
-  // Until the rear clears the map edge the reserved footprint is sufficient.
-  if ((next - lip) * sign <= 0) enemy[axis] = next;
-  else {
-    if ((enemy[axis] - lip) * sign < 0) enemy[axis] = lip;
-    const delta = next - enemy[axis];
-    geometry.move(run, enemy, axis === 'x' ? delta : 0, axis === 'y' ? delta : 0);
-  }
+  const budget = BATTLE.entrySpeed * dt;
+  const travel = Math.min(budget, (end - enemy[axis]) * sign);
+  const intended = { ...from, [axis]: enemy[axis] + sign * travel };
+  let expected = travel;
+  driveWithBarricades(run,enemy,intended,budget,dt,point=>{
+    const next=point[axis];
+    expected=(next-from[axis])*sign;
+    // Until the rear clears the map edge the reserved footprint is sufficient.
+    if ((next - lip) * sign <= 0) enemy[axis] = next;
+    else {
+      if ((enemy[axis] - lip) * sign < 0) enemy[axis] = lip;
+      const delta = next - enemy[axis];
+      geometry.move(run, enemy, axis === 'x' ? delta : 0, axis === 'y' ? delta : 0);
+    }
+  });
   const moved = (enemy[axis] - from[axis]) * sign;
   enemy.driveSpeed = moved / dt;
   enemy.trackDistance = (enemy.trackDistance || 0) + moved;
-  if (Math.abs(enemy[axis] - end) < 1e-8 || moved < travel - 1e-8) {
+  const blocked=moved < expected - 1e-8;
+  if (Math.abs(enemy[axis] - end) < 1e-8 || blocked) {
     delete enemy.entry;
     // Reuse ordinary steering to brake and turn onto the first route.
     // The final fraction of a time step does not change the arrival speed.
     if (enemy.type !== 'boss') {
-      enemy.driveSpeed = moved < travel - 1e-8 ? 0 : ENTRY_SPEED;
+      enemy.driveSpeed = blocked ? 0 : BATTLE.entrySpeed;
       enemy.returning = true;
     }
   }
@@ -3300,7 +3530,7 @@ function releaseReserve(run,geometry,emit) {
     const fields=reportedMines(run,item);
     if(fields.length){
       const lead={...geometry.spawn(item.lane),id:item.id,type:item.type,r:ENEMIES[item.type].r};
-      const {axis,across,lip,gate,halfWidth}=entryLine(lead,item,geometry);
+      const {axis,across,lip,gate,halfWidth}=entryLine(lead,item.lane,geometry.arena);
       const slot=geometry.entrySlots(run,lead,axis,lip,gate[across],halfWidth).find(value=>{
         const start={...lead,[across]:value};
         return clearPassage(run,start,{...start,[axis]:lip},fields,geometry);
@@ -3420,8 +3650,11 @@ function stepBattle(run, dt, input, geometry, emit) {
     if (enemy.entry && enemy.bossPhase !== 'pause') driveIn(run, enemy, dt, geometry, emit);
     else if (enemy.type === 'boss') stepBoss(run, enemy, dt, geometry, emit);
     else if (enemy.type === 'sapper') stepSapper(run,enemy,dt,geometry,emit);
-    else if (!enemy.sprint && !enemy.breach && callForSapper(run,enemy,dt,geometry,emit)) continue;
-    else { stepEnemy(run, enemy, dt, geometry, emit); stepMines(run, enemy, previous, geometry, emit); }
+    else if (enemy.sprint || enemy.breach || !callForSapper(run,enemy,dt,geometry,emit)) {
+      stepEnemy(run, enemy, dt, geometry, emit);
+      stepMines(run, enemy, previous, geometry, emit);
+    }
+    recordBarricadeSlowdown(run,enemy,dt);
   }
   stepProjectiles(run, dt, geometry, emit);
   resolveCalls(run,emit);
@@ -3548,7 +3781,11 @@ module.exports={createProfileStore,PROFILE_KEY};
 "adapters/tank-core.js":function(module,exports,require){
 'use strict';
 const {openingBlocker}=require('../domain/battle/boss.js');
-const {ENEMIES}=require('../content/vehicles.js');
+const {ENEMIES,BATTLE}=require('../content/vehicles.js');
+const {BARRICADE_SPEED,isSlowedEnemy}=require('../domain/battle/barricades.js');
+const {segmentDistance}=require('../domain/battle/defenses.js');
+const {entryLine}=require('../domain/battle/vehicles.js');
+const {routeAroundBarricades,measurePath,live}=require('./barricade-routing.js');
 const {directBreachTarget}=require('../domain/battle/targets.js');
 const contains=(rect,x,y)=>x>=rect.x&&x<=rect.x+rect.w&&y>=rect.y&&y<=rect.y+rect.h;
 function createGeometry(core,arena){
@@ -3561,7 +3798,9 @@ function createGeometry(core,arena){
   const e=actor.entry;
   return e && (actor[e.axis]-e.lip)*e.sign<0 ? {...actor,[e.axis]:e.lip} : actor;
  }
- const obstacles=(run,{ignoreWrecks=false,ignoreActors=false}={})=>colliders(run).filter(o=>o.id!=='base'&&(!ignoreWrecks||o.kind!=='wreck')&&(!ignoreActors||!['enemy','player'].includes(o.kind))).map(footprint);
+ const obstacles=(run,{ignoreWrecks=false,ignoreActors=false,ignoreBarricades=false}={})=>colliders(run).filter(o=>o.id!=='base'&&
+  (!ignoreWrecks||o.kind!=='wreck')&&(!ignoreActors||!['enemy','player'].includes(o.kind))&&(!ignoreBarricades||!live(o))).map(footprint);
+ const obstructionCache=new WeakMap();
  const api={arena,
   spawn(lane){const gate=arena.gates[lane];if(!gate)throw new Error('Неизвестные ворота: '+lane);return{x:gate.x,y:gate.y};},
   // The approach is still part of the gate. Early kills leave no chassis.
@@ -3585,7 +3824,28 @@ function createGeometry(core,arena){
   positionFree(run,actor,x,y,options={}){const p=actor.entry?footprint({...actor,x,y}):{x,y};return spatial.positionFree(p.x,p.y,actor.r,obstacles(run,options),[actor.id]);},
   segmentFree(run,actor,from,to,excludeIds=[]){return spatial.segmentFree(from,to,actor.r,obstacles(run),[actor.id,...excludeIds]);},
   move(run,actor,dx,dy){return spatial.move(actor,dx,dy,obstacles(run));},
-  path(run,actor,target,options={}){return spatial.path(actor,target,obstacles(run,{ignoreActors:true,...options}));},
+  path(run,actor,target,options={}){
+   return routeAroundBarricades(spatial,actor,target,obstacles(run,{ignoreActors:true,...options}));
+  },
+  hasBarricades(run){return run.world.emplacements.some(live);},
+  barricadeObstruction(run,actor,target){
+   const sites=run.world.emplacements.filter(live);
+   if(!sites.length)return null;
+   const signature=[...sites,...run.world.wrecks].filter(o=>o.hp>0).map(o=>o.id).join('|');
+   const cached=obstructionCache.get(actor);
+   if(cached?.signature===signature && cached.target===target.id && cached.until>run.world.time)return cached.blocker;
+   const route=api.path(run,actor,target,{ignoreBarricades:true});
+   let blocker=null,from=actor;
+   for(const to of route||[]){
+    blocker=sites.filter(site=>segmentDistance(from,to,site)<site.r+actor.r)
+      .sort((a,b)=>Math.hypot(a.x-from.x,a.y-from.y)-Math.hypot(b.x-from.x,b.y-from.y))
+      .find(site=>api.path(run,actor,site))??null;
+    if(blocker)break;
+    from=to;
+   }
+   obstructionCache.set(actor,{blocker,signature,target:target.id,until:run.world.time+.6});
+   return blocker;
+  },
   onBoard(x,y){return x>=0 && x<=arena.width && y>=0 && y<=arena.height;},
   raycast(run,from,to,{excludeIds=[]}={}){
    const hit=spatial.raycast(from,to,colliders(run),[from.id,...excludeIds].filter(Boolean));
@@ -3600,6 +3860,24 @@ function createGeometry(core,arena){
    for(let y=n.y+actor.r;y<n.y+n.h-actor.r;y+=.4)for(let x=n.x+actor.r;x<n.x+n.w-actor.r;x+=.4)if(api.positionFree(run,actor,x,y))return{x,y};
    return null;
   },
+  barricadeAccess(run){
+   const player=run.world.player,base=run.world.base;
+   const current=api.path(run,player,base)??[];
+   const start=api.returnPosition(run);
+   let exit=[];
+   if(start){
+    const actor={...player,...start};
+    // A small pocket beyond the mouth can still be isolated by a second
+    // row of hulls. Require a route to the field independently of the
+    // current player position and allow for a separately blocked HQ.
+    const destinations=[base,...(arena.intercepts??[]),...Object.values(arena.gates).map(({x,y})=>({x,y}))];
+    for(const target of destinations){
+     const path=api.path(run,actor,target);
+     if(path){exit=path;break;}
+    }
+   }
+   return [{kind:'current',points:current},{kind:'niche',points:exit}];
+  },
   canBuild(run,proposal){
    const copy=JSON.parse(JSON.stringify(run));
    copy.world.wrecks=[]; // These can always be cleared with any starting weapon.
@@ -3608,19 +3886,42 @@ function createGeometry(core,arena){
    const actor={id:'exit-probe',r:.45,...arena.playerStart};
    return [0,-4,4].some(dx=>api.path(copy,actor,{x:arena.base.x+dx,y:arena.base.y+2.5}));
   },
-  previewPaths(run,plan){
-   // A screen and its slower breakthrough vehicle share a single lane.
+  previewPaths(run,plan,{allTypes=false}={}){
+   const sites=run.world.emplacements.filter(live);
    const lanes=[...new Set(plan.groups.flatMap(g=>g.otherLane?[g.lane,g.otherLane]:[g.lane]))];
-   return lanes.map(lane=>{
+   return lanes.flatMap(lane=>{
     const types=plan.groups.filter(g=>g.lane===lane || g.otherLane===lane).flatMap(g=>g.types.map(t=>t.split(':')[0]));
-    const type=types.find(t=>t==='heavy'||t==='boss')||types[0];
-    const actor={id:'preview',kind:'enemy',type,r:ENEMIES[type].r,...api.spawn(lane)};
-    const target=type==='boss'?openingBlocker(run,actor,api)?.hit:directBreachTarget(run,actor,run.world.base,api);
-    let points=api.path(run,actor,target||run.world.base);
-    const clear=!!points;
-    if(!points)points=api.path(run,actor,run.world.base,{ignoreWrecks:true});
-    return {lane,type,points:points||[],targetId:target?.id??null,
-      decision:target?'breach':clear?'advance':points?'clear-wreck':'blocked'};
+    const lead=types.find(t=>t==='heavy'||t==='boss')||types[0];
+    return [...new Set(allTypes||sites.length?[lead,...types]:[lead])].map(type=>{
+     const {r,speed}=ENEMIES[type];
+     const actor={id:'preview',kind:'enemy',type,r,speed,...api.spawn(lane)};
+     const base=run.world.base;
+     let target=type==='boss'?openingBlocker(run,actor,api)?.hit:directBreachTarget(run,actor,base,api);
+     let points=api.path(run,actor,target||base);
+     let decision=target?'breach':points?'advance':'blocked';
+     if(!target && !points && type!=='boss'){
+      target=api.barricadeObstruction(run,actor,base);
+      if(target){points=api.path(run,actor,target);decision='clear-barricade';}
+     }
+     if(!points){
+      points=api.path(run,actor,base,{ignoreWrecks:true});
+      if(points && !target)decision='clear-wreck';
+     }
+     const routes={lane,type,points:points||[],targetId:target?.id??null,decision};
+     if(!sites.length && !allTypes)return routes;
+     const sections=isSlowedEnemy(actor)?sites.flatMap(site=>site.sections):[];
+     const {axis,edge,sign}=entryLine(actor,lane,arena);
+     const outside={...actor,[axis]:edge-sign*r};
+     const entry=measurePath(outside,[actor],sections);
+     const measure=measurePath(actor,points,sections);
+     const barricadeIds=sections.length?sites.filter(site=>
+      measurePath(outside,[actor],site.sections).slow>1e-8 ||
+      measurePath(actor,points,site.sections)?.slow>1e-8).map(site=>site.id):[];
+     const rate=1/BARRICADE_SPEED-1,entryDelay=entry.slow*rate/BATTLE.entrySpeed;
+     // Partial routes can end at a blocker or assume that wrecks were removed.
+     const hqSeconds=decision==='advance'&&measure?entry.weighted/BATTLE.entrySpeed+measure.weighted/speed:null;
+     return {...routes,barricadeIds,entryDelay,hqSeconds,delay:entryDelay+(measure?measure.slow*rate/speed:0)};
+    });
    });
   }
  };
@@ -3640,6 +3941,136 @@ function createSimulation(core,arena){
  };
 }
 module.exports={createGeometry,createSimulation};
+
+},
+"adapters/barricade-routing.js":function(module,exports,require){
+'use strict';
+
+const { BARRICADE_SPEED, slowFraction } = require('../domain/battle/barricades.js');
+
+const EPS = 1e-8;
+const distance = (a,b) => Math.hypot(a.x-b.x,a.y-b.y);
+const extra = 1 / BARRICADE_SPEED - 1;
+const live = object => object.kind === 'barricade' && object.hp > 0 && Array.isArray(object.sections);
+const bounds = o => ({ x:o.x-(o.w??2*o.r)/2, y:o.y-(o.h??2*o.r)/2, w:o.w??2*o.r, h:o.h??2*o.r });
+const wings = sites => sites.flatMap(site=>site.sections);
+
+function measurePath(actor, points, sections=[]) {
+  if (!points) return null;
+  let total=0,slow=0,from=actor;
+  for (const to of points) {
+    const length=distance(from,to);
+    total+=length;
+    if (length>EPS && sections.length) slow+=length*slowFraction(sections,actor.r,from,to);
+    from=to;
+  }
+  return {length:total,slow,weighted:total+extra*slow};
+}
+
+// The common graph is sampled every half cell. Insert a local bridge at the
+// exact midpoint of a narrow gap next to a barricade, then attach both ends
+// via the common planner. Every leg is validated with the actual hull radius.
+function throughNarrowGap(spatial, actor, target, objects, barriers, limit) {
+  if (!barriers.length) return null;
+  const {W,H,WALLS,BASE_RECT}=spatial.config;
+  const boundary=[
+    {x:0,y:0,w:0,h:H},{x:W,y:0,w:0,h:H},
+    {x:0,y:0,w:W,h:0},{x:0,y:H,w:W,h:0}
+  ];
+  const ignored=[actor.id,target.id].filter(Boolean);
+  const relevant=objects.filter(o=>!ignored.includes(o.id));
+  const blockers=[...relevant.map(bounds),...WALLS,BASE_RECT,...boundary];
+  const circles=relevant.filter(o=>!o.w && o.r>0);
+  const standOff=Math.max(target.w??0,target.h??0,target.r??0)+actor.r+.035;
+  let best=null,bestDistance=limit;
+  function tryBridge(a,b) {
+    if(!spatial.segmentFree(a,b,actor.r,objects,ignored))return false;
+    for(const [entry,exit] of [[a,b],[b,a]]){
+      // Reject routes whose best possible length exceeds the current choice.
+      if(distance(actor,entry)+distance(entry,exit)+distance(exit,target)-standOff>=bestDistance)continue;
+      const prefix=spatial.path(actor,entry,objects);
+      if(!prefix)continue;
+      const suffix=spatial.path({...actor,...exit},target,objects);
+      if(!suffix)continue;
+      const points=[...prefix,...suffix],length=measurePath(actor,points).length;
+      if(length<bestDistance){best=points;bestDistance=length;}
+    }
+    return true;
+  }
+  for (const barrier of barriers) {
+    if (ignored.includes(barrier.id)) continue;
+    if(!barrier.w)for(const other of circles){
+      if(other===barrier || (live(other) && other.id<barrier.id))continue;
+      const d=distance(barrier,other),gap=d-barrier.r-other.r;
+      if(gap<2*actor.r-EPS || gap>2*actor.r+.5)continue;
+      // The exact pinch is between the facing circular surfaces. The
+      // centre travels perpendicular to their line through that midpoint.
+      const ux=(other.x-barrier.x)/d,uy=(other.y-barrier.y)/d;
+      const x=barrier.x+ux*(barrier.r+gap/2),y=barrier.y+uy*(barrier.r+gap/2);
+      const reach=Math.max(barrier.r,other.r)+actor.r+.04;
+      // A third solid can intersect either end of the straight bridge
+      // even though a tank can cross the pinch and turn away earlier.
+      for(const half of [reach,reach*.75,reach*.5]){
+        if(tryBridge({x:x-uy*half,y:y+ux*half},{x:x+uy*half,y:y-ux*half}))break;
+      }
+    }
+    const box=bounds(barrier);
+    for (const [across,side,along,depth] of [['x','w','y','h'],['y','h','x','w']]) for(const other of blockers) {
+      // A candidate can only be a pinch point where the obstacles overlap
+      // along the travel direction. Floor and walls go through the same check.
+      if (Math.min(box[along]+box[depth],other[along]+other[depth]) < Math.max(box[along],other[along])) continue;
+      const left=Math.min(box[across]+box[side],other[across]+other[side]);
+      const right=Math.max(box[across],other[across]);
+      const gap=right-left;
+      if(gap<actor.r*2-EPS || gap>actor.r*2+.5)continue;
+      const mid=(left+right)/2;
+      const a={ [across]:mid, [along]:box[along]-actor.r-.04 };
+      const b={ [across]:mid, [along]:box[along]+box[depth]+actor.r+.04 };
+      tryBridge(a,b);
+    }
+  }
+  return best;
+}
+
+function routeAroundBarricades(spatial, actor, target, objects) {
+  const native=spatial.path(actor,target,objects);
+  const sites=objects.filter(live);
+  if(!sites.length)return native;
+  function refine(path,solids,barriers){
+    if(path?.length===2)return path;
+    const limit=measurePath(actor,path)?.length??Infinity;
+    return throughNarrowGap(spatial,actor,target,solids,barriers,limit)||path;
+  }
+  const ordinary=refine(native,objects,sites);
+  if(!ordinary || !['light','medium'].includes(actor.type))return ordinary;
+  const sections=wings(sites);
+  let best=ordinary,cost=measurePath(actor,ordinary,sections);
+  if(cost.slow<EPS)return best;
+  const hardSections=group=>wings(group).map((r,i)=>({...r,x:r.x+r.w/2,y:r.y+r.h/2,hp:1,id:'barricade-section-'+i}));
+  // Compare the shortest route with an explicitly dry route. If a different
+  // barricade covers an unavoidable gap, try bypasses around each separate
+  // installation too.
+  const alternatives=[sites];
+  if(sites.length>1)for(const site of sites){
+    if(measurePath(actor,ordinary,site.sections).slow>EPS)alternatives.push([site]);
+  }
+  const candidates=native&&native!==ordinary?[native]:[];
+  for(const group of alternatives){
+    const additional=hardSections(group),solids=[...objects,...additional];
+    candidates.push(refine(spatial.path(actor,target,solids),solids,[...sites,...additional]));
+  }
+  for (const points of candidates) {
+    const candidate=measurePath(actor,points,sections);
+    if(!candidate)continue;
+    const dryPriority=actor.type==='light'?Number(candidate.slow>EPS)-Number(cost.slow>EPS):0;
+    if(dryPriority<0 || (dryPriority===0 && candidate.weighted<cost.weighted-EPS)){
+      best=points;cost=candidate;
+    }
+  }
+  return best;
+}
+
+module.exports={routeAroundBarricades,measurePath,live};
 
 },
 "application/journal.js":function(module,exports,require){
@@ -3668,6 +4099,27 @@ const {createProfileStore}=require('../adapters/profile-store.js');
 const {createSimulation}=require('../adapters/tank-core.js');
 const {createJournal}=require('./journal.js');
 const {weaponStats,aimPreview}=require('../domain/battle/weapons.js');
+const followingAttack=run=>[2,6].includes(run.wave)?planWave({...run,wave:run.wave+1}):null;
+
+function barricadeSummary(run,opening){
+ const slow=run.world.barricadeSlow;
+ if(!opening?.barricade && !slow?.enemyIds.length)return null;
+ return {enemies:slow?.enemyIds.length||0,seconds:slow?.seconds||0};
+}
+
+function barricadeForecast(paths,before,id){
+ return paths.flatMap(path=>{
+  const previous=before.find(old=>old.lane===path.lane&&old.type===path.type);
+  const comparable=Number.isFinite(path.hqSeconds)&&Number.isFinite(previous?.hqSeconds);
+  const delay=comparable?Math.max(0,path.hqSeconds-previous.hqSeconds):null;
+  const decision=path.points.length?path.decision:'blocked';
+  const previousDecision=previous?.points.length?previous.decision:'blocked';
+  const replanned=!!previous&&(previousDecision!==decision||previous.targetId!==path.targetId);
+  if(!(path.barricadeIds?.includes(id)||path.targetId===id||replanned||delay>.05))return [];
+  return [{lane:path.lane,type:path.type,decision,replanned,delay}];
+ });
+}
+
 function createSession({core,store=createProfileStore(null),seed=1,arenaId='fork',sessionId='local-session',clock=()=>0,buildId='source',initialRun,sceneId}={}){
  const journal=createJournal(sessionId,clock,buildId);let serial=0,pending=[],notice='',screen=null,previousTraining=null,trainingStep=0,pausedBeforeHangar=false,hidden=false,pathKey='',cachedPaths=[],cachedFuturePaths=[];
  // Keep a receipt per run. Training can suspend a preparation and later restore it.
@@ -3732,7 +4184,8 @@ function createSession({core,store=createProfileStore(null),seed=1,arenaId='fork
   const breach=outcome==='lost'?{...loss,lane,description:`Штаб потерян на волне ${run.wave}. ${advice}`}:null;
   const points=run.world.emplacements.filter(p=>p.kind==='point'&&p.hp>0).length;
   const lastPoint=run.lastPointLoss?`Точка уничтожена на волне ${run.lastPointLoss.wave}; её позиция утрачена. Сохранилось точек: ${points}.`:points?`Сохранилось огневых точек: ${points}.`:'К концу боя полевых точек не осталось.';
-  run.result={outcome,wave:run.wave,battleTime:run.time,kills:run.stats.kills,unlocks:[],breach,lastPoint,highlight};
+  run.result={outcome,wave:run.wave,battleTime:run.time,kills:run.stats.kills,unlocks:[],breach,lastPoint,highlight,
+   barricadeSlow:barricadeSummary(run,opening)};
   publish('run-result',{...run.result,vehicle:run.vehicle});
   const before=unlocksAtStart.get(run.id)||[];
   run.result.unlocks=[...session.profile.vehicles,...session.profile.weapons].filter(x=>!before.includes(x));
@@ -3771,7 +4224,7 @@ function createSession({core,store=createProfileStore(null),seed=1,arenaId='fork
     }),
     turrets:lost.filter(p=>p.kind==='point').length,barricades:lost.filter(p=>p.kind==='barricade').length,
     free:run.freeConnections-opening.free,fields:opening.fields-world.mines.length,
-    wrecks:world.wrecks.length,atGate:opening.atGate
+    wrecks:world.wrecks.length,atGate:opening.atGate,barricadeSlow:barricadeSummary(run,opening)
    });
    opening=null;
   }
@@ -3819,11 +4272,15 @@ function createSession({core,store=createProfileStore(null),seed=1,arenaId='fork
    const allowed=launchStatus(run);if(!allowed.ok)return allowed;
    opening={scrap:run.scrap,base:run.world.base.hp,kills:run.stats.kills,deaths:run.stats.deaths,
     sites:run.world.emplacements.map(({id,kind,weaponId})=>({id,kind,weaponId})),
+    barricade:run.world.emplacements.some(p=>p.kind==='barricade'&&p.hp>0&&Array.isArray(p.sections)),
     fields:run.world.mines.length,free:run.freeConnections,atGate:0};
    if(run.phase==='deployment'){
     run.world.projectiles=[];run.world.effects=[];run.world.player.cooldown=0;
    }
-   const plan=planWave(run);run.world.queue=plan.queue.map(e=>({...e}));run.world.waveTime=0;run.world.sapperCalls=[];run.world.enemies=run.world.enemies.filter(e=>e.kind!=='target');run.waveDamage=0;run.phase='battle';run.history=[];
+   const plan=planWave(run);
+   refreshPaths(run,plan,followingAttack(run));
+   run.world.queue=plan.queue.map(e=>({...e}));run.world.waveTime=0;run.world.sapperCalls=[];run.world.enemies=run.world.enemies.filter(e=>e.kind!=='target');run.waveDamage=0;run.phase='battle';run.history=[];
+   run.world.barricadeSlow={enemyIds:[],seconds:0};
    publish('wave-start',{plan});return{ok:true};
   }
   if(type==='workshop'){
@@ -3879,10 +4336,21 @@ function createSession({core,store=createProfileStore(null),seed=1,arenaId='fork
    const contours=id==='range'?[...sectors(session.run,false,weaponId),...sectors(copy,false,weaponId)]:[];
    return{ok:true,state:copy,events:[],contours};
   }
-  const result=workshop.command(copy,command,session.simulation.geometry,{preview:true});
+  const geometry=session.simulation.geometry;
+  const isBarricade=command?.type==='build'&&command.kind==='barricade';
+  let result=workshop.command(copy,command,geometry,{preview:true});
+  const unaffordable=isBarricade&&result.reason==='insufficient-scrap';
+  if(unaffordable)result=workshop.command({...copy,scrap:result.required},command,geometry,{preview:true});
   if(!result.ok)return {...result,paths:[],sectors:[]};
   const {state}=result;
-  return {...result,paths:session.simulation.geometry.previewPaths(state,planWave(state)),sectors:sectors(state)};
+  const plan=planWave(state);
+  if(!isBarricade)return {...result,paths:geometry.previewPaths(state,plan),sectors:sectors(state)};
+  const options={allTypes:true};
+  const paths=geometry.previewPaths(state,plan,options);
+  const before=geometry.previewPaths(copy,plan,options);
+  const point=state.world.emplacements.at(-1);
+  return {...result,paths,unaffordable,sectors:sectors(state),
+   barricadeForecast:barricadeForecast(paths,before,point.id)};
  };
  function sectors(run,stationary=false,weaponId){
   const geometry=session.simulation.geometry;
@@ -3893,14 +4361,18 @@ function createSession({core,store=createProfileStore(null),seed=1,arenaId='fork
    return{id:mount.id,x:mount.x,y:mount.y,range:spec.range,points};
   });
  }
- session.view=()=>{
-  const run=session.run,attack=run.trainingComplete?null:planWave(run),futureAttack=[2,6].includes(run.wave)?planWave({...run,wave:run.wave+1}):null;
-  const key=JSON.stringify([run.id,run.seed,run.wave,run.choices,run.world.wrecks.map(w=>[w.id,w.x,w.y,w.r,w.hp]),run.world.emplacements.map(p=>[p.id,p.x,p.y,p.r,p.hp])]);
+ function refreshPaths(run,attack,futureAttack){
+  const key=JSON.stringify([run.id,run.seed,run.wave,run.choices,!!attack,run.world.wrecks.map(w=>[w.id,w.x,w.y,w.r,w.hp]),run.world.emplacements.map(p=>[p.id,p.x,p.y,p.r,p.hp,p.sections])]);
   if(key!==pathKey){
    cachedPaths=attack?session.simulation.geometry.previewPaths(run,attack):[];
    cachedFuturePaths=futureAttack?session.simulation.geometry.previewPaths(run,futureAttack):[];
    pathKey=key;
   }
+ }
+ session.view=()=>{
+  const run=session.run,attack=run.trainingComplete?null:planWave(run),futureAttack=followingAttack(run);
+  // During battle expose the launch plans. Live hull changes refresh them in preparation.
+  if(['prep','deployment'].includes(run.phase))refreshPaths(run,attack,futureAttack);
   const player=run.world.player;
   const aim=player.alive&&!screen&&!run.paused&&['deployment','battle'].includes(run.phase)
    ?aimPreview(run,player,session.simulation.geometry):null;
@@ -3988,6 +4460,9 @@ function weaponLabel(type){return WEAPON_LABELS[type]||type;}
 function vehicleLabel(type){return VEHICLE_LABELS[type]||type;}
 function directionLabel(direction){return DIRECTIONS[direction]||direction||'подход';}
 function formatTime(seconds){const time=Math.max(0,Math.floor(seconds||0));return `${Math.floor(time/60)}:${String(time%60).padStart(2,'0')}`;}
+function barricadeReport({enemies,seconds}){
+  return `Ежи · затронуто врагов ${enemies} · под замедлением ${seconds.toFixed(1).replace('.',',')} с суммарно`;
+}
 function healthSegments(base,available=0){const max=base?.maxHp||170,current=Math.max(0,Math.min(max,base?.hp||0)),repair=Math.max(0,Math.min(max-current,available));return {current,repair,lost:max-current-repair,max,repairMax:current+repair};}
 function locationLabel(location){if(location.kind==='tank')return 'Танк';if(location.kind==='base')return 'Штаб';if(location.kind==='point')return 'Полевая точка';return 'Склад';}
 function workshopModel(run){
@@ -4035,6 +4510,7 @@ const REASONS={
  'insufficient-scrap':'Не хватает лома. Разберите ненужное шасси или продолжите без трат.',
  'wreck-unavailable':'Шасси уже использовано или разрушено.',
  'invalid-building':'Выберите доступный вариант переоборудования.',
+ 'invalid-barricade-layout':'Выберите направление и расположение секций.',
  'heavy-chassis-required':'Для огневой точки нужно тяжёлое шасси.',
  'medium-chassis-required':'Для баррикады и мин нужно среднее шасси.',
  'point-capacity':'На поле уже две огневые точки. Сначала демонтируйте одну.',
@@ -4054,7 +4530,7 @@ const REASONS={
  'upgrade-already-owned':'Это улучшение уже установлено.'
 };
 function reasonLabel(reason){return REASONS[reason]||reason||'Действие недоступно.';}
-module.exports={armorHint,preparationNavigation,preferredWeapon,preparationStep,breachMarker,visibleSectors,fieldInputActive,pathLayers,reasonLabel,weaponLabel,vehicleLabel,directionLabel,formatTime,healthSegments,locationLabel,workshopModel,resultModel};
+module.exports={armorHint,preparationNavigation,preferredWeapon,preparationStep,breachMarker,visibleSectors,fieldInputActive,pathLayers,reasonLabel,weaponLabel,vehicleLabel,directionLabel,formatTime,barricadeReport,healthSegments,locationLabel,workshopModel,resultModel};
 
 },
 "ui/art.js":function(module,exports,require){
@@ -4295,12 +4771,11 @@ function drawArrow(ctx,from,to,color,width=.055){
   ctx.strokeStyle=color;ctx.fillStyle=color;ctx.lineWidth=width;ctx.beginPath();ctx.moveTo(from.x,from.y);ctx.lineTo(to.x,to.y);ctx.stroke();
   ctx.beginPath();ctx.moveTo(to.x,to.y);ctx.lineTo(to.x-size*Math.cos(angle-.5),to.y-size*Math.sin(angle-.5));ctx.lineTo(to.x-size*Math.cos(angle+.5),to.y-size*Math.sin(angle+.5));ctx.closePath();ctx.fill();
 }
-function drawPaths(ctx,paths,{color,dash}){
+function drawPaths(ctx,paths,{color,dash,ink='#ac3828'}){
   ctx.save();
   for(const path of paths||[]){
     const points=path.points||[];
     if(points.length<2)continue;
-    const ink='#ac3828';
     ctx.beginPath();ctx.moveTo(points[0].x,points[0].y);
     for(const point of points.slice(1))ctx.lineTo(point.x,point.y);
     ctx.setLineDash(dash);ctx.lineWidth=.155;ctx.strokeStyle=ink;ctx.stroke();
@@ -4864,6 +5339,37 @@ function minefields(c,world,ghost){
     c.restore();
   }
 }
+function barricadeSections(c,point,preview){
+  const rotated=point.orientation===90;
+  for(const rect of point.sections||[]){
+    const {x,y,w,h}=rect;
+    c.save();
+    c.translate(x+w/2,y+h/2);
+    if(rotated)c.rotate(Math.PI/2);
+    const length=rotated?h:w,depth=rotated?w:h;
+    c.beginPath();c.rect(-length/2,-depth/2,length,depth);c.clip();
+    if(preview)block(c,-length/2,-depth/2,length,depth,'#ffa84c49');
+    const width=Math.min(.37,length*.88),count=Math.max(1,Math.round(length/.54));
+    c.strokeStyle='#342d2b';c.lineWidth=.07;
+    c.beginPath();
+    for(let i=0;i<=count*4;i++){
+      const along=(i/(count*4)-.5)*length;
+      const off=(i%2===0?-.11:.12)*Math.min(depth,1);
+      if(i===0)c.moveTo(along,off);else c.lineTo(along,off);
+    }
+    c.stroke();
+    for(let i=0;i<count;i++){
+      const left=(i+.5)*length/count-length/2;
+      const leg=Math.min(.29,depth*.43);
+      c.beginPath();c.moveTo(left-width/2,-leg);c.lineTo(left+width/2,leg);
+      c.moveTo(left-width/2,leg);c.lineTo(left+width/2,-leg);
+      c.moveTo(left,-leg*.53);c.lineTo(left,leg*1.25);
+      c.strokeStyle='#f1c17f';c.lineWidth=.16;c.stroke();
+      c.strokeStyle='#3d4650';c.lineWidth=.085;c.stroke();
+    }
+    c.restore();
+  }
+}
 function defenses(c,run,ghost){
   const world=run.world;
   for(const wreck of world.wrecks){
@@ -4876,6 +5382,7 @@ function defenses(c,run,ghost){
   for(const p of world.emplacements){
     c.save();if(ghost===p)c.globalAlpha=.72;
     if(p.kind==='barricade'){
+      barricadeSections(c,p,ghost===p);
       const x=p.x-p.r,y=p.y-p.r*.75;
       block(c,x,y,p.r*2,p.r*1.5,INK);
       for(let j=0;j<3;j++)block(c,x+.04,y+.05+p.r*j*.45,p.r*2-.08,p.r*.35,'#c28754');
@@ -5064,6 +5571,7 @@ function drawBoard(canvas,view,{preview,command,selectedId,selectedWeapon,guided
   const scene=removingMine?run:proposal?.state||run;
   drawChargeLanes(c,view);
   drawWorld(c,scene,guided,ghost,{arena:view.arena,selectedId,pickingUpgrade:view.pickingUpgrade});
+  if(proposal?.access)drawPaths(c,proposal.access,{color:'#9bffe9',ink:'#146153',dash:[]});
   drawBattleSignals(c,view);
   if(run.phase==='prep'){
     if(proposal&&command?.type==='build'&&command.kind!=='mine'){
@@ -5110,6 +5618,7 @@ const {escape,commandButton,origin,button}=require('./dom.js');
 const {ECONOMY,DEFENSES}=require('../content/economy.js');
 const {ENEMIES,BATTLE}=require('../content/vehicles.js');
 const {mineReach}=require('../domain/battle/defenses.js');
+const {BARRICADE_SPEED}=require('../domain/battle/barricades.js');
 const {weaponStats}=require('../domain/battle/weapons.js');
 const {armorOffer,connectionCost}=require('../domain/run/workshop.js');
 
@@ -5131,7 +5640,6 @@ function mineLegend(mine){
 
 function purchase(view,label,action,symbol,detail='',danger=false){
   const result=view.quote(action);
-  if(result.ok&&action.kind==='barricade')detail=result.state.world.emplacements.at(-1).hp+' HP. '+detail;
   if(result.ok&&action.kind==='mine')detail+=' '+mineLegend(result.state.world.mines.at(-1));
   const reason=result.reason==='insufficient-scrap'?'Не хватает лома.':reasonLabel(result.reason);
   return commandButton(label,action,{symbol,danger,cost:result.required??result.cost,refund:result.refund,
@@ -5257,13 +5765,25 @@ function repair(view,model){
     (amount?(amount>10?fix(10):'')+fix(amount):note('Для ремонта нужен лом.'));
 }
 
+const sectionSlow=Math.round((1-BARRICADE_SPEED)*100);
+const sectionHint=`Ежи с проволокой замедляют лёгкие, средние танки и сапёра на ${sectionSlow}%.`;
+function barricadePanel(view,body){
+  const action={type:'build',kind:'barricade',wreckId:body.id,orientation:0,distribution:'split'};
+  return heading('Баррикада','barricade')+
+    note(sectionHint)+
+    '<label class="field">Направление секций<select data-role="barricade-orientation"><option value="0">Запад — восток</option><option value="90">Север — юг</option></select></label>'+
+    '<label class="field">Расположение<select data-role="barricade-distribution"><option value="split">По одной с каждой стороны</option><option value="negative">Обе к западу</option><option value="positive">Обе к востоку</option></select></label>'+
+    '<p id="barricade-forecast" data-barricade-forecast aria-live="polite"></p>'+
+    commandButton('Построить',action,{symbol:'barricade',cost:ECONOMY.barricade,disabled:!view.quote(action).ok});
+}
+
 function wreckMenu(view,model,body,selectedId){
   const heavy=body.type==='heavy';
   const build=(kind,title,detail)=>purchase(view,title,{type:'build',kind,wreckId:body.id},kind,detail);
   const actions=heavy
     ?(model.mounts.length>=4?note('Уже стоят две турели. Сначала уберите одну.'):
       branch('equipment','point','Турель',heading('Турель','point')+installation(view,model,selectedId,null,body)))
-    :build('barricade','Баррикада','Перекроет путь вместо корпуса. '+delay('barricade'))+
+    :branch('barricade','barricade','Баррикада',barricadePanel(view,body),'−'+ECONOMY.barricade)+
       build('mine','Мины',`Проход открыт · ${DEFENSES.mine.charges} × ${DEFENSES.mine.damage} урона за отдельные въезды. ${delay('mine')}${sapperHint(view.run)}`);
   return heading(heavy?'Тяжёлый корпус':'Средний корпус','tool')+
     note(`До конца волны ${body.expiresAfterWave}. ${heavy?'Для турели.':''}`)+
@@ -5338,7 +5858,8 @@ function renderObjectMenu(view,id,selectedWeaponId){
   const body=model.wrecks.find(w=>w.id===id);
   if(body)return wreckMenu(view,model,body,selectedWeaponId);
   const barricade=run.world.emplacements.find(p=>p.id===id&&p.kind==='barricade');
-  if(barricade)return heading('Баррикада','barricade')+note(hp(barricade))+note(delay('barricade'))+
+  if(barricade)return heading('Баррикада','barricade')+note(hp(barricade))+
+    (barricade.sections?.length?note(sectionHint):'')+note(delay('barricade'))+
     stack(fortify(view,barricade)+remove(view,id,'Убрать баррикаду'));
   const mine=run.world.mines.find(m=>m.id===id);
   if(mine)return heading(`Мины №${run.world.mines.indexOf(mine)+1}`,'mine')+note(`Заряды · ${mine.charges} из ${DEFENSES.mine.charges} · по ${mine.damage} за вход`)+
@@ -5358,10 +5879,34 @@ function previewText(result,command,run){
     const object=command.pointId==='base'?world.base:world.emplacements.find(p=>p.id===command.pointId);
     detail.push(`Прочность после укрепления — ${hp(object)}. Укрепить можно один раз.`);
   }
-  if(command?.kind==='barricade'||command?.kind==='mine'){
-    if(command.kind==='barricade')detail.push(`Баррикада · ${result.state.world.emplacements.at(-1).hp} HP.`);
-    if(command.kind==='mine')detail.push(mineLegend(result.state.world.mines.at(-1)));
-    detail.push(delay(command.kind));
+  if(command?.kind==='barricade'){
+    const point=result.state.world.emplacements.at(-1);
+    const access=result.access||[];
+    detail.push(`Центр · ${point.hp} HP. Цена ${price(result.cost)}.`);
+    if(!point.sections?.length)detail.push('Места для секций нет.');
+    const current=access.find(route=>route.kind==='current');
+    const niche=access.find(route=>route.kind==='niche');
+    if(current)detail.push(`Путь отсюда к штабу ${current.points.length?'открыт':'перекрыт'}.`);
+    if(niche)detail.push(`Выезд из ниши ${niche.points.length?'открыт':'перекрыт'}.`);
+    if(result.warning)detail.push(barricadeWarning);
+    const forecast=result.barricadeForecast||[];
+    if(forecast.length){
+      const labels={light:'лёгкий',medium:'средний',heavy:'тяжёлый',boss:'сверхтяж',sapper:'сапёр'};
+      const decisions={blocked:'путь закрыт',breach:'пойдёт на пролом',
+        'clear-barricade':'путь закрыт, расчистит центр','clear-wreck':'расчистит проход'};
+      detail.push(forecast.map(route=>{
+        const estimate=route.delay>.05?`≈ +${route.delay.toFixed(1).replace('.',',')} с`:'';
+        const effect=decisions[route.decision]||estimate||
+          (route.replanned?'обходит баррикаду к штабу':'попадёт под замедление');
+        return `${directionLabel(route.lane)} · ${labels[route.type]} · ${effect}`;
+      }).join('\n'));
+    }else detail.push('Следующая атака обойдёт баррикаду по текущему прогнозу.');
+    detail.push('Пунктир — враги. Бирюзовые линии — проходы для вашего танка.');
+    if(result.unaffordable)detail.push('Не хватает лома.');
+    return detail.join('\n');
+  }
+  if(command?.kind==='mine'){
+    detail.push(mineLegend(result.state.world.mines.at(-1)),delay('mine'));
   }
   if(command?.type==='dismantle')detail.push(removal(run,command.pointId));
   if(command?.type==='repair')detail.push(`Штаб получит ${command.amount} HP.`);
@@ -5371,7 +5916,8 @@ function previewText(result,command,run){
   detail.push(`Остаток: ${result.state.scrap}.`);
   return detail.join(' ');
 }
-module.exports={renderObjectMenu,previewText,moves,gunName,repairAmount};
+const barricadeWarning='Проход будет закрыт. Можно строить и начать волну.';
+module.exports={renderObjectMenu,previewText,barricadeWarning,moves,gunName,repairAmount};
 
 },
 "ui/choices.js":function(module,exports,require){
@@ -5824,12 +6370,13 @@ module.exports={renderHangar,arenaMap};
 "ui/result.js":function(module,exports,require){
 'use strict';
 const {escape,button}=require('./dom.js');
-const {resultModel,weaponLabel,vehicleLabel}=require('./model.js');
+const {resultModel,weaponLabel,vehicleLabel,barricadeReport}=require('./model.js');
 function unlockLabel(unlock){const id=unlock;return id==='wheels'?'Колёсная платформа':`${weaponLabel(id)}: стартовый чертёж`;}
 function renderResult(view,retryVehicle){
   const result=resultModel(view),won=result.outcome==='won',training=view.run.mode==='training',vehicle=retryVehicle||result.retryVehicle;
   const defeatDescription=result.breach?.description||(result.wave<3?'Встретьте колонну раньше у отмеченных ворот. Первый трофей можно поставить на штаб даже без уцелевшего шасси.':'Разведите огонь танка и точек между подходами. Доступный ремонт переносится на следующую передышку.');
-  const outcomeDetails=won?`<p class="hint">${escape(result.highlight||'Попробуйте оставить следующий корпус у другого подхода и сравнить вклад точки.')}</p>`:`<p class="hint breach-detail">${escape(defeatDescription)}</p>${result.lastPoint?`<p class="muted last-point">${escape(result.lastPoint)}</p>`:''}${result.highlight?`<p class="muted trophy-highlight">${escape(result.highlight)}</p>`:''}`;
+  const barricades=result.barricadeSlow?`<p>${barricadeReport(result.barricadeSlow)}</p>`:'';
+  const outcomeDetails=barricades+(won?`<p class="hint">${escape(result.highlight||'Попробуйте оставить следующий корпус у другого подхода и сравнить вклад точки.')}</p>`:`<p class="hint breach-detail">${escape(defeatDescription)}</p>${result.lastPoint?`<p class="muted last-point">${escape(result.lastPoint)}</p>`:''}${result.highlight?`<p class="muted trophy-highlight">${escape(result.highlight)}</p>`:''}`);
   const retryLabel=vehicle==='wheels'&&result.retryVehicle==='wheels'?'Повторить на колёсах':'Повторить расклад';
   const nextRunControls=training?button('Вернуться к своему забегу','training-exit',{className:'primary large'}):`<label class="field">Платформа для повтора<select data-role="retry-vehicle">${view.profile.vehicles.map(id=>`<option value="${id}"${vehicle===id?' selected':''}>${vehicleLabel(id)}</option>`).join('')}</select></label>${button(retryLabel,'retry',{className:'primary large'})}${button('Новый забег','new-run',{className:'secondary large'})}<p class="muted">Повтор сохраняет расклад. Ветки разведки можно выбрать заново.</p>`;
   return `<section class="result" aria-labelledby="result-title"><span class="eyebrow">Забег ${view.run.id} · ${escape(view.arena.name)}</span><h2 id="result-title">${won?'Штаб устоял':'Штаб потерян'}</h2><p class="result-intro">${training?'Вернитесь к своему забегу. Его оборона сохранена.':won?'Сверхтяж уничтожен. Все восемь волн отбиты.':'Штаб не выдержал атаку.'}</p><div class="result-stats"><div><strong>${result.wave}/${training?3:8}</strong><span>волна</span></div><div><strong>${result.time}</strong><span>в бою</span></div><div><strong>${result.kills}</strong><span>уничтожено</span></div></div>${nextRunControls}${result.unlocks.length?`<div class="unlock"><h3>Открыто для следующего выезда</h3>${result.unlocks.map(unlock=>`<p>✦ ${escape(unlockLabel(unlock))}</p>`).join('')}${result.retryVehicle==='wheels'?'<p class="muted">Колёса быстрее на дороге, но берегите их прочность.</p>':''}</div>`:''}${outcomeDetails}${won&&result.lastPoint?`<p class="muted last-point">${escape(result.lastPoint)}</p>`:''}<div class="action-row">${!won&&result.breach?button('Место прорыва','breach',{symbol:'pin'}):''}${button('Выгрузить журнал','export-journal',{className:'quiet'})}${button('Скачать игру','download',{className:'quiet'})}</div></section>`;
@@ -5878,7 +6425,7 @@ module.exports={createAudio};
 'use strict';
 const {icon,landscape}=require('./art.js');
 const {button,escape,scrapMark}=require('./dom.js');
-const {armorHint,workshopModel,weaponLabel,directionLabel}=require('./model.js');
+const {armorHint,workshopModel,weaponLabel,directionLabel,barricadeReport}=require('./model.js');
 const {BATTLE}=require('../content/vehicles.js');
 const {ECONOMY,ARMOR}=require('../content/economy.js');
 const {renderChoices,attackSummary}=require('./choices.js');
@@ -5951,6 +6498,7 @@ function receiptLine(r){
   if(r.healed>0)facts.push(`<span>${icon('tank')} Танк${r.revived?' вернулся':''} · восстановлено +${Math.ceil(r.healed)} HP бесплатно</span>`);
   if(r.turrets)facts.push(`<span class="loss">Турели −${r.turrets}</span>`);
   if(r.barricades)facts.push(`<span class="loss">Баррикады −${r.barricades}</span>`);
+  if(r.barricadeSlow)facts.push(`<span>${icon('barricade')} ${barricadeReport(r.barricadeSlow)}</span>`);
   for(const g of r.guns)facts.push(`<span>${icon(g.type)} ${g.returned?'Вернулось с турели':'Трофей'} · ${weaponLabel(g.type)} → склад</span>`);
   if(r.fields)facts.push(`<span class="loss">Минные поля −${r.fields}</span>`);
   if(r.free)facts.push('<span>Получено бесплатное подключение</span>');
@@ -6042,7 +6590,7 @@ function helpPanel(view,guided){
     <p>Сначала идут шесть танков, затем Сверхтяж. Предупреждение о таране длится 1,55 с, с 1200 HP — 1,4 с, с 600 HP — 1,25 с. Красная полоса — таран. Штаб теряет ${BATTLE.boss.structureDamage} HP. Каждое минное поле останавливает сверхтяжа один раз. Повторные подрывы только наносят урон. Можно встать на пути, если у танка больше ${BATTLE.boss.tankDamage} HP. С разгоном удар снимет ${BATTLE.boss.tankDamage} HP, а погибший танк не остановит босса. Сопровождение выходит до гибели сверхтяжа.</p>
     <h3>Между волнами</h3>
     <p>Нажмите на корпус, танк, штаб, постройку или ворота. С клавиатуры используйте Tab и Enter. Наведение или фокус показывает результат. На сенсорном экране коснитесь действия для просмотра и нажмите ещё раз для подтверждения. Esc закроет меню. До старта можно отменить операции мастерской вместе с расстановкой. Отряд можно сменить отдельно, бонус останется.</p>
-    <p>Из среднего корпуса получатся мины или баррикада. Броню штаба, турели и баррикады можно усилить за лом.</p>
+    <p>Из среднего корпуса получатся мины или баррикада. Перед покупкой поверните секции ежей и проверьте проходы. Броню штаба, турели и баррикады можно усилить за лом.</p>
     <p>С ${BATTLE.sapper.firstWave}-й волны танк может вызвать Сапёра, если видит на пути два поля с пятью зарядами в сумме или больше. Уничтожьте танк до конца отсчёта. Попытка одна на волну. Жёлтый Сапёр не стреляет и теряет ${BATTLE.sapper.cost} HP за каждый снятый заряд.</p>
     <p>Дайте носителю с золотой отделкой башни выехать из ворот. Подбейте его там, где хотите установить турель. Чтобы автоогонь не помешал, в меню турели или штаба прикажите орудию пропускать носителей. Трофей попадёт на склад даже при потере корпуса.</p>
     <p>Штаб → Склад. Поставьте трофей на танк, в штаб или на тяжёлый корпус. Первое подключение автоогня бесплатно. Зелёная область показывает зону автоогня.</p>
@@ -6208,6 +6756,12 @@ function createField(root,onPreview){
       return;
     }
     const a=point(items.find(o=>o.id===id));
+    if(page==='barricade'&&area.clientWidth>2*box.offsetWidth+96){
+      const x=a.x<area.clientWidth/2?area.clientWidth-box.offsetWidth-12:12;
+      const y=Math.max(66,Math.min(a.y-box.offsetHeight/2,area.clientHeight-box.offsetHeight-12));
+      position(box,{x,y});
+      return;
+    }
     const buttons=[...ring.children],size=buttons[0]?.offsetWidth||44;
     const avoid=items.filter(o=>o.id!==id).map(point);
     if(id==='base')avoid.push({x:a.x,y:a.y+.066*frame.clientHeight+8,r:19});
@@ -6220,7 +6774,7 @@ function createField(root,onPreview){
     }
   }
   function clearPreview(force=false){
-    if(armed&&!force)return;
+    if(!force&&(armed||page==='barricade'))return;
     armed?.classList.remove('confirm-touch');armed=null;
     preview=null;command=null;
     trigger?.classList.remove('mine-preview');
@@ -6229,6 +6783,12 @@ function createField(root,onPreview){
   }
   function armTouch(el){
     if(armed===el)return false;
+    if(page==='barricade'){
+      armed=el;
+      el.classList.add('confirm-touch');
+      el.querySelector('.operation-title').insertAdjacentHTML('beforeend','<span class="after">Подтвердить</span>');
+      return true;
+    }
     clearPreview(true);armed=el;el.classList.add('confirm-touch');
     previewAction(el);return true;
   }
@@ -6302,6 +6862,7 @@ function createField(root,onPreview){
       }
     }
     if(page==='info')box.querySelector('.stack')?.remove();
+    if(page==='barricade')changeBarricade();
     const shortcuts=box.querySelector('details');
     if(shortcuts)shortcuts.ontoggle=()=>{if(shortcuts.isConnected)locate();};
     box.scrollTop=0;locate();
@@ -6324,8 +6885,28 @@ function createField(root,onPreview){
     box.querySelector('select')?.focus({preventScroll:true});
     box.querySelector('select')?.closest('.field')?.scrollIntoView({block:'nearest',container:'nearest'});
   }
+  function changeBarricade(){
+    const orientation=box.querySelector('[data-role="barricade-orientation"]');
+    const distribution=box.querySelector('[data-role="barricade-distribution"]');
+    const build=box.querySelector('[data-command]');
+    const forecast=box.querySelector('[data-barricade-forecast]');
+    const rotated=orientation.value==='90';
+    distribution.options[1].textContent=rotated?'Обе к северу':'Обе к западу';
+    distribution.options[2].textContent=rotated?'Обе к югу':'Обе к востоку';
+    armed?.classList.remove('confirm-touch');
+    armed=null;
+    build.querySelector('.after')?.remove();
+    command={type:'build',kind:'barricade',wreckId:id,orientation:Number(orientation.value),distribution:distribution.value};
+    build.dataset.command=JSON.stringify(command);
+    preview=onPreview(command);
+    build.disabled=!preview.ok||!!preview.unaffordable;
+    build.setAttribute('aria-describedby','barricade-forecast');
+    forecast.textContent=previewText(preview,command,view.run);
+    forecast.classList.toggle('warning',!!preview.warning);
+    locate();
+  }
   function previewAction(el){
-    if(!el||!id||!popup.contains(el))return;
+    if(page==='barricade'||!el||!id||!popup.contains(el))return;
     if(armed&&armed!==el)clearPreview(true);
     const radial=ring.contains(el);
     const action=el.dataset.command;
@@ -6433,7 +7014,7 @@ function createField(root,onPreview){
       animation.onfinish=()=>prize.remove();
     }
   }
-  return {canvas,armTouch,open,enter,back,close,changeWeapon,render,clearPreview,previewAction,feedback,loot,
+  return {canvas,armTouch,open,enter,back,close,changeWeapon,changeBarricade,render,clearPreview,previewAction,feedback,loot,
     setHover(value){hovered=value;},
     get id(){return id;},get placing(){return placing;},get trigger(){return trigger;},get tipId(){return tipId;}};
 }
@@ -6451,7 +7032,7 @@ const {createGuide}=require('./onboarding.js');
 const {createField}=require('./field.js');
 const {undoLabel,shell,dockContent,receiptLine,pausePanel,helpPanel}=require('./layout.js');
 const {workshopModel,weaponLabel,preferredWeapon,preparationNavigation,preparationStep,resultModel,reasonLabel,fieldInputActive}=require('./model.js');
-const {moves}=require('./workshop.js');
+const {moves,barricadeWarning}=require('./workshop.js');
 const {createUpgradePicker,upgradeTargets}=require('./upgrades.js');
 const {renderHangar}=require('./hangar.js');
 const {renderResult}=require('./result.js');
@@ -6540,7 +7121,8 @@ function createUI({root,onAction,onPreview,storage}){
       const changes={repair:'Штаб отремонтирован',swap:'Орудие установлено',build:'Оборона построена',dismantle:'Демонтировано',
         fortify:'Броня усилена','skip-carriers':payload.command.enabled?'Орудие пропускает носителей':'Орудие снова стреляет по всем'};
       const hp=command.type==='repair'?' · '+Math.ceil(result.state.world.base.hp)+' HP':'';
-      announce(transfer||(changes[command.type]||'Разобрано')+hp,result.refund-result.cost);
+      const warning=result.warning?' · '+barricadeWarning:'';
+      announce(transfer||(changes[command.type]||'Разобрано')+hp+warning,result.refund-result.cost);
     }
     if(!sheetKind&&!navigation.panel(view)&&fieldInputActive(view)&&!['export-journal','download'].includes(type))focusBoard();
   }
@@ -6661,6 +7243,9 @@ function createUI({root,onAction,onPreview,storage}){
   }
   function change(event){
     const el=event.target;
+    if(['barricade-orientation','barricade-distribution'].includes(el.dataset.role)){
+      field.changeBarricade();return;
+    }
     if(el.dataset.role==='weapon-select'){
       field.changeWeapon(el.value);return;
     }

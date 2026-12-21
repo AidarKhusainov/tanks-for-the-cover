@@ -6,6 +6,17 @@ const { UPGRADE_EFFECTS } = require('../../content/weapons.js');
 const EPS = 1e-8;
 function angleDifference(a, b) { return Math.atan2(Math.sin(b - a), Math.cos(b - a)); }
 
+function entryLine(actor, lane, arena) {
+  const gate = arena.gates[lane];
+  const axis = lane === 'north' ? 'y' : 'x';
+  const across = axis === 'y' ? 'x' : 'y';
+  const sign = lane === 'east' ? -1 : 1;
+  const edge = sign < 0 ? arena.width : 0;
+  const lip = edge + sign * actor.r;
+  const halfWidth = (across === 'x' ? gate.w : gate.h) / 2;
+  return {axis,across,sign,edge,lip,halfWidth,gate};
+}
+
 function vehicleStats(run) {
   const spec = VEHICLES[run.vehicle];
   const upgrades = new Set([...run.upgrades, ...run.world.player.upgrades]);
@@ -51,4 +62,4 @@ function killPlayer(run, emit) {
   emit('player-death', { x: player.x, y: player.y, respawn: player.respawn });
 }
 
-module.exports = { vehicleStats, updatePlayer, restorePlayer, killPlayer, angleDifference };
+module.exports = { vehicleStats, updatePlayer, restorePlayer, killPlayer, angleDifference, entryLine };
