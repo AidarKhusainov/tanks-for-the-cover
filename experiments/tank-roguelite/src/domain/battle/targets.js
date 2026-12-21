@@ -454,7 +454,12 @@ function stepEnemy(run, enemy, dt, geometry, emit) {
   const delayed = enemy.stuckTime >= BATTLE.clearanceDelay;
   const blocker = advancing && delayed && blockingPlayer(run, enemy, route, geometry);
   let target = blocker || breachTarget || goal;
-  if (!blocker && !breachTarget && advancing && (obstructed || delayed)) {
+  // At the bridge, a static route can reopen before the leading vehicle
+  // leaves the gap. Wait for it instead of firing at another nearby centre.
+  const bridge = geometry.arena?.bridge;
+  const atCrossing = bridge && enemy.y <= bridge.y + bridge.h + enemy.r;
+  const needsClearance = obstructed || (delayed && !atCrossing);
+  if (!blocker && !breachTarget && advancing && needsClearance) {
     const obstacle = (obstructed && geometry.barricadeObstruction?.(run,enemy,base)) ||
       blockingObject(run, enemy, base, geometry);
     if (obstacle) {

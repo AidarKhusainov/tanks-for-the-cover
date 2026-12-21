@@ -24,7 +24,7 @@ function measurePath(actor, points, sections=[]) {
 // The common graph is sampled every half cell. Insert a local bridge at the
 // exact midpoint of a narrow gap next to a barricade, then attach both ends
 // via the common planner. Every leg is validated with the actual hull radius.
-function throughNarrowGap(spatial, actor, target, objects, barriers, limit) {
+function throughNarrowGap(spatial, actor, target, objects, barriers, limit, skipGraph) {
   if (!barriers.length) return null;
   const {W,H,WALLS,BASE_RECT}=spatial.config;
   const boundary=[
@@ -40,11 +40,21 @@ function throughNarrowGap(spatial, actor, target, objects, barriers, limit) {
   function tryBridge(a,b) {
     if(!spatial.segmentFree(a,b,actor.r,objects,ignored))return false;
     for(const [entry,exit] of [[a,b],[b,a]]){
+      const gapLength=distance(entry,exit), remaining=distance(actor,exit);
+      const approach=distance(actor,entry)+gapLength;
+      // A hull already in the gap can be slightly off its centre line.
+      // Keep its progress if the actual swept circle still clears the exit.
+      const dx=exit.x-entry.x,dy=exit.y-entry.y;
+      const ax=actor.x-entry.x,ay=actor.y-entry.y;
+      const along=ax*dx+ay*dy,across=ax*dy-ay*dx;
+      const inside=along>=-EPS && along<=gapLength**2+EPS &&
+        Math.abs(across)<=actor.r*gapLength+EPS &&
+        spatial.segmentFree(actor,exit,actor.r,objects,[actor.id]);
       // Reject routes whose best possible length exceeds the current choice.
-      if(distance(actor,entry)+distance(entry,exit)+distance(exit,target)-standOff>=bestDistance)continue;
-      const prefix=spatial.path(actor,entry,objects);
+      if((inside?remaining:approach)+distance(exit,target)-standOff>=bestDistance)continue;
+      const prefix=inside?[{x:actor.x,y:actor.y}]:spatial.path(actor,entry,objects,skipGraph);
       if(!prefix)continue;
-      const suffix=spatial.path({...actor,...exit},target,objects);
+      const suffix=spatial.path({...actor,...exit},target,objects,skipGraph);
       if(!suffix)continue;
       const points=[...prefix,...suffix],length=measurePath(actor,points).length;
       if(length<bestDistance){best=points;bestDistance=length;}
@@ -86,14 +96,32 @@ function throughNarrowGap(spatial, actor, target, objects, barriers, limit) {
   return best;
 }
 
-function routeAroundBarricades(spatial, actor, target, objects) {
-  const native=spatial.path(actor,target,objects);
+// The shared planner connects adjacent rows and can attach a start or
+// goal up to connectorDistance away. A row that has no free grid point
+// between those connectors proves the graph search cannot cross the river.
+// Keep the exact straight-route and narrow-gap checks for real hulls.
+function bridgeGraphCut(spatial, bridge, {graph, from, goals, radius, obstacles, connectorDistance}) {
+  const {nodes, columns, rows, cell}=graph;
+  for(let row=Math.max(0,Math.ceil(bridge.y/cell-.5));row<rows;row++){
+    const y=nodes[row*columns].y;
+    if(y>bridge.y+bridge.h)break;
+    const side=Math.sign(from.y-y);
+    if(Math.abs(from.y-y)<=connectorDistance || !goals.every(goal=>(y-goal.y)*side>connectorDistance))continue;
+    const rowNodes=nodes.slice(row*columns,(row+1)*columns);
+    if(!rowNodes.some(node=>node.free&&spatial.positionFree(node.x,node.y,radius,obstacles)))return true;
+  }
+  return false;
+}
+
+function routeAroundBarricades(spatial, actor, target, objects, bridge) {
+  const skipGraph=bridge&&objects.length?probe=>bridgeGraphCut(spatial,bridge,probe):undefined;
+  const native=spatial.path(actor,target,objects,skipGraph);
   const sites=objects.filter(live);
   if(!sites.length)return native;
   function refine(path,solids,barriers){
     if(path?.length===2)return path;
     const limit=measurePath(actor,path)?.length??Infinity;
-    return throughNarrowGap(spatial,actor,target,solids,barriers,limit)||path;
+    return throughNarrowGap(spatial,actor,target,solids,barriers,limit,skipGraph)||path;
   }
   const ordinary=refine(native,objects,sites);
   if(!ordinary || !['light','medium'].includes(actor.type))return ordinary;
@@ -111,7 +139,7 @@ function routeAroundBarricades(spatial, actor, target, objects) {
   const candidates=native&&native!==ordinary?[native]:[];
   for(const group of alternatives){
     const additional=hardSections(group),solids=[...objects,...additional];
-    candidates.push(refine(spatial.path(actor,target,solids),solids,[...sites,...additional]));
+    candidates.push(refine(spatial.path(actor,target,solids,skipGraph),solids,[...sites,...additional]));
   }
   for (const points of candidates) {
     const candidate=measurePath(actor,points,sections);

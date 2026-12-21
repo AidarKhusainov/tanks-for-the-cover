@@ -89,7 +89,8 @@ function apply(run,action,geometry) {
     if(barricade) {
       const access=geometry.barricadeAccess?.(run)??[];
       const blocked=legacyBlocked || access.some(route=>!route.points.length);
-      barricadeDetails={access,warning:blocked?'last-exit-blocked':null};
+      const warning=geometry.bridgeBlocked?.(run,id)?'bridge-blocked':blocked?'last-exit-blocked':null;
+      barricadeDetails={access,warning};
     }
   } else if(action.type==='skip-carriers'||action.type==='fortify') {
     const object=action.pointId==='base'?run.world.base:run.world.emplacements.find(p=>p.id===action.pointId);

@@ -1,11 +1,11 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs');
 const core=require('./load-core.cjs');
-test('three arenas provide real radius-aware access, a protected return and useful intercepts',()=>{
+test('four arenas provide real radius-aware access, a protected return and useful intercepts',()=>{
  const p='../experiments/tank-roguelite/src/content/arenas.js';
  assert.ok(fs.existsSync(require('node:path').join(__dirname,p)),'arena data exist');
  const {ARENAS}=require(p);const {createGeometry}=require('../experiments/tank-roguelite/src/adapters/tank-core.js');
- assert.equal(Object.keys(ARENAS).length,3);
+ assert.equal(Object.keys(ARENAS).length,4);
  for(const arena of Object.values(ARENAS)){
   const g=createGeometry(core,arena);
   const run={world:{base:{id:'base',kind:'base',side:'player',hp:170,...arena.base},player:{id:'player',kind:'player',side:'player',alive:true,hp:80,r:.45,...arena.playerStart},enemies:[],wrecks:[],emplacements:[],mines:[]}};
@@ -64,7 +64,7 @@ test('third arena enlarges the first layout to 60 × 44 while keeping combat uni
  const {ARENAS}=require('../experiments/tank-roguelite/src/content/arenas.js');
  const first=ARENAS.fork,large=ARENAS['fork-large'];
  assert.ok(large,'third arena exists');
- assert.deepEqual(Object.keys(ARENAS),['fork','courtyard','fork-large']);
+ assert.deepEqual(Object.keys(ARENAS),['fork','courtyard','fork-large','mill-crossing']);
  assert.deepEqual([large.width,large.height],[60,44]);
  assert.deepEqual(large.base,{x:30,y:22,w:2,h:2});
  assert.deepEqual(large.playerStart,{x:30,y:33});
@@ -98,7 +98,7 @@ test('large arena starts from the hangar and keeps the practice shot in reach fo
   assert.equal(s.run.world.player.maxHp,90);
   assert.equal(s.run.world.player.r,.45);
   const html=renderHangar(s.view(),{arenaId:'fork-large'});
-  assert.equal((html.match(/name="arena"/g)||[]).length,3);
+  assert.equal((html.match(/name="arena"/g)||[]).length,4);
   assert.match(html,/value="fork-large" checked/);
   assert.match(html,/viewBox="0 0 60 44"/);
   assert.match(html,/Та же развилка · 60 × 44/);

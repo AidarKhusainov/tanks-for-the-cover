@@ -274,7 +274,7 @@ function previewText(result,command,run){
     const niche=access.find(route=>route.kind==='niche');
     if(current)detail.push(`Путь отсюда к штабу ${current.points.length?'открыт':'перекрыт'}.`);
     if(niche)detail.push(`Выезд из ниши ${niche.points.length?'открыт':'перекрыт'}.`);
-    if(result.warning)detail.push(barricadeWarning);
+    if(result.warning)detail.push(barricadeWarning(result.warning));
     const forecast=result.barricadeForecast||[];
     if(forecast.length){
       const labels={light:'лёгкий',medium:'средний',heavy:'тяжёлый',boss:'сверхтяж',sapper:'сапёр'};
@@ -302,5 +302,10 @@ function previewText(result,command,run){
   detail.push(`Остаток: ${result.state.scrap}.`);
   return detail.join(' ');
 }
-const barricadeWarning='Проход будет закрыт. Можно строить и начать волну.';
+function barricadeWarning(reason,applied=false){
+  if(reason==='bridge-blocked')return applied
+    ?'Мост перекрыт. Можно начать волну.'
+    :'Постройка перекроет мост. Можно строить и начать волну.';
+  return applied?'Проход закрыт. Можно начать волну.':'Проход будет закрыт. Можно строить и начать волну.';
+}
 module.exports={renderObjectMenu,previewText,barricadeWarning,moves,gunName,repairAmount};

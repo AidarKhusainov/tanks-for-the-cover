@@ -97,7 +97,7 @@ function createUI({root,onAction,onPreview,storage}){
       const changes={repair:'Штаб отремонтирован',swap:'Орудие установлено',build:'Оборона построена',dismantle:'Демонтировано',
         fortify:'Броня усилена','skip-carriers':payload.command.enabled?'Орудие пропускает носителей':'Орудие снова стреляет по всем'};
       const hp=command.type==='repair'?' · '+Math.ceil(result.state.world.base.hp)+' HP':'';
-      const warning=result.warning?' · '+barricadeWarning:'';
+      const warning=result.warning?' · '+barricadeWarning(result.warning,true):'';
       announce(transfer||(changes[command.type]||'Разобрано')+hp+warning,result.refund-result.cost);
     }
     if(!sheetKind&&!navigation.panel(view)&&fieldInputActive(view)&&!['export-journal','download'].includes(type))focusBoard();

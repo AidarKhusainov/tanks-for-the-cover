@@ -683,7 +683,7 @@
       return graph;
     }
 
-    path(from, target, obstacles = []) {
+    path(from, target, obstacles = [], skipGraph) {
       const radius = from.r ?? TANK_RADIUS;
       const ignored = [from.id, target.id].filter(Boolean);
       const objects = obstacles.filter(object => !ignored.includes(object.id));
@@ -702,9 +702,13 @@
       if (!validGoals.length) return null;
       const closest = list => list.slice().sort((a,b) => distance(a,from)-distance(b,from));
       for (const point of closest(validGoals)) if (this.segmentFree(from,point,radius,objects)) return [{x:from.x,y:from.y},point];
-      const {nodes} = this._graph(radius);
-      const near = point => nodes.filter(node => node.free && distance(node,point) <= .8 &&
+      const graph = this._graph(radius), connectorDistance = .8;
+      if (skipGraph?.({graph, from, goals: validGoals, radius, obstacles: objects, connectorDistance})) return null;
+      const {nodes} = graph;
+      const near = point => nodes.filter(node => node.free && distance(node,point) <= connectorDistance &&
         this.segmentFree(point,node,radius,objects));
+      const starts = near(from);
+      if (!starts.length) return null;
       const ends = new Map();
       for (const point of validGoals) for (const node of near(point)) {
         const cost = distance(node,point);
@@ -714,7 +718,7 @@
       const previous = new Int32Array(nodes.length); previous.fill(-1);
       const heuristic = point => Math.min(...validGoals.map(goal => distance(point,goal)));
       const heap = new MinHeap();
-      for (const node of near(from)) {
+      for (const node of starts) {
         const travelled = distance(node,from); costs[node.id] = travelled;
         heap.push({id:node.id,travelled,cost:travelled+heuristic(node)});
       }
