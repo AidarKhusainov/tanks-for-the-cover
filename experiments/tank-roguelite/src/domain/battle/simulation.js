@@ -2,7 +2,8 @@
 
 const { ENEMIES, BATTLE, bossPlates } = require('../../content/vehicles.js');
 const { updatePlayer, entryLine } = require('./vehicles.js');
-const { fireWeapon, stepProjectiles } = require('./weapons.js');
+const { fireWeapon, stepProjectiles, applyDamage, weaponStats, canReachTarget } = require('./weapons.js');
+const { stepStatuses } = require('./status.js');
 const { stepEmplacements } = require('./emplacements.js');
 const { assignRoles } = require('./tactics.js');
 const { stepEnemy } = require('./targets.js');
@@ -11,9 +12,19 @@ const { stepMines } = require('./defenses.js');
 const { driveWithBarricades, recordBarricadeSlowdown } = require('./barricade-movement.js');
 const { callForSapper, resolveCalls, stepSapper, releaseSupport } = require('./sapper.js');
 
-function updateTimers(run, dt) {
+function coolWeapon(run, actor, dt, secondary = false) {
+  const key = secondary ? 'secondaryCooldown' : 'cooldown';
+  actor[key] = Math.max(0, (actor[key] || 0) - dt);
+  const gun = run.weapons[secondary ? actor.secondaryWeaponId : actor.weaponId];
+  if (actor[key] <= 1e-8 && gun?.charges === 0) gun.charges = weaponStats(run, actor, secondary).capacity;
+}
+
+function updateTimers(run, dt, geometry, emit) {
   run.world.time += dt;
-  for (const actor of [run.world.player, run.world.base, ...run.world.enemies, ...run.world.emplacements]) actor.cooldown = Math.max(0, (actor.cooldown || 0) - dt);
+  for (const actor of [run.world.player, run.world.base, ...run.world.enemies, ...run.world.emplacements]) {
+    coolWeapon(run, actor, dt);
+  }
+  if (run.world.player.secondaryWeaponId) coolWeapon(run, run.world.player, dt, true);
   for (const enemy of run.world.enemies) {
     if (!enemy.recentHits) continue;
     for (const [id, hit] of Object.entries(enemy.recentHits)) {
@@ -22,6 +33,7 @@ function updateTimers(run, dt) {
   }
   for (const effect of run.world.effects) effect.ttl -= dt;
   run.world.effects = run.world.effects.filter(effect => effect.ttl > 0);
+  stepStatuses(run, dt, geometry, (target, damage, source) => applyDamage(run, target, damage, source, geometry, emit));
 }
 
 function beginEntry(run, enemy, item, geometry, due) {
@@ -94,7 +106,11 @@ function announceRefill(w,emit) {
   item.readyAt=w.waveTime+2;
   if(item.readyAt+1e-8>=w.duration)return;
   const lanes=[...new Set(w.queue.filter(e=>e.pack===item.pack).map(e=>e.lane))];
-  w.refill={lanes,readyAt:item.readyAt};
+  const arrivals=Object.fromEntries(lanes.map(lane=>{
+    const first=w.queue.find(q=>q.pack===item.pack&&q.lane===lane);
+    return [lane,item.readyAt+(first.at-item.at)];
+  }));
+  w.refill={lanes,arrivals,readyAt:item.readyAt,pack:item.pack};
   emit('reserve-ready',{waveTime:w.waveTime,groupId:item.groupId,lane:item.lane,lanes,readyAt:item.readyAt});
 }
 
@@ -145,7 +161,18 @@ function spawnDue(run, geometry, emit) {
     const enemy = { id: item.id, kind: 'enemy', side: 'enemy', type: item.type, weaponType: item.weaponType || spec.weaponType, carrier: !!item.carrier, ...spot, r: spec.r, hp: spec.maxHp, maxHp: spec.maxHp, speed: spec.speed, alive: true, angle: heading, bodyAngle: heading, cooldown: .8, stuckTime: 0 };
     if (!beginEntry(run, enemy, item, geometry, due)) { pending.push(item); continue; }
     if(item.miniHp)Object.assign(enemy,{miniBoss:true,hp:item.miniHp,maxHp:item.miniHp});
-    if(item.refill)w.refill=null;
+    if(w.refill&&item.pack===w.refill.pack){
+      const pending=w.refill.lanes.filter(lane=>lane!==item.lane);
+      if(!pending.length)w.refill=null;
+      else{
+        w.refill.lanes=pending;
+        // The following gate uses the actual departure, including any delay.
+        for(const lane of pending){
+          const first=w.queue.find(q=>q.pack===item.pack&&q.lane===lane);
+          w.refill.arrivals[lane]=w.waveTime+(first.at-item.at);
+        }
+      }
+    }
     enemy.entryLane=item.lane;
     enemy.enteredAt=run.world.waveTime;
     enemy.groupId=item.groupId;
@@ -186,12 +213,35 @@ function finish(run) {
 
 function playerFire(run, input, geometry, emit) {
   const player = run.world.player;
-  if (player.alive && input.fire) fireWeapon(run, player, { x: player.x + Math.cos(player.angle), y: player.y + Math.sin(player.angle) }, geometry, emit);
+  if (!player.alive) return;
+  delete player.autoAngle;
+  const aim = { x: player.x + Math.cos(player.angle), y: player.y + Math.sin(player.angle) };
+  function fireBarrel(id, secondary) {
+    let target = input.fire ? aim : null;
+    if (!target && run.weapons[id]?.type === 'mg') {
+      const spec = weaponStats(run, player, secondary);
+      let closest = Infinity;
+      for (const enemy of run.world.enemies) {
+        if (!enemy.alive || enemy.hp <= 0 || enemy.kind !== 'enemy') continue;
+        const d = Math.hypot(enemy.x - player.x, enemy.y - player.y);
+        if (d <= closest && d <= spec.range + enemy.r && canReachTarget(run, player, enemy, geometry, spec)) {
+          closest = d;
+          target = enemy;
+        }
+      }
+    }
+    const angle = target ? Math.atan2(target.y - player.y, target.x - player.x) : player.angle;
+    if (secondary) player.secondaryAngle = angle;
+    else if (target && target !== aim) player.autoAngle = angle;
+    if (target) fireWeapon(run, player, target, geometry, emit, secondary);
+  }
+  fireBarrel(player.weaponId, false);
+  if (player.secondaryWeaponId && !run.world.bossDefeated) fireBarrel(player.secondaryWeaponId, true);
 }
 
 function stepDeployment(run, dt, input, geometry, emit) {
   if (run.paused || !(dt > 0) || !Number.isFinite(dt) || run.phase === 'result') return { outcome: null };
-  updateTimers(run, dt);
+  updateTimers(run, dt, geometry, emit);
   updatePlayer(run, dt, input, geometry, emit, { preparation: run.phase === 'prep' });
   if (run.phase === 'deployment') playerFire(run, input, geometry, emit);
   stepProjectiles(run, dt, geometry, emit);
@@ -202,18 +252,22 @@ function stepBattle(run, dt, input, geometry, emit) {
   if (run.paused || !(dt > 0) || !Number.isFinite(dt) || run.phase === 'result') return { outcome: null };
   if (run.phase !== 'battle') return stepDeployment(run, dt, input, geometry, emit);
   if (run.world.base.hp <= 0 || run.world.bossDefeated) return finish(run);
-  updateTimers(run, dt);
+  updateTimers(run, dt, geometry, emit);
   run.world.waveTime = (run.world.waveTime || 0) + dt;
+  if (run.world.bossDefeated) return finish(run);
   const previousPlayer=run.world.player.alive?{x:run.world.player.x,y:run.world.player.y}:null;
   updatePlayer(run, dt, input, geometry, emit);
   stepBossMines(run,previousPlayer,dt,geometry,emit);
-  playerFire(run, input, geometry, emit);
+  // Let the last shells land without a held trigger adding new ones forever.
+  if (run.world.queue.length || run.world.enemies.some(enemy => enemy.alive && enemy.hp > 0)) {
+    playerFire(run, input, geometry, emit);
+  }
   if (!run.world.bossDefeated) stepEmplacements(run, dt, geometry, emit);
   // New arrivals must move onto the board before they can be targeted.
   if (!run.world.bossDefeated) spawnDue(run, geometry, emit);
   assignRoles(run.world);
   for (const enemy of run.world.enemies.slice()) {
-    if (!enemy.alive || enemy.hp <= 0 || run.world.bossDefeated) continue;
+    if (!enemy.alive || enemy.hp <= 0 || run.world.bossDefeated || enemy.stun > 1e-8) continue;
     const previous = { x: enemy.x, y: enemy.y };
     if (enemy.entry && enemy.bossPhase !== 'pause') driveIn(run, enemy, dt, geometry, emit);
     else if (enemy.type === 'boss') stepBoss(run, enemy, dt, geometry, emit);

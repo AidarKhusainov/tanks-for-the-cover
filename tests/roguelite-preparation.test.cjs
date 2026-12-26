@@ -84,7 +84,7 @@ test('same-name swap shows both individual moves without hover and carries its u
   const cmd={type:'swap',weaponId:first,target:{kind:'base'}};
   for(const copy of [plain(renderObjectMenu(s.view(),'base',first)),previewText(s.preview(cmd),cmd,r)]){
     assert.match(copy,/Стартовый огнемёт.*на штаб/i);
-    assert.match(copy,/Трофейный огнемёт.*дальн.*на танк/i);
+    assert.match(copy,/Трофейный огнемёт.*улучшенный насос.*на танк/i);
   }
   apply(s,cmd);
   assert.equal(r.world.player.weaponId,trophy.id);
@@ -183,7 +183,7 @@ test('the fourth wave only breaches a surviving hull or a barricade built on it'
     const wreck=s.drainEvents().find(e=>e.type==='enemy-killed').wreck;
     assert.equal(r.wave,4);
     Object.assign(player,s.view().arena.playerStart);
-    assert.ok(s.action('upgrade',s.view().upgradeOffers[0]).ok);
+    assert.equal(r.upgradeChosen,true);assert.equal(r.xp,5);
     const north=view=>view.paths.find(p=>p.lane==='north');
     assert.equal(north(s.view()).targetId,wreck.id);
     const scrap={type:'scrap-wreck',wreckId:wreck.id};

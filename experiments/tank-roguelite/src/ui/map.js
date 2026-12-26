@@ -14,7 +14,7 @@ function objectsFor({run,arena,screen}){
   // Later buttons take pointer priority, just like the sprites on the canvas.
   const items=[...gates];
   if(run.phase==='prep'){
-    world.mines.forEach((m,i)=>items.push({...m,kind:'mine',label:`Мины №${i+1}, зарядов ${m.charges} из ${DEFENSES.mine.charges}`}));
+    world.mines.forEach((m,i)=>items.push({...m,kind:'mine',label:`Мины №${i+1}, зарядов ${m.charges} из ${m.maxCharges||DEFENSES.mine.charges}`}));
     for(const w of world.wrecks)items.push({...w,kind:'wreck',label:w.type==='heavy'?'Тяжёлый корпус':'Средний корпус',mark:'up'});
     for(const p of world.emplacements)items.push({...p,label:(p.kind==='point'?'Турель':'Баррикада')+status(p)});
   }
@@ -43,7 +43,7 @@ function targetMarkup(items,arena){
 }
 
 // Compare placements around the anchor. Fall back to the least overlap on tiny windows.
-function placeCard({x,y,r},area,card){
+function placeCard({x,y,r},area,card,avoid=[]){
   const w=card.width,h=card.height,gap=r+16;
   const clamp=(n,max)=>Math.max(0,Math.min(max,n));
   const options=[[x+gap,y-h/2],[x-gap-w,y-h/2],[x-w/2,y-gap-h],[x-w/2,y+gap]];
@@ -51,14 +51,15 @@ function placeCard({x,y,r},area,card){
   for(const [left,top] of options){
     const a=clamp(left,area.width-w),b=clamp(top,area.height-h);
     const distance=Math.hypot(x-clamp(x-a,w)-a,y-clamp(y-b,h)-b);
-    const cost=Math.max(0,gap-distance)*100+Math.hypot(left-a,top-b)+(left===x-w/2?20:0);
+    const overlap=avoid.reduce((sum,p)=>sum+Math.max(0,p.r+8-Math.hypot(p.x-a-clamp(p.x-a,w),p.y-b-clamp(p.y-b,h))),0);
+    const cost=Math.max(0,gap-distance)*100+overlap*10+Math.hypot(left-a,top-b)+(left===x-w/2?20:0);
     if(cost<score){score=cost;best={x:a,y:b};}
   }
   return best;
 }
-function anchorAt(el,x,y,r,{top=0,bottom=0}={}){
+function anchorAt(el,x,y,r,{top=0,bottom=0,avoid=[]}={}){
   const area=el.offsetParent,card={width:el.offsetWidth,height:el.offsetHeight};
-  const pos=placeCard({x,y:y-top,r}, {width:area.clientWidth,height:area.clientHeight-top-bottom},card);
+  const pos=placeCard({x,y:y-top,r}, {width:area.clientWidth,height:area.clientHeight-top-bottom},card,avoid.map(p=>({...p,y:p.y-top})));
   pos.y+=top;
   el.style.left=pos.x+'px';el.style.top=pos.y+'px';
   const dx=x-pos.x,dy=y-pos.y;

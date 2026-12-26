@@ -69,7 +69,7 @@ for (const type of ['flame', 'tesla']) {
     Object.assign(run.world.base, { x: 2, y: 8, weaponId: 'base-gun', skipCarriers: true });
     run.weapons['base-gun'] = { id: 'base-gun', type, upgrades: [] };
     const close = enemy({ id: 'close', x: 4, y: 8 });
-    const carrier = enemy({ id: 'carrier', carrier: true, x: 4.9, y: 8.6 });
+    const carrier = enemy({ id: 'carrier', carrier: true, x: 4.9, y: 8.8 });
     const safe = enemy({ id: 'safe', x: 2, y: 4.5 });
     run.world.enemies = [carrier, close, safe];
     stepEmplacements(run, .3, geometry, () => {});

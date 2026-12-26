@@ -1,6 +1,17 @@
 function createProfile() {return {version:2,vehicles:['tracks'],weapons:['cannon'],records:{},mastery:[]};}
+// Standard equipment is available even on profiles saved before it existed.
+function vehicleAvailable(profile,id) {
+  return id==='spider'||id==='hover'||profile.vehicles.includes(id);
+}
+function weaponAvailable(profile,type) {
+  return type==='mg'||profile.weapons.includes(type);
+}
+function canEquip(profile,vehicle,weaponType,secondaryWeaponType='mg') {
+  return vehicleAvailable(profile,vehicle)&&weaponAvailable(profile,weaponType)&&
+    (vehicle!=='spider'||weaponAvailable(profile,secondaryWeaponType));
+}
 function installation(run,event) {
-  if(event.mountId==='player'||event.mountId==='tank') return 'tank';
+  if(event.mountId==='player'||event.mountId==='tank'||event.mountId==='secondary') return 'tank';
   if(event.mountId==='base') return 'base';
   if(run.world.emplacements.some(p=>p.kind==='point'&&p.id===event.mountId) || /^point:|:point:/.test(event.mountId||'')) return 'point';
   return null;
@@ -27,7 +38,7 @@ function applyProfileEvents(profile,events,run) {
       const gun=run.weapons[event.weaponId];
       const place=installation(run,event);
       if(gun&&place&&event.weaponType===gun.type) {
-        if(gun.source?.runId===run.id) unlock('weapons',gun.type,'weapon');
+        if(gun.source?.runId===run.id&&!weaponAvailable(profile,gun.type)) unlock('weapons',gun.type,'weapon');
         if(!run.stats.weaponUsage) run.stats.weaponUsage={};
         const usage=run.stats.weaponUsage[gun.id]||(run.stats.weaponUsage[gun.id]=[]);
         if(!usage.includes(place)) usage.push(place);
@@ -48,4 +59,4 @@ function applyProfileEvents(profile,events,run) {
   }
   return {profile,events:changes};
 }
-module.exports={createProfile,applyProfileEvents};
+module.exports={createProfile,applyProfileEvents,canEquip,weaponAvailable,vehicleAvailable};

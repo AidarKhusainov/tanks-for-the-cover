@@ -43,6 +43,10 @@ test('held input clears on blur and menu controls do not move the tank', () => {
   assert.deepEqual(controls.getInput(),{x:0,y:-1,aimX:16,aimY:12,fire:true});
   win.emit('blur');assert.equal(controls.getInput().fire,false);assert.equal(controls.getInput().y,0);
   doc.emit('keydown',{code:'KeyD',target:{tagName:'SELECT'}});assert.equal(controls.getInput().x,0);
+  const task={tagName:'SUMMARY',dataset:{lesson:'goal'}};
+  doc.emit('keydown',{code:'KeyD',target:task});assert.equal(controls.getInput().x,1);
+  doc.emit('keyup',{code:'KeyD',target:task});assert.equal(controls.getInput().x,0);
+  doc.emit('keydown',{code:'Space',target:task});assert.equal(controls.getInput().fire,false);
   active=false;doc.emit('keydown',{code:'KeyW'});assert.equal(controls.getInput().y,0);
   doc.emit('keydown',{code:'Escape'});assert.equal(pauses,1);
   controls.destroy();active=true;doc.emit('keydown',{code:'KeyW'});assert.equal(controls.getInput().y,0);
@@ -131,6 +135,8 @@ test('defeat names the gate only when known, without duplicate titles or generic
   assert.match(visible(),/Ежи не задержали врагов/);
   Object.assign(view.result.breach,{lane:'west',x:4,y:7});
   assert.match(visible(),/из западных ворот/);
+  Object.assign(view.result.breach,{source:{weaponType:'cannon'},damage:14,hpBefore:4});
+  assert.match(visible(),/из западных ворот.*14.*4 HP/);
   assert.match(renderResult(view),/data-action="breach"/);
   Object.assign(view.result.breach,{source:{weaponType:'charge'},damage:90,hpBefore:74});
   assert.match(visible(),/Таран.*90.*74/);
@@ -142,7 +148,7 @@ test('hangar exposes every starting weapon, its lock and the chosen loadout',()=
   const {createHeadlessSession,fullyOpenProfile}=require('./roguelite-fixtures.cjs');
   const view=createHeadlessSession().view();
   const first=renderHangar(view,{});
-  assert.equal((first.match(/name="hangar-weapon"/g)||[]).length,3);
+  assert.equal((first.match(/name="hangar-weapon"/g)||[]).length,4);
   assert.match(first,/name="hangar-weapon" value="cannon" checked/);
   assert.match(first,/name="hangar-weapon" value="tesla" disabled/);
   const chosen=renderHangar({...view,profile:fullyOpenProfile()},{arenaId:'mill-crossing',vehicle:'wheels',weaponType:'tesla'});

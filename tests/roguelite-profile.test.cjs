@@ -46,7 +46,7 @@ test('blocked storage keeps session state and unknown data is never overwritten'
 });
 for(const [name,alter] of [
   ['unknown arena record',p=>{p.records['unknown:tracks:MM']={wave:2,won:false,kills:2,battleTime:20};}],
-  ['unknown chassis',p=>{p.vehicles.push('hover');}],
+  ['unknown chassis',p=>{p.vehicles.push('alien');}],
   ['unknown blueprint',p=>{p.weapons.push('laser');}],
   ['unknown mastery',p=>{p.mastery.push('foreign');}],
   ['out-of-range wave',p=>{p.records['fork:tracks:MM']={wave:16,won:false,kills:2,battleTime:20};}],

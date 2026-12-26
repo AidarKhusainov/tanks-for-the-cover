@@ -2,10 +2,11 @@
 const {icon,landscape}=require('./art.js');
 const {button,escape,scrapMark}=require('./dom.js');
 const {formatTime,armorHint,workshopModel,weaponLabel,gateLabel,barricadeReport}=require('./model.js');
+const {loadout}=require('./level.js');
 const {BATTLE}=require('../content/vehicles.js');
-const {ECONOMY,ARMOR}=require('../content/economy.js');
+const {ECONOMY,ARMOR,BLUEPRINTS}=require('../content/economy.js');
 const {renderChoices,attackSummary}=require('./choices.js');
-const {repairAmount}=require('./workshop.js');
+const {rescueRepair}=require('./workshop.js');
 const {renderOnboarding}=require('./onboarding.js');
 function controlHints({run,screen},help=false){
   if(help||screen)return '<span><kbd>Esc</kbd> Назад</span>';
@@ -29,6 +30,8 @@ function shell(){
         <div class="sr-only" data-hud="player"></div>
         <div class="respawn" hidden></div>
       </div>
+      <div class="experience" data-hud="experience" hidden></div>
+      <div data-hud="planning" class="planning" hidden></div>
       <div class="stat scrap">${icon('scrap')}<span>Лом</span><strong data-hud="scrap"></strong></div>
       <button class="square menu-key" type="button" data-action="pause-toggle" aria-label="Меню и пауза" title="Меню (Esc)">${icon('pause')}</button>
       <footer data-role="dock" aria-label="Управление волной"></footer>
@@ -43,17 +46,21 @@ function shell(){
 }
 function finalPreparation(view){
   const {run}=view,{base}=run.world,{structureDamage,tankDamage}=BATTLE.boss;
-  const lethal=base.hp<=structureDamage,amount=repairAmount(workshopModel(run));
+  const lethal=base.hp<=structureDamage,amount=rescueRepair(run,workshopModel(run));
   const options=[];
   function suggest(command,symbol,title){
     const result=view.quote(command);
-    if(!result.ok||result.state.world.base.hp<=structureDamage)return;
-    const after=Math.ceil(result.state.world.base.hp);
+    const shield=command.upgradeId==='base-shield';
+    if(!result.ok||(!shield&&result.state.world.base.hp<=structureDamage))return;
+    const after=shield?'Поглотит первый удар':'Итого '+Math.ceil(result.state.world.base.hp)+' HP';
     options.push(`<button type="button" class="quiet" data-action="defend" data-defense="${escape(JSON.stringify(command))}">
-      ${icon(symbol)}<span>${title}<small>Итого ${after} HP</small></span>${scrapMark(-result.cost)}</button>`);
+      ${icon(symbol)}<span>${title}<small>${after} · Останется ${result.state.scrap} лома</small></span>${scrapMark(-result.cost)}</button>`);
   }
   if(lethal&&amount)suggest({type:'repair',amount},'tool',`Ремонт +${amount} HP`);
   if(lethal&&!base.fortified)suggest({type:'fortify',pointId:'base'},'armor',`Броня +${ARMOR.base.hp} HP`);
+  if(lethal)for(const id of ['base-armor','base-shield']){
+    if(run.upgrades.includes(id))suggest({type:'install',pointId:'base',upgradeId:id},id==='base-armor'?'armor':'shield',BLUEPRINTS[id].title);
+  }
   const insufficient=!base.fortified&&run.scrap>=ARMOR.base.cost&&base.hp+ARMOR.base.hp<=structureDamage;
   const mine=run.world.mines.some(m=>m.charges>0);
   const canMine=!mine&&run.world.wrecks.some(w=>w.type==='medium'&&view.quote({type:'build',kind:'mine',wreckId:w.id}).ok);
@@ -61,6 +68,7 @@ function finalPreparation(view){
     'После удара останется '+Math.ceil(base.hp-structureDamage)+' HP.';
   return `<div class="final-prep${lethal?' danger':''}">
     <div>${icon('hq')} Штаб <b>${Math.ceil(base.hp)} HP</b></div>
+    ${base.upgrades?.includes('base-shield')?'<small>Готовый щит поглотит первый выстрел или таран. Расчёт ниже дан без щита.</small>':''}
     <strong>${outcome}</strong>
     ${options.join('')}
     ${insufficient?`<small>Броня +${ARMOR.base.hp} HP (таран останется смертельным)</small>`:''}
@@ -74,6 +82,8 @@ function receiptLine(r){
   const line=(symbol,title,value,kind='')=>`<div class="receipt-line ${kind}">${icon(symbol)}<span>${title}</span><b>${value}</b></div>`;
   const facts=[line('scrap','Получено лома','+'+r.scrap,'gain')];
   if(r.damage)facts.push(line('hq','Штаб','−'+Math.ceil(r.damage)+' HP','loss'));
+  if(r.spent)facts.push(line('scrap','Улучшения','−'+r.spent,'loss'));
+  if(r.autoRepair)facts.push(line('tool','Ремонтная бригада','+'+r.autoRepair+' HP','gain'));
   if(r.repair)facts.push(line('tool','Ремонт штаба',r.repair+' HP за лом'));
   if(r.healed>0)facts.push(line('tank',r.revived?'Танк вернулся':'Танк','+'+Math.ceil(r.healed)+' HP бесплатно','gain'));
   if(r.turrets)facts.push(line('point','Турели','−'+r.turrets,'loss'));
@@ -96,7 +106,7 @@ function undoLabel(entry){
   const builds={mine:'установку мин',point:'стройку турели',barricade:'стройку баррикады'};
   const names={repair:'ремонт штаба',fortify:'укрепление','skip-carriers':'настройку огня',
     'scrap-weapon':'разбор орудия','scrap-wreck':'разбор корпуса',dismantle:'демонтаж',
-    swap:'перенос орудия',build:builds[action.kind]};
+    install:'установку улучшения',unmount:'снятие орудия',swap:'перенос орудия',build:builds[action.kind]};
   return names[action.type];
 }
 function undoControl(view){
@@ -145,15 +155,17 @@ function dockContent(view,step,selectedWeapon,help,panel=''){
     return renderOnboarding(view);
   if(panel)return `<div class="decisions ${panel}">${renderChoices(view,panel)}</div>`;
   const final=run.wave===15?`<div class="risk ${run.world.base.hp<=BATTLE.boss.structureDamage?'lethal':''}">
-    <button type="button" class="risk-key" data-action="risk" aria-expanded="false" aria-controls="defense" title="Как защитить штаб от тарана">${icon('shield')}Таран −${BATTLE.boss.structureDamage} HP</button>
+    <button type="button" class="risk-key" data-action="risk" aria-expanded="false" aria-controls="defense" title="Как защитить штаб от тарана">${icon('shield')}${run.world.base.upgrades?.includes('base-shield')?'Без щита · ':''}Таран −${BATTLE.boss.structureDamage} HP</button>
     <div id="defense" hidden>${finalPreparation(view)}</div></div>`:'';
-  return final+undoControl(view)+waveKey(view,step);
+  const lesson=run.mode==='training'?renderOnboarding(view,false):'';
+  return lesson+final+undoControl(view)+waveKey(view,step);
 }
 function pausePanel(view){
   const training=view.run.mode==='training';
   return `<section class="pause-panel">
     <h2>${icon('pause')} Пауза</h2>
     <div class="mission">${escape(view.arena.name)}<span>${icon('flag')} Волна ${Math.min(view.run.wave,training?3:15)}/${training?3:15}</span></div>
+    ${loadout(view.run)}
     ${button('Продолжить','resume',{className:'primary large',symbol:'play'})}
     ${training?button('Вернуться к забегу','training-exit',{className:'large',symbol:'undo'}):button('Ангар','hangar',{className:'large',symbol:'hangar'})}
     <div class="menu-grid">
@@ -182,16 +194,20 @@ function helpPanel(view,guided){
       'До начала боя можно отменить действия мастерской. Танк тоже вернётся на прежнее место. Когда всё готово, нажмите <kbd>Enter</kbd>.')}
     ${topic('reserve','Трофеи и турели',
       'Дайте танку с золотой полосой на башне выехать из ворот. Подбейте его на месте будущей турели. В меню штаба или турели можно приказать орудию пропускать носителей трофеев.',
+      'Штаб и новые турели стреляют из штатного пулемёта. Трофейное орудие заменяет его, пока вы его не снимете.',
       'Откройте склад в штабе. Трофей попадёт туда, даже если корпус не уцелел.',
       'Поставьте орудие на танк, штаб или тяжёлый корпус. Первое орудие на штабе или турели устанавливается бесплатно. При выборе орудия белый пунктир показывает дальность огня. Зелёным отмечена зона автоогня штаба и турелей.')}
-    ${topic('up','Бонусы и ангар',
-      'Перед волнами 4, 8 и 12 выберите бесплатный бонус на этот забег. Для улучшения орудия выберите его на карте или на складе и нажмите «Применить». Бонус останется на орудии при переносе.',
+    ${topic('up','Опыт и улучшения',
+      'До финала уничтоженный танк даёт 5 опыта, мини-босс — 40. В обороне на время каждый танк даёт 1 опыт. Засчитываются и победы турелей, штаба и мин. Сапёр опыта не даёт.',
+      'При повышении уровня бой остановится. Улучшение машины или орудия сразу тратит лом. При переносе пушки её улучшения сохраняются.',
+      'Чертёж бесплатный. В подготовке выберите штаб или турель и оплатите установку. Новые баррикады и мины получают улучшения без доплаты.',
       'Попадите по врагу из трофейного орудия, чтобы открыть его в ангаре.')}
     ${topic('mine','Мины и баррикады',
       'Из среднего корпуса получатся мины или баррикада. Поверните секции ежей и проверьте проходы до покупки. За лом можно усилить броню штаба, турели и баррикады.',
       `С ${BATTLE.sapper.firstWave}-й волны враг может вызвать Сапёра, если на его пути два минных поля и в них суммарно хотя бы пять зарядов. Уничтожьте вызывающий танк до конца отсчёта. Второго вызова за волну не будет.`,
       `Жёлтый Сапёр не стреляет. За каждый снятый заряд он теряет ${BATTLE.sapper.cost} HP.`)}
     ${topic('tank','Как сражаться',
+      'Отпустите огонь, чтобы пулемёт сам бил по ближайшему видимому противнику. При ручном выстреле обе башни Паука бьют по прицелу. Бирюзовая дуга показывает перезарядку второго орудия.',
       'Круг у танка показывает перезарядку. Лёгкие танки обходят с фланга. Средние прикрывают тяжёлых. Тяжёлые объезжают препятствия или идут напролом.',
       'Оранжевая полоса показывает, куда рванёт тяжёлый танк с огнемётом. Уходите вбок, он не свернёт.',
       'В бою на время держитесь до конца отсчёта. Подкрепления идут по шесть танков. Награда за оборону — 6 лома и до трёх средних корпусов.')}

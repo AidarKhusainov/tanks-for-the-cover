@@ -8,7 +8,8 @@ const {handleEquipmentEvent}=require('../domain/run/equipment.js');
 const {handleEconomyEvent,settleWave}=require('../domain/run/settlement.js');
 const workshop=require('../domain/run/workshop.js');
 const {offerUpgrades,getUpgradeOffers,chooseUpgrade,weaponEffect}=require('../domain/run/upgrades.js');
-const {createProfile,applyProfileEvents}=require('../domain/profile.js');
+const {awardExperience,selectUpgrade}=require('../domain/run/experience.js');
+const {createProfile,applyProfileEvents,canEquip}=require('../domain/profile.js');
 const {createProfileStore}=require('../adapters/profile-store.js');
 const {createSimulation}=require('../adapters/tank-core.js');
 const {createJournal}=require('./journal.js');
@@ -60,7 +61,13 @@ function createSession({core,store=createProfileStore(null),seed=1,arenaId='fork
    publish('first-shot',{targetX:event.endX,targetY:event.endY,targetId:hit?.object.id??null,targetKind:hit?.kind??'empty'});
   }
   if(type==='point-destroyed')run.lastPointLoss={wave:run.wave,pointId:event.pointId,x:event.x,y:event.y};
-  const extra=[...handleEquipmentEvent(run,event).events,...handleEconomyEvent(run,event).events];
+  const equipment=handleEquipmentEvent(run,event),economy=handleEconomyEvent(run,event);
+  const extra=[...equipment.events,...economy.events];
+  if(type==='enemy-killed'&&economy.ok){
+   const before=run.level;
+   awardExperience(run,event);
+   if(run.level!==before)extra.push({type:'level-reached',level:run.level,xp:run.xp,choices:run.levelOffers.map(c=>c.id)});
+  }
   const before=JSON.stringify(session.profile);const applied=applyProfileEvents(session.profile,[event],run);session.profile=applied.profile;
   if(JSON.stringify(session.profile)!==before)store.save(session.profile);
   for(const item of [...extra,...(applied.events||[])])publish(item.type,item);
@@ -77,16 +84,17 @@ function createSession({core,store=createProfileStore(null),seed=1,arenaId='fork
  function begin(options={}){
   const mode=options.mode||(initialRun?'diagnostic':'run');
   const vehicle=options.vehicle||'tracks',weaponType=options.weaponType||'cannon';
-  if(mode==='run'&&(!session.profile.vehicles.includes(vehicle)||!session.profile.weapons.includes(weaponType)))return{ok:false,reason:'Сначала откройте эту сборку в забеге'};
-  const run=createRun({id:++serial,mode,seed:options.seed??seed,arenaId:options.arenaId||arenaId,vehicle,weaponType});
+  const secondaryWeaponType=options.secondaryWeaponType||'mg';
+  if(mode==='run'&&!canEquip(session.profile,vehicle,weaponType,secondaryWeaponType))return{ok:false,reason:'Сначала откройте эту сборку в забеге'};
+  const run=createRun({id:++serial,mode,seed:options.seed??seed,arenaId:options.arenaId||arenaId,vehicle,weaponType,secondaryWeaponType});
   run.world.enemies.push({id:`${run.id}:target`,kind:'target',side:'enemy',...ARENAS[run.arenaId].target,r:.45,hp:24,maxHp:24,alive:true});
   return openRun(run,weaponType);
  }
  function finish(outcome){
   const run=session.run;if(run.result)return;
-  run.phase='result';run.paused=false;run.history=[];run.world.queue=[];
+  run.phase='result';run.levelOffers=null;run.paused=false;run.history=[];run.world.queue=[];
   const trophy=Object.keys(run.stats.weaponUsage||{}).map(id=>run.weapons[id]).find(gun=>gun?.source);
-  const highlight=trophy?`Трофей ${trophy.type==='flame'?'«Огнемёт»':'«Тесла»'} попал по противнику с вашей установки.`:'Штаб защищала ваша машина. В следующем забеге можно попробовать другую позицию.';
+  const highlight=trophy?`Трофей ${trophy.type==='flame'?'«Огнемёт»':trophy.type==='cannon'?'«Пушка»':'«Тесла»'} попал по противнику с вашей установки.`:'Штаб защищала ваша машина. В следующем забеге можно попробовать другую позицию.';
   const loss=run.baseLoss;
   const lane=attackLanes.get(loss?.source?.mountId)??null;
   const gateName={west:'западных',east:'восточных',north:'северных'};
@@ -120,7 +128,7 @@ function createSession({core,store=createProfileStore(null),seed=1,arenaId='fork
   const result=settleWave(run,outcome);if(!result.ok)return;
   for(const event of result.events)publish(event.type,event);
   if(outcome==='won'){finish('won');return;}
-  run.wave++;run.phase='prep';run.history=[];run.world.effects=[];run.world.projectiles=[];
+  run.wave++;run.phase='prep';run.history=[];run.world.napalm=[];run.world.effects=[];run.world.projectiles=[];
   if(dead){const spot=session.simulation.geometry.returnPosition(run);if(spot){Object.assign(run.world.player,spot,{alive:true,hp:run.world.player.maxHp,respawn:0});publish('player-return',{reason:'wave-transition'});}}
   else run.world.player.hp=run.world.player.maxHp;
   const settlement=result.events.find(e=>e.type==='wave-settled');
@@ -128,8 +136,8 @@ function createSession({core,store=createProfileStore(null),seed=1,arenaId='fork
    const {world}=run;
    const lost=opening.sites.filter(site=>!world.emplacements.some(p=>p.id===site.id));
    receipts.set(run,{
-    wave:settlement.wave,scrap:run.scrap-opening.scrap,payout:settlement.scrap,repair:settlement.repair,
-    damage:opening.base-world.base.hp,healed:world.player.hp-playerHp,revived:dead&&world.player.alive,
+    wave:settlement.wave,scrap:run.scrap-opening.scrap+opening.spent,spent:opening.spent,payout:settlement.scrap,repair:settlement.repair,
+    damage:opening.base-world.base.hp+(settlement.autoRepair||0),autoRepair:settlement.autoRepair||0,healed:world.player.hp-playerHp,revived:dead&&world.player.alive,
     deaths:run.stats.deaths-opening.deaths,kills:run.stats.kills-opening.kills,
     guns:settlement.recovered.map(id=>{
      const gun=run.weapons[id];
@@ -141,7 +149,7 @@ function createSession({core,store=createProfileStore(null),seed=1,arenaId='fork
    });
    opening=null;
   }
-  run.upgradeOffers=[];run.upgradeChosen=!UPGRADES.includes(run.wave);
+  run.upgradeOffers=[];run.upgradeChosen=run.mode!=='diagnostic'||!UPGRADES.includes(run.wave);
   if(run.mode==='training'){
    run.upgradeChosen=true;
    if(trainingStep===1)run.trainingStageCleared=true;
@@ -153,6 +161,17 @@ function createSession({core,store=createProfileStore(null),seed=1,arenaId='fork
  }
  session.action=(type,payload={})=>{
   const run=session.run;
+  if(type==='level-upgrade'){
+   const result=selectUpgrade(run,payload);
+   if(result.ok){
+    const {level,id,weaponId,cost}=result.card;
+    if(opening)opening.spent+=cost;
+    else if(receipts.has(run))receipts.get(run).spent+=cost;
+    publish('level-upgrade',{level,id,weaponId,cost});
+   }
+   return result;
+  }
+  if(run.levelOffers)return {ok:false,reason:'Выберите улучшение'};
   if(type==='pause'||type==='resume'){run.paused=type==='pause';publish(run.paused?'pause':'resume');return{ok:true};}
   if(type==='hangar'){if(!screen)pausedBeforeHangar=run.paused;screen='hangar';run.paused=true;return{ok:true};}
   if(type==='close-hangar'){screen=null;run.paused=pausedBeforeHangar;return{ok:true};}
@@ -163,7 +182,10 @@ function createSession({core,store=createProfileStore(null),seed=1,arenaId='fork
   if(type==='retry'){
    if(run.phase!=='result')return{ok:false,reason:'Дождитесь результата забега'};
    const settings={seed:run.seed,arenaId:run.arenaId,vehicle:payload.vehicle||run.vehicle,weaponType:payload.weaponType||run.weapons[run.world.player.weaponId].type};
-   if(!session.profile.weapons.includes(settings.weaponType))settings.weaponType='cannon';
+   settings.secondaryWeaponType=run.weapons[run.world.player.secondaryWeaponId]?.type||'mg';
+   const available=type=>type==='mg'||session.profile.weapons.includes(type);
+   if(!available(settings.weaponType))settings.weaponType='cannon';
+   if(!available(settings.secondaryWeaponType))settings.secondaryWeaponType='mg';
    publish('retry',{vehicle:settings.vehicle});return begin(settings);
   }
   if(type==='training'){
@@ -183,7 +205,7 @@ function createSession({core,store=createProfileStore(null),seed=1,arenaId='fork
   }
   if(type==='start-wave'){
    const allowed=launchStatus(run);if(!allowed.ok)return allowed;
-   opening={scrap:run.scrap,base:run.world.base.hp,kills:run.stats.kills,deaths:run.stats.deaths,
+   opening={scrap:run.scrap,spent:0,base:run.world.base.hp,kills:run.stats.kills,deaths:run.stats.deaths,
     sites:run.world.emplacements.map(({id,kind,weaponId})=>({id,kind,weaponId})),
     barricade:run.world.emplacements.some(p=>p.kind==='barricade'&&p.hp>0&&Array.isArray(p.sections)),
     fields:run.world.mines.length,free:run.freeConnections,atGate:0};
@@ -192,6 +214,9 @@ function createSession({core,store=createProfileStore(null),seed=1,arenaId='fork
    }
    const plan=planWave(run);
    refreshPaths(run,plan,followingAttack(run));
+   run.world.napalm=[];
+   run.world.player.secondaryCooldown=0;
+   for(const weapon of Object.values(run.weapons))delete weapon.charges;
    run.world.duration=plan.duration;run.world.refill=null;run.world.bossMines=[];
    run.world.queue=plan.queue.map(e=>({...e}));run.world.waveTime=0;run.world.sapperCalls=[];run.world.enemies=run.world.enemies.filter(e=>e.kind!=='target');run.waveDamage=0;run.phase='battle';run.history=[];
    run.world.barricadeSlow={enemyIds:[],seconds:0};
@@ -199,10 +224,10 @@ function createSession({core,store=createProfileStore(null),seed=1,arenaId='fork
   }
   if(type==='workshop'){
    const before=payload.command.type==='dismantle'?run.world.emplacements.find(p=>p.id===payload.command.pointId&&p.kind==='point'):null;
-   const result=workshop.command(run,payload.command,session.simulation.geometry);if(result.ok){session.run=result.state;for(const e of result.events||[])publish(e.type,e);if(before)publish('point-dismantled',{pointId:before.id,x:before.x,y:before.y});pathKey='';}return result;
+   const result=workshop.command(run,payload.command,session.simulation.geometry);if(result.ok){if(receipts.has(run))receipts.set(result.state,receipts.get(run));session.run=result.state;for(const e of result.events||[])publish(e.type,e);if(before)publish('point-dismantled',{pointId:before.id,x:before.x,y:before.y});pathKey='';}return result;
   }
   if(type==='undo'){
-   const result=workshop.undo(run);if(result.ok){session.run=result.state;publish('preparation-undone');pathKey='';}return result;
+   const result=workshop.undo(run);if(result.ok){if(receipts.has(run))receipts.set(result.state,receipts.get(run));session.run=result.state;publish('preparation-undone');pathKey='';}return result;
   }
   if(type==='upgrade'){
    if(run.phase!=='prep'||run.paused)return{ok:false,reason:'Модернизация доступна в подготовке'};
@@ -275,14 +300,17 @@ function createSession({core,store=createProfileStore(null),seed=1,arenaId='fork
  function sectors(run,stationary=false,weaponId){
   const geometry=session.simulation.geometry;
   const rays=weaponId?360:48;
-  return[...(stationary?[]:[run.world.player]),run.world.base,...run.world.emplacements].filter(mount=>mount.hp>0&&mount.weaponId&&(!weaponId||mount.weaponId===weaponId)).map(mount=>{
+  const player=run.world.player,mobile=[player];
+  if(player.secondaryWeaponId)mobile.push({...player,id:'secondary',weaponId:player.secondaryWeaponId});
+  return[...(stationary?[]:mobile),run.world.base,...run.world.emplacements].filter(mount=>mount.hp>0&&(mount.builtin||mount.weaponId)&&(!weaponId||mount.weaponId===weaponId)).map(mount=>{
    const spec=weaponStats(run,mount),points=[];
-   for(let i=0;i<rays;i++){const angle=i*2*Math.PI/rays;const end={x:mount.x+Math.cos(angle)*spec.range,y:mount.y+Math.sin(angle)*spec.range};const hit=geometry.raycast(run,mount,end,{excludeIds:[mount.id]});const t=hit?hit.t:1;points.push({x:mount.x+(end.x-mount.x)*t,y:mount.y+(end.y-mount.y)*t});}
+   const excludeIds=[mount.id==='secondary'?player.id:mount.id];
+   for(let i=0;i<rays;i++){const angle=i*2*Math.PI/rays;const end={x:mount.x+Math.cos(angle)*spec.range,y:mount.y+Math.sin(angle)*spec.range};const hit=geometry.raycast(run,mount,end,{excludeIds});const t=hit?hit.t:1;points.push({x:mount.x+(end.x-mount.x)*t,y:mount.y+(end.y-mount.y)*t});}
    return{id:mount.id,x:mount.x,y:mount.y,range:spec.range,points};
   });
  }
  function refreshPaths(run,attack,futureAttack){
-  const key=JSON.stringify([run.id,run.seed,run.wave,run.choices,!!attack,run.world.wrecks.map(w=>[w.id,w.x,w.y,w.r,w.hp]),run.world.emplacements.map(p=>[p.id,p.x,p.y,p.r,p.hp,p.sections])]);
+  const key=JSON.stringify([run.id,run.seed,run.wave,run.choices,!!attack,run.world.wrecks.map(w=>[w.id,w.x,w.y,w.r,w.hp]),run.world.emplacements.map(p=>[p.id,p.x,p.y,p.r,p.hp,p.sections,p.upgrades,p.weaponId,run.weapons[p.weaponId]?.upgrades])]);
   if(key!==pathKey){
    cachedPaths=attack?session.simulation.geometry.previewPaths(run,attack):[];
    cachedFuturePaths=futureAttack?session.simulation.geometry.previewPaths(run,futureAttack):[];
@@ -296,9 +324,10 @@ function createSession({core,store=createProfileStore(null),seed=1,arenaId='fork
   const player=run.world.player;
   const aim=player.alive&&!screen&&!run.paused&&['deployment','battle'].includes(run.phase)
    ?aimPreview(run,player,session.simulation.geometry):null;
+  const secondaryAim=aim&&player.secondaryWeaponId?aimPreview(run,player,session.simulation.geometry,true):null;
   const chosenUpgrade=run.chosenUpgrade?.wave===run.wave?run.chosenUpgrade:null;
   const {raycast,positionFree}=session.simulation.geometry;
-  return{run,aim,chosenUpgrade,trialGeometry:{raycast,positionFree},launch:launchStatus(run),receipt:run.phase==='prep'?receipts.get(run):null,
+  return{run,aim,secondaryAim,chosenUpgrade,trialGeometry:{raycast,positionFree},launch:launchStatus(run),receipt:run.phase==='prep'?receipts.get(run):null,
    quote:action=>workshop.command(run,action,session.simulation.geometry,{preview:true}),arena:ARENAS[run.arenaId],arenas:Object.values(ARENAS),profile:session.profile,profileStatus:store.status,attack,futureAttack,futurePaths:cachedFuturePaths,paths:cachedPaths,sectors:run.phase==='prep'||futureAttack?sectors(run,true):[],scoutChoices:[],upgradeOffers:getUpgradeOffers(run),result:run.result,notice,screen,sessionId,
    tutorial:run.mode==='training'?{step:trainingStep,title:run.trainingComplete?'Тренировка завершена':trainingStep===1?'Эпизод 1: движение и защита штаба':'Эпизод 2: выберите место корпуса',text:run.trainingComplete?'Три учебные волны отбиты. Награды и потери останутся в тренировке.':trainingStep===1?(run.trainingStageCleared?'Первая атака отбита. Переходите к выбору места для трофея.':'Выезжайте из ниши и защитите штаб от настоящей колонны. Противники двигаются и стреляют.'):(run.wave===2?'С востока идут лёгкий, средний и тяж с огнемётом. Замыкает колонну ещё один лёгкий танк. Подбейте тяжа за воротами, чтобы сохранить корпус.':'По желанию установите трофей на тяжёлый корпус, штаб или танк. Можно начать бой и без обмена.'),canStart:['deployment','prep'].includes(run.phase)&&!run.trainingComplete&&!(trainingStep===1&&run.trainingStageCleared),canContinue:trainingStep===1&&!!run.trainingStageCleared,complete:!!run.trainingComplete}:run.phase==='deployment'?{step:0,title:'Первый выезд',text:'WASD — движение. Мышь — прицел. ЛКМ или пробел — огонь. Спокойно попробуйте управление и начните волну.',canContinue:false}:null};
  };

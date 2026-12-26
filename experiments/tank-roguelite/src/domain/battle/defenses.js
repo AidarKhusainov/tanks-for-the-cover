@@ -13,6 +13,10 @@ function segmentDistance(from, to, target) {
   return Math.hypot(from.x + dx * t - target.x, from.y + dy * t - target.y);
 }
 
+function isMineHidden(mine) {
+  return !!mine.upgrades?.includes('mine-camo') && mine.charges*3>(mine.maxCharges??3);
+}
+
 function canStopBoss(mine, boss) {
   return mine.charges>0 && mine.stoppedBossId!==boss.id && !mine.occupants?.includes(boss.id);
 }
@@ -44,4 +48,4 @@ function stepMines(run, actor, previous, geometry, emit) {
   return interrupt;
 }
 
-module.exports = { stepMines, segmentDistance, mineReach, canStopBoss };
+module.exports = { stepMines, segmentDistance, mineReach, canStopBoss, isMineHidden };

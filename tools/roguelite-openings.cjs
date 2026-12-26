@@ -31,6 +31,11 @@ function runOpening({arenaId, seed, vehicle, weaponType}) {
   const keys = Object.fromEntries(['', 'W', 'A', 'S', 'D', 'WA', 'WD', 'SA', 'SD'].map(k => [k, movement(new Set(k ? [...k].map(ch=>'Key'+ch) : []))]));
   function step(key = '', target, fire = false, dt = .1) {
     session.step(dt, {...(typeof key==='string'?keys[key]:key), aimX: target?.x, aimY: target?.y, fire});
+    while (session.run.levelOffers) {
+      const choices = session.run.levelOffers.filter(c => c.cost <= session.run.scrap);
+      const card = choices.find(c => c.weaponId === starter) || choices.find(c => !c.cost) || choices[0];
+      action('level-upgrade', card);
+    }
     for (const e of session.drainEvents()) {
       if (e.type === 'trophy-secured') report.trophies++;
       if (e.type === 'weapon-hit' && e.targetId === 'player') report.waves.at(-1).minHp -= e.damage;
@@ -75,7 +80,7 @@ function runOpening({arenaId, seed, vehicle, weaponType}) {
         if (wreck !== hull) action('workshop', {command: {type: 'scrap-wreck', wreckId: wreck.id}});
       }
       if (wave === 2) {
-        travel({id:'east',x:flame?gate.x+.8:gate.x,y:gate.y-(flame?1.5:cannon?6:4)});
+        travel({id:'east',x:flame?gate.x+.8:gate.x,y:gate.y-(flame?(vehicle==='wheels'?2:1.5):cannon?6:4)});
       } else {
         if (!gun) throw new Error('Second-wave trophy missing');
         action('workshop', {command: hull ?
@@ -102,7 +107,11 @@ function runOpening({arenaId, seed, vehicle, weaponType}) {
     report.waves.push(row);
     action('start-wave');
     for (let tick = 0; tick < 450 && session.run.phase === 'battle' && !session.run.stats.deaths; tick++) {
-      const target = world().enemies[0];
+      let target = world().enemies[0];
+      // Once the screen is burning to death, turn to the carrier before it can aim.
+      if (flame && wave === 2 && target?.burn && target.hp <= target.maxHp * .1 * target.burn.ticks) {
+        target = world().enemies.find(e => e.carrier) || target;
+      }
       if(wave===3 && [...world().queue,...world().enemies].some(e=>(e.entryLane || e.lane)==='north')){
         const north=world().enemies.find(e=>e.entryLane==='north');
         // The slow Tesla cannot afford a wasted pulse while the
@@ -141,9 +150,9 @@ function runOpening({arenaId, seed, vehicle, weaponType}) {
         } else if (target?.carrier && flame) {
           // Circle the slow turret after the screen dies. Delay the last
           // pulse until a chassis can survive, even after an early flank.
-          fire = target.hp > 13 || !geometry.inGate(target.x,target.y);
+          fire = target.hp > 10 + (target.burn?.ticks || 0) * target.maxHp * .1 || !geometry.inGate(target.x,target.y);
           if (!target.entry) {
-            const p=player(), sign=west?-1:1;
+            const p=player(), sign=(west?-1:1)*(vehicle==='wheels'?-1:1);
             const angle=Math.atan2(p.y-target.y,p.x-target.x);
             const correction=2-Math.hypot(p.y-target.y,p.x-target.x);
             const dx=-Math.sin(angle)*sign+correction*Math.cos(angle);
@@ -152,7 +161,7 @@ function runOpening({arenaId, seed, vehicle, weaponType}) {
           }
         }
       }
-      step((cannon && (wave===2 || arenaId==='courtyard')) || (wave===2 && !target?.carrier) ? avoid(keys[key]) : key, target || gate, fire);
+      step((cannon && (wave===2 || arenaId==='courtyard')) || (wave===2 && (!target?.carrier || flame && vehicle==='wheels')) ? avoid(keys[key]) : key, target || gate, fire);
     }
     row.cleared = session.run.phase === 'prep' && session.run.wave === wave + 1;
     row.baseHp = world().base.hp;

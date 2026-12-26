@@ -68,7 +68,7 @@ test('trial projectiles and instant weapons use their own timing, upgrades and f
   assert.equal(shot(.6,{rest:.5}).damage,24);
   gun.upgrades=[];
   assert.ok(Math.abs(shot(.6,{entry:{...entry,type:'boss'}}).damage-2.4)<1e-8);
-  for(const [type,damage] of [['tesla',32],['flame',13]]){
+  for(const [type,damage] of [['tesla',20],['flame',10]]){
     gun.type=type;
     assert.equal(shot(.05).damage,damage);
     assert.ok(shot(.05).scene.world.effects.some(f=>f.kind===type));

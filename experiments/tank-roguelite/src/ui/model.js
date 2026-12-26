@@ -1,15 +1,14 @@
 'use strict';
-const {BATTLE}=require('../content/vehicles.js');
+const {BATTLE,VEHICLES}=require('../content/vehicles.js');
 function armorHint(){
   const {frontPlateHp,plateHp,frontalDamage,sideDamage}=BATTLE.boss;
   const percent=ratio=>Math.round((1-ratio)*100)+'%';
   return `Лобовая пластина (${frontPlateHp} HP) поглощает ${percent(frontalDamage)} урона, бортовые (по ${plateHp} HP) — ${percent(sideDamage)}. Корма и места без пластин получают полный урон.`;
 }
-const WEAPON_LABELS={cannon:'Пушка',flame:'Огнемёт',tesla:'Тесла'};
-const VEHICLE_LABELS={tracks:'Гусеницы',wheels:'Колёса'};
+const WEAPON_LABELS={cannon:'Пушка',mg:'Пулемёт',flame:'Огнемёт',tesla:'Тесла'};
 const DIRECTIONS={west:'запад',east:'восток',north:'север',south:'юг'};
 function weaponLabel(type){return WEAPON_LABELS[type]||type;}
-function vehicleLabel(type){return VEHICLE_LABELS[type]||type;}
+function vehicleLabel(type){return VEHICLES[type]?.label||type;}
 function directionLabel(direction){return DIRECTIONS[direction]||direction||'подход';}
 function gateLabel(lane){
   return {west:'Западные ворота',east:'Восточные ворота',north:'Северные ворота',south:'Южные ворота'}[lane]||'Ворота';
@@ -22,11 +21,17 @@ function barricadeReport({enemies,seconds}){
   return `Ежи замедлили ${enemies} ${word}. Всего ${seconds.toFixed(1).replace('.',',')} с.`;
 }
 function healthSegments(base,available=0){const max=base?.maxHp||170,current=Math.max(0,Math.min(max,base?.hp||0)),repair=Math.max(0,Math.min(max-current,available));return {current,repair,lost:max-current-repair,max,repairMax:current+repair};}
-function locationLabel(location){if(location.kind==='tank')return 'Танк';if(location.kind==='base')return 'Штаб';if(location.kind==='point')return 'Турель';return 'Склад';}
+function locationLabel(location){if(location.kind==='tank')return 'Танк';if(location.kind==='secondary')return 'Паук, второе орудие';if(location.kind==='base')return 'Штаб';if(location.kind==='point')return 'Турель';return 'Склад';}
 function workshopModel(run){
   const weapons=Object.values(run.weapons||{}),world=run.world;
   const reserve=weapons.filter(weapon=>weapon.location.kind==='reserve'&&!run.pendingWeapons?.includes(weapon.id));
-  const mounts=[{kind:'tank',id:'player',title:'Танк',weapon:weapons.find(w=>w.location.kind==='tank')},{kind:'base',id:'base',title:'Штаб',weapon:weapons.find(w=>w.location.kind==='base')},...world.emplacements.filter(p=>p.kind==='point').map((p,index)=>({kind:'point',id:p.id,title:`Турель ${index+1}`,weapon:weapons.find(w=>w.id===p.weaponId),object:p}))];
+  const twin=world.player.secondaryWeaponId;
+  const mounts=[
+    {kind:'tank',id:'player',title:twin?'Паук, первое орудие':'Танк',weapon:weapons.find(w=>w.location.kind==='tank')},
+    ...(twin?[{kind:'secondary',id:'secondary',title:'Паук, второе орудие',weapon:weapons.find(w=>w.location.kind==='secondary'),object:world.player}]:[]),
+    {kind:'base',id:'base',title:'Штаб',weapon:weapons.find(w=>w.location.kind==='base')},
+    ...world.emplacements.filter(p=>p.kind==='point').map((p,index)=>({kind:'point',id:p.id,title:`Турель ${index+1}`,weapon:weapons.find(w=>w.id===p.weaponId),object:p}))
+  ];
   return {mounts,reserve,overflow:Math.max(0,reserve.length-2),weapons,wrecks:world.wrecks.map(w=>({...w,actions:w.type==='heavy'?['point','scrap-wreck']:['barricade','mine','scrap-wreck']})),health:healthSegments(world.base,run.repairAvailable),scrap:run.scrap,freeConnections:run.freeConnections};
 }
 function preferredWeapon(run){
@@ -82,7 +87,7 @@ const REASONS={
  'reserve-overflow':'Склад переполнен. Установите или разберите лишнее орудие.',
  'upgrade-choice-required':'Сначала выберите улучшение.',
  'upgrade-already-chosen':'Вы уже выбрали улучшение для этой волны.',
- 'upgrade-not-offered':'Выберите один из двух вариантов.',
+ 'upgrade-not-offered':'Выберите один из предложенных вариантов.',
  'upgrade-already-owned':'Это улучшение уже установлено.'
 };
 function reasonLabel(reason){return REASONS[reason]||reason||'Действие недоступно.';}

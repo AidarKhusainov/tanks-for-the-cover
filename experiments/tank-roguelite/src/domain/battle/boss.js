@@ -4,6 +4,7 @@ const { BATTLE, ENEMIES } = require('../../content/vehicles.js');
 const { DEFENSES } = require('../../content/economy.js');
 const { applyDamage, fireWeapon, weaponStats, canReachTarget } = require('./weapons.js');
 const { angleDifference } = require('./vehicles.js');
+const { driveWithBarricades } = require('./barricade-movement.js');
 const { baseAim, decisiveShot, decisiveHit, threateningPoint, blockingObject } = require('./targets.js');
 const { observe, visibleMines } = require('./tactics.js');
 const { stepMines, segmentDistance, mineReach, canStopBoss } = require('./defenses.js');
@@ -279,10 +280,12 @@ function steer(run,boss,dt,geometry,emit) {
   const end=boss.waypoint;
   if (!turn(boss,'bodyAngle',bearing(boss,end)+(reverse?Math.PI:0),spec.turnRate*dt)) return;
   const d=distance(boss,end);
-  const travel=Math.min(d,vehicle.speed*(1+.15*(boss.stage-1))*dt);
-  const result=drive(run,boss,point(boss,bearing(boss,end),travel),dt,geometry,emit,reverse);
+  const budget=vehicle.speed*(1+.15*(boss.stage-1))*dt;
+  const destination=point(boss,bearing(boss,end),Math.min(d,budget));
+  const result=driveWithBarricades(run,boss,destination,budget,dt,
+    to=>drive(run,boss,to,dt,geometry,emit,reverse));
   if (result.interrupted) { boss.waypoint=null; return; }
-  if (travel===d || result.hit) {
+  if (distance(boss,end)<1e-8 || result.hit) {
     boss.waypoint=null;
     boss.bossPhase='move';
     if (result.hit) boss.stopReason=result.hit.kind;

@@ -63,8 +63,8 @@ test('installed upgrades affect displayed range and swapping remains possible wi
   const html=renderGunline(s.view(),null,true);
   assert.match(html,/Огнемёт/);
   assert.match(html,/<details>[^]*Огнемёт из волны 2/);
-  assert.match(html,/data-trial-fire[^>]*Урон 13\. Дальность 4,75 клетки\. Перезарядка 0,28 с/);
-  assert.match(html,/20,8 урона/);
+  assert.match(html,/data-trial-fire[^>]*Урон 10\. Дальность 4,75 клетки\. Перезарядка 0,28 с/);
+  assert.match(html,/16 урона/);
   assert.match(html,/data-branch="equipment"/);
   player.weaponId=null;
   const empty=renderGunline(s.view(),null,true);

@@ -2,7 +2,9 @@
 
 const VEHICLES = {
   tracks: { id: 'tracks', label: 'Гусеницы', maxHp: 90, r: .45, speed: { road: 3.8, rough: 3.25 }, acceleration: 9, turretTurnRate: 3.2 },
-  wheels: { id: 'wheels', label: 'Колёса', maxHp: 60, r: .45, speed: { road: 5.2, rough: 2.25 }, acceleration: 11, turretTurnRate: 3.2 }
+  wheels: { id: 'wheels', label: 'Колёса', maxHp: 60, r: .45, speed: { road: 5.2, rough: 2.25 }, acceleration: 11, turretTurnRate: 3.2 },
+  spider: { id: 'spider', label: 'Паук', maxHp: 60, r: .45, speed: { road: 3.1, rough: 3.1 }, acceleration: 8, turretTurnRate: 2.2 },
+  hover: { id: 'hover', label: 'Воздушная подушка', maxHp: 58, r: .45, speed: { road: 4.6, rough: 4.6 }, acceleration: 9, braking: 7.2, turretTurnRate: 3.2 }
 };
 
 const ENEMIES = {

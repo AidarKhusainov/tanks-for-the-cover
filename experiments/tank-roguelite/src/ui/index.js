@@ -1,4 +1,6 @@
 'use strict';
+const {levelPanel,battleStatus}=require('./level.js');
+const {weaponAvailable}=require('../domain/profile.js');
 const {createInput}=require('./input.js');
 const {ARENAS}=require('../content/arenas.js');
 const {button,escape,scrapMark}=require('./dom.js');
@@ -25,6 +27,7 @@ function createUI({root,onAction,onPreview,storage}){
   const hud={};for(const element of root.querySelectorAll('[data-hud]'))hud[element.dataset.hud]=element;
   let view,phaseKey='',dockKey='',sheetKey='',selectedWeapon='',sheetKind='';
   let hangarSelection={},retryVehicle=null,help=false,resumeAfterHelp=false;
+  let levelReadyAt=0,levelPress=null;
   let expires=0,lastNotice='',destroyed=false,lastChange=null;
   const navigation=preparationNavigation();
   const input=createInput({canvas,arena:()=>view?.arena||ARENAS.fork,
@@ -46,13 +49,18 @@ function createUI({root,onAction,onPreview,storage}){
     if(back)back.focus();else focusBoard();
   }
   function togglePause(key){
-    if(!view)return;
+    if(!view||view.run.levelOffers)return;
     if(showingBreach){showingBreach=false;render(view);return;}
     if(showReceipt){receipt(false);return;}
     if(key==='Escape'&&get('.risk-key[aria-expanded=true]')){toggleRisk(false);return;}
     if(key==='Escape'&&confirmUndo){undoHint(false);return;}
     const details=dock.querySelector('details[open]');
-    if(details&&key==='Escape'&&!field.id){details.open=false;details.querySelector('summary').focus();return;}
+    if(details&&key==='Escape'&&!field.id){
+      details.open=false;
+      if(details.closest('.lesson-goal'))focusBoard();
+      else details.querySelector('summary').focus();
+      return;
+    }
     if(help){toggleHelp();return;}
     if(field.id){if(key==='Escape'){field.back();return;}field.close();}
     if(view.screen==='hangar'){act('close-hangar');return;}
@@ -74,7 +82,9 @@ function createUI({root,onAction,onPreview,storage}){
     const run=view.run;
     if(type==='hangar'){
       const weapon=run.weapons[run.world.player.weaponId]?.type;
-      hangarSelection={arenaId:run.arenaId,vehicle:run.vehicle,weaponType:view.profile.weapons.includes(weapon)?weapon:'cannon'};
+      const second=run.weapons[run.world.player.secondaryWeaponId]?.type;
+      hangarSelection={arenaId:run.arenaId,vehicle:run.vehicle,weaponType:weaponAvailable(view.profile,weapon)?weapon:'cannon',
+        secondaryWeaponType:weaponAvailable(view.profile,second)?second:'mg'};
     }
     if(type==='start-run')payload=hangarSelection;
     if(type==='retry')payload={vehicle:retryVehicle||resultModel(view).retryVehicle};
@@ -91,11 +101,11 @@ function createUI({root,onAction,onPreview,storage}){
       announce(`Отменено — ${undoLabel(previous)}.${bonus}`,state.scrap-scrap);
     }
     if(type==='workshop'){
-      const changes={repair:'Штаб отремонтирован',swap:'Орудие установлено',build:'Оборона построена',dismantle:'Демонтировано',
+      const changes={install:'Улучшение установлено',unmount:'Штатный пулемёт возвращён',repair:'Штаб отремонтирован',swap:'Орудие установлено',build:'Оборона построена',dismantle:'Демонтировано',
         fortify:'Броня усилена','skip-carriers':payload.command.enabled?'Орудие пропускает носителей':'Орудие снова стреляет по всем'};
       const mount=command.type==='swap'?command.target.kind:command.kind;
-      const where={tank:'на танке',base:'в штабе',point:'на турели'}[mount];
-      const transfer=where?weaponLabel(result.state.weapons[command.weaponId].type)+' '+where:'';
+      const where={tank:'на танке',secondary:'на второй башне',base:'в штабе',point:'на турели'}[mount];
+      const transfer=where&&command.weaponId?weaponLabel(result.state.weapons[command.weaponId].type)+' '+where:'';
       const hp=command.type==='repair'?' (+'+command.amount+' HP)':'';
       const warning=result.warning?'. '+barricadeWarning(result.warning,true):'';
       announce(transfer||(changes[command.type]||'Разобрано')+hp+warning,result.refund-result.cost);
@@ -118,9 +128,18 @@ function createUI({root,onAction,onPreview,storage}){
     // Guard the second tap even if the first replaced the control under it.
     if(lastChange&&event.detail&&event.timeStamp-lastChange.time<420&&
       Math.hypot(event.clientX-lastChange.x,event.clientY-lastChange.y)<16)return;
+    if(data.levelCard!=null){
+      // A shot in progress must never buy a permanent upgrade under the cursor.
+      if(event.detail&&target!==levelPress)return;
+      levelPress=null;
+      const card=view.run.levelOffers?.[Number(data.levelCard)];
+      if(card)act('level-upgrade',card);
+      return;
+    }
     if(data.pickWeapon){field.changeWeapon(data.pickWeapon,event.detail===0);return;}
     if(data.trialIndex!=null){field.selectTrial(target);return;}
     if(data.trialLane){field.changeLane(data.trialLane,event.detail===0);return;}
+    if(data.trialSlot){field.changeSlot(data.trialSlot);return;}
     if(data.trialFire!=null){field.fireTrial();return;}
     if(data.command&&touch&&!target.hasAttribute('data-equip-apply')&&field.armTouch(target))return;
     if(data.action==='undo'&&touch&&!confirmUndo){undoHint(true);return;}
@@ -143,9 +162,9 @@ function createUI({root,onAction,onPreview,storage}){
       navigation.inspect();render(view);
       const base=get('[data-object="base"]');
       if(base){
-        field.open('base',selectedWeapon,base,false);
+        field.open('base',selectedWeapon,base,false,JSON.parse(data.defense).type==='install'?'blueprints':'');
         const action=[...root.querySelectorAll('[data-command]:enabled:not([aria-disabled=true])')].find(el=>el.dataset.command===data.defense);
-        if(action?.closest('[data-health-actions]')){field.focusInside(action);field.previewAction(action);}
+        if(action){field.focusInside(action);field.previewAction(action);}
       }
       return;
     }
@@ -224,7 +243,9 @@ function createUI({root,onAction,onPreview,storage}){
   }
   function leave(event){
     if(upgrades.active){upgrades.hover(event.relatedTarget);return;}
-    if(!event.relatedTarget?.closest?.('[data-command]:enabled,[data-preview-command]:enabled')&&event.pointerType!=='touch')field.clearPreview();
+    // A hidden risk shortcut can emit pointerout after focus moved to a repair.
+    const leavingAction=event.target.closest('[data-command],[data-preview-command]');
+    if(leavingAction&&!event.relatedTarget?.closest?.('[data-command]:enabled,[data-preview-command]:enabled')&&event.pointerType!=='touch')field.clearPreview();
     if(!event.relatedTarget?.closest?.('[data-object]'))field.setHover('');
   }
   function change(event){
@@ -234,11 +255,16 @@ function createUI({root,onAction,onPreview,storage}){
     }
     if(el.name==='arena')hangarSelection.arenaId=el.value;
     if(el.name==='vehicle')hangarSelection.vehicle=el.value;
+    if(el.name==='hangar-secondary')hangarSelection.secondaryWeaponType=el.value;
     if(el.name==='hangar-weapon')hangarSelection.weaponType=el.value;
     if(el.dataset.role==='retry-vehicle')retryVehicle=el.value;
     render(view);
   }
-  const listeners={click,pointerover:hover,focusin:hover,pointerout:leave,focusout:leave,change,
+  const listeners={click,
+    pointerdown(event){
+      levelPress=event.timeStamp>=levelReadyAt?event.target.closest('[data-level-card]'):null;
+    },
+    pointerover:hover,focusin:hover,pointerout:leave,focusout:leave,change,
     keydown(event){
       if(event.repeat&&event.target.tagName==='BUTTON'&&['Enter','Space'].includes(event.code))event.preventDefault();
       field.tab(event);
@@ -263,6 +289,7 @@ function createUI({root,onAction,onPreview,storage}){
     const scroll=(sheet.querySelector('.hangar')||sheet).scrollTop;
     let content='';
     switch(kind){
+      case 'level':content=levelPanel(view.run);break;
       case 'help':content=helpPanel(view,guide.enabled);break;
       case 'hangar':content=renderHangar(view,hangarSelection)+button(['battle','prep'].includes(view.run.phase)?'Завершить текущий и начать новый':'Начать новый забег','start-run',{className:'primary large'})+button('Назад','close-hangar',{className:'quiet large'});break;
       case 'result':content=renderResult(view,retryVehicle);break;
@@ -270,6 +297,7 @@ function createUI({root,onAction,onPreview,storage}){
       case 'pause':content=pausePanel(view);break;
     }
     const recordsOpen=kind==='hangar'&&sheet.querySelector('.hangar details[open]');
+    sheet.setAttribute('aria-label',kind==='level'?'Выберите улучшение':'Меню игры');
     sheet.dataset.screen=kind;sheet.innerHTML=content;updateSound();
     if(recordsOpen)sheet.querySelector('.hangar details').open=true;
     if(!sheet.open){
@@ -279,6 +307,10 @@ function createUI({root,onAction,onPreview,storage}){
         sheet.show();
       }else sheet.showModal();
     }
+    if(kind==='level'){
+      levelReadyAt=doc.defaultView.performance.now()+350;
+      levelPress=null;
+      sheet.querySelector('h2').focus({preventScroll:true});sheet.scrollTop=0;return;}
     const replacement=role?sheet.querySelector(`[data-role="${role}"]`):name?sheet.querySelector(`input[name="${name}"]:checked`):null;
     (replacement||sheet.querySelector('button:enabled,input:checked,select'))?.focus({preventScroll:true});
     (sheet.querySelector('.hangar')||sheet).scrollTop=replacement?scroll:0;
@@ -324,7 +356,7 @@ function createUI({root,onAction,onPreview,storage}){
       }
     }
     const step=run.phase==='prep'?preparationStep(view):'';
-    const modal=showReceipt?'receipt':help?'help':screen||(run.phase==='result'&&!showingBreach?'result':run.paused?'pause':'');
+    const modal=run.levelOffers?'level':showReceipt?'receipt':help?'help':screen||(run.phase==='result'&&!showingBreach?'result':run.paused?'pause':'');
     const panel=modal?'':navigation.panel(view);
     const picking=panel==='upgrade';
     updateSheet(modal);
@@ -332,6 +364,12 @@ function createUI({root,onAction,onPreview,storage}){
     if(area.dataset.phase!==run.phase)area.dataset.phase=run.phase;
     if(area.dataset.panel!==panel)area.dataset.panel=panel;
     html(hud.scrap,String(run.scrap));
+    const status=run.phase==='battle'&&!modal?battleStatus(run):'';
+    hud.experience.hidden=!status;
+    if(status)html(hud.experience,status);
+    const planning=run.mode==='run'&&run.phase==='prep'&&run.wave<15&&!modal;
+    hud.planning.hidden=!planning;
+    if(planning)html(hud.planning,'До уровня '+(run.level+1)+' ещё '+(run.nextLevel-run.xp)+' ОП');
     pause.hidden=run.phase==='result';
     pause.disabled=!!modal;
     if(view.notice&&view.notice!==lastNotice&&run.phase!=='battle'&&!view.receipt)announce(view.notice);

@@ -1,6 +1,6 @@
 'use strict';
 const {ENEMIES}=require('../content/vehicles.js');
-const {weaponStats,bossDamage}=require('../domain/battle/weapons.js');
+const {weaponStats,bossDamage,projectileDamage}=require('../domain/battle/weapons.js');
 const {badge,tank}=require('./sprites.js');
 
 const covered=(box,x,y,w,h=w)=>box&&x>box.x-w&&x<box.x+box.w+w&&y>box.y-h&&y<box.y+box.h+h;
@@ -38,11 +38,11 @@ function trialFrame(view,trial){
   const player={...run.world.player,lastFiredAt:null};
   const world={...run.world,player,enemies:[],effects:[],projectiles:[]};
   const scene={...run,world};
-  const gun=run.weapons[player.weaponId];
+  const gun=run.weapons[trial.secondary?player.secondaryWeaponId:player.weaponId];
   if(gun&&trial.rest!=null){
     scene.weapons={...run.weapons,[gun.id]:{...gun,lastAttackAt:world.time-trial.rest}};
   }
-  const spec=weaponStats(scene,player);
+  const spec=weaponStats(scene,player,trial.secondary);
   const line=spec&&geometry&&(trial.frame?.line??sightLine(scene,geometry,gate,unit.r,spec.range,trial.bounds));
   const {x,y,angle}=line?.best||{...gate,angle:Math.atan2(gate.y-player.y,gate.x-player.x)};
   const hp=entry.miniHp||unit.maxHp;
@@ -51,6 +51,7 @@ function trialFrame(view,trial){
   const frame={scene,target,line,aim:null,damage:0};
   if(!line?.best)return frame;
   player.angle=angle;
+  if(player.secondaryWeaponId)player.secondaryAngle=angle;
   const {elapsed}=trial;
   const fired=elapsed!=null;
   frame.aim={x,y,kind:'enemy',ready:fired?Math.min(1,elapsed/spec.cooldown):1};
@@ -70,7 +71,11 @@ function trialFrame(view,trial){
       world.effects.push({kind:'tesla',x:player.x,y:player.y,endX:x,endY:y,ttl:.22-elapsed});
     if(elapsed-travel<.16)world.effects.push({kind:'hit',x,y,ttl:.16-(elapsed-travel)});
   }
-  const damage=entry.type==='boss'?bossDamage(target,spec.damage,{origin:player},world.time-elapsed+travel,()=>{}):spec.damage;
+  let damage=0;
+  for(let i=0;i<(spec.pellets||1);i++){
+    const hit=projectileDamage(spec,target);
+    damage+=entry.type==='boss'?bossDamage(target,hit,{origin:player},world.time-elapsed+travel,()=>{}):hit;
+  }
   frame.damage=Math.min(hp,damage);
   return frame;
 }

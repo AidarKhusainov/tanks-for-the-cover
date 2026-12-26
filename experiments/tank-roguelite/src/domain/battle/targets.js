@@ -43,7 +43,13 @@ function cachedPath(run, actor, target, geometry) {
   actor.routeCache = actor.routeCache || {};
   let cached = actor.routeCache[target.id];
   if (!cached || cached.signature !== signature || cached.until <= run.world.time || distance(cached.target, target) > .7) {
-    cached = { signature, until: run.world.time + .6, target: { x: target.x, y: target.y }, points: geometry.path(run, actor, target) };
+    // A static route normally lets a column follow its leader. If two hulls
+    // pin each other at a corner, keep a collision-free detour for one turn.
+    const jam = actor.stuckTime >= BATTLE.stuckWarningSeconds && run.world.enemies.some(other =>
+      other !== actor && other.alive && distance(actor, other) <= actor.r + other.r + .1);
+    const detour = jam && geometry.path(run, actor, target, {ignoreActors:false});
+    cached = { signature, until: run.world.time + (detour ? 1.5 : .6), target: { x: target.x, y: target.y },
+      points: detour || geometry.path(run, actor, target) };
     actor.routeCache[target.id] = cached;
   }
   return cached.points;

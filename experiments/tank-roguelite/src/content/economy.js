@@ -8,4 +8,16 @@ const ARMOR=Object.freeze({
   base:Object.freeze({cost:10,hp:45}),
   field:Object.freeze({cost:6,hp:90})
 });
-module.exports={ECONOMY,DEFENSES,ARMOR};
+const BLUEPRINTS=Object.freeze({
+  'base-armor':{title:'Укреплённый штаб',description:'+35 к прочности штаба.',cost:7,hp:35},
+  'base-repair':{title:'Ремонтная бригада',description:'Бесплатно чинит 70% урона штаба за волну вместо платного ремонта этих повреждений.',cost:9},
+  'base-optics':{title:'Оптика штаба',description:'+15% к дальности, на 50% быстрее меняет цель.',cost:4},
+  'base-shield':{title:'Активная защита',description:'Раз в 10 с блокирует один удар по штабу, включая таран.',cost:8},
+  'point-optics':{title:'Оптика турели',description:'+15% к дальности, на 50% быстрее меняет цель.',cost:4},
+  'point-slow':{title:'Зыбкая земля у турели',description:'Враги движутся на 20% медленнее в радиусе огня.',cost:5,speed:.8},
+  'mine-extra':{title:'Дополнительные мины',description:'У новых минных полей 4 заряда вместо 3.',cost:0},
+  'mine-camo':{title:'Маскировка мин',description:'Враг замечает новое минное поле только на последнем заряде.',cost:0},
+  'barrier-slow':{title:'Зыбкая земля у баррикады',description:'Враги движутся на 30% медленнее в двух клетках от центра новых баррикад.',cost:0,speed:.7,radius:2},
+  'barrier-armor':{title:'Укреплённая баррикада',description:'Центр новой баррикады вдвое прочнее.',cost:0}
+});
+module.exports={ECONOMY,DEFENSES,ARMOR,BLUEPRINTS};

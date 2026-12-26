@@ -88,7 +88,8 @@ test('all routes have the same base income and the timers truncate the final bat
     assert.equal(q.pack,Math.floor(i/6));
     assert.equal(q.type,cycle&&(i+1)%cycle===0?'medium':'light');
     assert.equal(!!q.refill,i>0&&i%6===0);
-    if(wave===5&&q.pack&&i%2)assert.ok(![lanes[q.pack],lanes[q.pack-1]].includes(q.lane));
+    const split=wave===5?q.pack>0:q.pack>=2&&(wave===8?q.pack%2===0:q.pack%3!==1);
+    if(split&&i%2)assert.ok(![lanes[q.pack],lanes[q.pack-1]].includes(q.lane));
     else assert.equal(q.lane,lanes[q.pack]);
    }
   }

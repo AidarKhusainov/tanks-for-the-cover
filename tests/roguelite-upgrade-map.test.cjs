@@ -94,7 +94,7 @@ test('each offer shows the correct change and single or global bonuses do not ne
   const {upgradeTargets,effectSummary}=require('../experiments/tank-roguelite/src/ui/upgrades.js');
   for(const [id,oldValue,newValue,size] of [
     ['acceleration','9','16,2',1],['turret','3,2','5,44',1],
-    ['range','3,8','4,75',5],['opening-shot','13','20,8',5],
+    ['range','3,8','4,75',5],['opening-shot','10','16',5],
     ['retarget','220','88',2],['barricade','190','285',1]
   ]){
     const {session,run,point}=fixture([id]);

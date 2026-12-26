@@ -1,6 +1,7 @@
 'use strict';
 const {viewport}=require('./input.js');
 const {ENEMIES}=require('../content/vehicles.js');
+const {drawArsenal,drawNapalm,drawTracer}=require('./arsenal.js');
 const {mineReach}=require('../domain/battle/defenses.js');
 const {drawPaths,drawBattleSignals,drawArrow,drawChargeLanes}=require('./signals.js');
 const {pathLayers,visibleSectors,breachMarker}=require('./model.js');
@@ -52,6 +53,7 @@ function gates(c,view){
 }
 function drawEffects(c,world){
   for(const shot of world.projectiles){
+    if(shot.source.weaponType==='mg'){drawTracer(c,shot);continue;}
     const enemy=shot.source.side==='enemy',color=enemy?'#f34327':'#2eafff';
     c.beginPath();c.moveTo(shot.x,shot.y);c.lineTo(shot.x-(shot.dx||0)*.62,shot.y-(shot.dy||0)*.62);
     c.lineWidth=.15;c.strokeStyle=color+'9e';c.stroke();
@@ -63,7 +65,7 @@ function drawEffects(c,world){
     if(fx.kind==='flame'){
       c.rotate(fx.angle);
       for(let i=0;i<17;i++){
-        const a=fx.coneAngle*(i/16-.5),r=fx.range*(.75+Math.sin(i*3+fx.ttl*34)*.15);
+        const a=fx.coneAngle*(i/16-.5),r=(fx.lengths?.[i]??fx.range)*(.75+Math.sin(i*3+fx.ttl*34)*.15);
         for(const [scale,color] of [[1,'#ff54257a'],[.72,'#ffb229bf'],[.46,'#fff691']]){
           c.beginPath();c.moveTo(.4,0);c.lineTo(Math.cos(a)*r*scale,Math.sin(a)*r*scale);
           c.strokeStyle=color;c.lineWidth=.4;c.stroke();
@@ -96,6 +98,7 @@ function drawWorld(c,run,guided=false,ghost,{arena,selectedId,pickingUpgrade,art
   const world=run.world;
   const mine=ghost?.kind==='mine'?ghost:world.mines.find(m=>m.id===selectedId);
   if(mine)mineRanges(c,mine);
+  drawNapalm(c,run);
   minefields(c,world,ghost);
   if(arena){buildings(c,arena);millSails(c,arena,artTime);}
   defenses(c,run,ghost);headquarters(c,world.base,run);
@@ -134,13 +137,14 @@ function drawWorld(c,run,guided=false,ghost,{arena,selectedId,pickingUpgrade,art
     if(!run.firstMovement)badge(c,p.x,p.y+1.12,'ВЫ','#1352a6');
   }
   drawEffects(c,world);
+  drawArsenal(c,run);
 }
 function drawSectors(c,sectors,focus){
   for(const sector of sectors||[]){
     if(!sector.points.length)continue;
     c.save();
     if(focus?.id===sector.id){
-      const tint={flame:'#ff8137',tesla:'#5acbff',cannon:'#ffe25c'}[focus.type];
+      const tint={mg:'#bfff85',flame:'#ff8137',tesla:'#5acbff',cannon:'#ffe25c'}[focus.type];
       c.fillStyle=tint+'66';c.strokeStyle='#122c46';c.lineWidth=.135;
     }else{
       c.fillStyle=focus?'#22ebbd15':'#22ebbd30';c.strokeStyle=focus?'#12676155':'#126761b0';c.lineWidth=.055;
@@ -154,23 +158,27 @@ function drawSectors(c,sectors,focus){
     c.restore();
   }
 }
-function drawAim(c,view,weight=1){
+function mounts(world){
+  const p=world.player;
+  return [p,{...p,id:'secondary',weaponId:p.secondaryWeaponId},world.base,...world.emplacements];
+}
+function drawAim(c,view,weight=1,secondary=false){
   if(!view.aim)return;
   const {aim,run}=view,p=run.world.player;
-  const color=['enemy','target'].includes(aim.kind)?'#ffef64':'#ffffff';
+  const color=secondary?'#78fff2':['enemy','target'].includes(aim.kind)?'#ffef64':'#ffffff';
   c.save();
   if(aim.cone){
     c.beginPath();c.moveTo(p.x,p.y);
     for(const point of aim.cone)c.lineTo(point.x,point.y);
-    c.closePath();c.fillStyle='#ffe08140';c.strokeStyle=color;c.lineWidth=.04;c.fill();c.stroke();
+    c.closePath();c.fillStyle=secondary?'#3af5ef29':'#ffe08140';c.strokeStyle=color;c.lineWidth=.04;c.fill();c.stroke();
   }
   c.beginPath();c.moveTo(p.x,p.y);c.lineTo(aim.x,aim.y);c.setLineDash([.09*weight,.19*weight]);
   c.strokeStyle='#1f2c3880';c.lineWidth=.09*weight;c.stroke();
   c.strokeStyle=color;c.lineWidth=.045*weight;c.stroke();c.setLineDash([]);
-  circle(c,aim.x,aim.y,.12,color,'#233348',.04);
+  circle(c,aim.x,aim.y,secondary?.16:.12,color,'#233348',.04);
   if(aim.ready<1){
-    c.beginPath();c.arc(p.x,p.y,.74,-Math.PI/2,Math.PI*(Math.max(0,aim.ready)*2-.5));
-    c.lineWidth=.08;c.strokeStyle='#3fbaff';c.stroke();
+    c.beginPath();c.arc(p.x,p.y,secondary?.86:.74,-Math.PI/2,Math.PI*(Math.max(0,aim.ready)*2-.5));
+    c.lineWidth=.08;c.strokeStyle=secondary?'#78fff2':'#3fbaff';c.stroke();
   }
   c.restore();
 }
@@ -191,14 +199,17 @@ function drawBoard(canvas,view,{preview,command,selectedId,selectedWeapon,guided
   const frame=trial&&!proposal?trialFrame(view,{...trial,reduced:win.matchMedia?.('(prefers-reduced-motion: reduce)').matches}):null;
   const sectors=visibleSectors(view,proposal);
   const proposedWorld=proposal?.state?.world;
-  const to=proposedWorld&&selectedWeapon&&[proposedWorld.player,proposedWorld.base,...proposedWorld.emplacements].find(o=>o.weaponId===selectedWeapon);
+  const to=proposedWorld&&selectedWeapon&&mounts(proposedWorld).find(o=>o.weaponId===selectedWeapon);
   const focus=to&&{id:to.id,type:proposal.state.weapons[selectedWeapon].type};
-  if(frame?.sector)drawSectors(c,[frame.sector],{id:'player',type:run.weapons[world.player.weaponId].type});
-  else drawSectors(c,command?.target?.kind==='tank'?sectors:sectors.filter(s=>s.id!=='player'),focus);
+  if(frame?.sector)drawSectors(c,[frame.sector],{id:'player',type:run.weapons[trial.secondary?world.player.secondaryWeaponId:world.player.weaponId].type});
+  else drawSectors(c,['tank','secondary'].includes(command?.target?.kind)?sectors:sectors.filter(s=>!['player','secondary'].includes(s.id)),focus);
   for(const layer of pathLayers({...view,paths:proposal?.paths||view.paths}))drawPaths(c,layer.paths,layer);
   gates(c,view);
   if(frame)drawAim(c,{run:frame.scene,aim:frame.aim},Math.max(1,22*ratio/fit.scale));
-  else drawAim(c,view);
+  else {
+    if(view.secondaryAim)drawAim(c,{run,aim:view.secondaryAim},1,true);
+    drawAim(c,view);
+  }
   const ghost=proposedWorld&&command?.type==='build'?
     (command.kind==='mine'?proposedWorld.mines:proposedWorld.emplacements).at(-1):null;
   // Removal has no effect on pathing. Keep the inspected field and its
@@ -219,12 +230,12 @@ function drawBoard(canvas,view,{preview,command,selectedId,selectedWeapon,guided
         c.restore();
       }
     }
-    const before=[world.player,world.base,...world.emplacements,...world.wrecks];
+    const before=[...mounts(world),...world.wrecks];
     const old=before.find(o=>o.weaponId===selectedWeapon&&selectedWeapon);
     const selected=ghost?.kind==='mine'?null:before.find(o=>o.id===selectedId);
     for(const o of new Set([selected,old]))if(o)circle(c,o.x,o.y,(o.r||1.3)+.21,null,'#fff8a9',.095);
     if(to&&to.id!==old?.id){
-      if(old)drawArrow(c,old,to,'#135a9d',.1);
+      if(old&&(old.x!==to.x||old.y!==to.y))drawArrow(c,old,to,'#135a9d',.1);
       circle(c,to.x,to.y,(to.r||1.3)+.32,null,'#00ffe2',.12);
     }
   }

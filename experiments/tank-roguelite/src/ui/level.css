@@ -1,0 +1,41 @@
+.experience{position:absolute;z-index:3;top:var(--edge);left:var(--edge);display:grid;grid-template-columns:auto auto;gap:5px 14px;
+  pointer-events:none;background:#101f30e8;padding:6px 10px;border:1px solid #5a7c8a;border-radius:5px;color:var(--blue);font:700 13px/1.2 monospace}
+.experience span{color:var(--fg)}
+.experience i{grid-column:1/-1;background:#081321;border-radius:3px;overflow:hidden}
+.experience i:before{content:"";display:block;height:4px;width:var(--progress);background:var(--blue)}
+dialog[data-screen=level]{width:min(840px,96vw);padding:clamp(14px,2.4vw,24px)}
+.level-heading{display:flex;justify-content:space-between;align-items:center;gap:10px;color:var(--gold);font-size:18px;font-weight:800}
+.level-heading+p{margin:6px 0 18px;color:var(--text)}
+.level-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.level-cards button{display:grid;grid-template-rows:auto auto 1fr auto auto;justify-content:stretch;align-items:start;text-align:left;gap:12px;padding:14px;line-height:1.4}
+.level-cards strong{font-size:18px;line-height:1.15}
+.level-kind{display:flex;align-items:center;gap:9px;color:var(--blue);min-height:40px}
+.level-kind svg{width:44px;height:40px}
+.level-kind .icon{padding:4px;color:var(--green)}
+.level-effect{font-weight:400;color:var(--text)}
+.level-cards small{font-size:13px;color:var(--muted)}
+.level-cards b{display:flex;align-items:center;justify-content:center;gap:7px;color:var(--gold);padding-top:10px;border-top:1px solid var(--line)}
+.level-cards button:disabled{opacity:.73}
+.level-cards button:disabled small{color:#ffac98}
+.level-cards button[data-kind=blueprint] b{color:var(--green)}
+.loadout{font-size:14px;color:var(--text)}
+.loadout p{margin-top:5px}
+@media(max-width:690px){
+ .level-cards{grid-template-columns:1fr;gap:9px}
+ .level-cards button{grid-template-columns:1fr auto;grid-template-rows:auto auto auto auto;gap:3px 8px;padding:10px}
+ .level-kind,.level-cards strong,.level-cards b{grid-column:1/-1}
+ .level-kind,.level-kind svg{height:24px;min-height:24px}
+ .level-effect,.level-cards small{grid-column:1/-1;font-size:13px}
+ .level-cards b{padding:3px 0 0;justify-content:start}
+}
+
+.level-heading h2:focus{outline:none}
+.experience b{grid-column:1/-1;color:var(--gold);font:600 12px/1.3 system-ui}
+.planning{position:absolute;top:calc(var(--edge) + 50px);left:var(--edge);z-index:2;pointer-events:none;
+  border-radius:4px;padding:5px 8px;color:#c3eeff;background:#102236eb;font:600 12px/1.3 system-ui}
+.arena:has(.popup:not([hidden])) .planning{display:none}
+@media(max-width:650px),(max-height:540px){
+ .planning{display:none}
+ .experience{font-size:11px;padding:4px 7px;gap:3px 7px}
+ .experience b{font-size:11px}
+}

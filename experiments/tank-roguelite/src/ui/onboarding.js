@@ -3,7 +3,7 @@ const {escape,button}=require('./dom.js');
 const {icon}=require('./art.js');
 const {weaponLabel}=require('./model.js');
 const fromGate={north:'с севера',east:'с востока',west:'с запада',south:'с юга'};
-function renderOnboarding(view){
+function renderOnboarding(view,showLaunch=true){
   const run=view.run,tutorial=view.tutorial;
   if(run.mode==='training'){
     const [title,text]=tutorial.complete?['Три волны отбиты','Можно вернуться в свой забег. Награды и потери в него не перейдут.']:
@@ -11,10 +11,14 @@ function renderOnboarding(view){
       tutorial.step===1?['Защитите штаб','Двигайтесь клавишами WASD. Наводите мышь на врагов и стреляйте левой кнопкой.']:
       run.wave===2?['Добудьте огнемёт','Дайте тяжёлому танку выехать из восточных ворот. Подбейте его за разметкой, чтобы остался корпус.']:
       ['Удержите оборону','Поставьте трофей на танк, штаб или тяжёлый корпус. Можно начать бой и без трофея.'];
+    if(!showLaunch)return `<section class="lesson-goal">
+      <details><summary data-lesson="goal">${title}</summary><p>${text}</p></details>
+      <button type="button" data-action="training-exit" aria-label="Вернуться к забегу" title="Вернуться к забегу">${icon('undo')}</button>
+    </section>`;
     return `<section class="onboarding">
       <span class="eyebrow">${icon('aim')} Тренировка</span><h2>${title}</h2><p>${text}</p>
       <div class="action-row">
-      ${tutorial.canStart?button('Начать учебную волну','start-wave',{className:'primary large',symbol:'play'}):''}
+      ${showLaunch&&tutorial.canStart?button('Начать учебную волну','start-wave',{className:'primary large',symbol:'play'}):''}
       ${tutorial.canContinue?button('Следующий эпизод','training-next',{className:'primary large',symbol:'play'}):''}
       ${button('Вернуться к забегу','training-exit',{className:tutorial.complete?'primary':'quiet',symbol:'undo'})}
       </div></section>`;
