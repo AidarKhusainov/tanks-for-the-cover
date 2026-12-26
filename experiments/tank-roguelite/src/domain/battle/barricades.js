@@ -112,4 +112,4 @@ function slowFraction(sections,r,from,to) {
   return slowIntervals(sections,r,from,to).reduce((sum,[start,end])=>sum+end-start,0);
 }
 
-module.exports={BARRICADE_SPEED,buildSections,activeSections,isSlowedEnemy,slowsAt,slowIntervals,slowFraction};
+module.exports={BARRICADE_SPEED,buildSections,activeSections,isSlowedEnemy,slowsAt,slowIntervals,slowFraction,circleInterval};

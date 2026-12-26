@@ -2,7 +2,7 @@
 const { BATTLE } = require('../../content/vehicles.js');
 const { cachedPath, followPath, canFinishHQ } = require('./targets.js');
 const { applyDamage } = require('./weapons.js');
-const { mineReach, segmentDistance } = require('./defenses.js');
+const { mineReach, segmentDistance, isMineHidden } = require('./defenses.js');
 
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const spec=BATTLE.sapper;
@@ -11,7 +11,7 @@ const spec=BATTLE.sapper;
 // vehicles are transient, but walls, wrecks and buildings can hide a field.
 function spottedFields(run, actor, geometry) {
   const {mines,base,player,enemies}=run.world;
-  const nearby=mines.filter(m=>m.charges>0 && distance(actor,m)<=spec.sight);
+  const nearby=mines.filter(m=>m.charges>0 && !isMineHidden(m) && distance(actor,m)<=spec.sight);
   if (nearby.length<spec.fields) return [];
   const path=geometry.path(run,actor,base);
   if (!path) return [];

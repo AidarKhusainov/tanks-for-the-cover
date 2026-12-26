@@ -26,7 +26,7 @@ test('the carrier has its own flame settings, including after a captured weapon 
   const hostile = weaponStats(run, heavy);
   const own = weaponStats(run, player);
   assert.ok(hostile.damage < own.damage && hostile.cooldown > own.cooldown);
-  assert.deepEqual([own.damage, own.cooldown, own.range], [13, .28, 3.8]);
+  assert.deepEqual([own.damage, own.cooldown, own.range], [10, .28, 3.8]);
   const trophy = { ...run.weapons[player.weaponId], id: 'trophy', source: { wave: 2, enemyId: heavy.id } };
   run.weapons[trophy.id] = trophy;
   for (const kind of ['player', 'base', 'point']) {
@@ -118,6 +118,6 @@ test('a flanking wheel tank gets time to answer the Tesla carrier without weaken
   run.weapons[trophy.id] = trophy;
   for (const kind of ['player', 'point', 'base']) {
     const stats = weaponStats(run, {kind, weaponId:trophy.id});
-    assert.deepEqual([stats.damage, stats.cooldown, stats.jumps], [32, .95, 3]);
+    assert.deepEqual([stats.damage, stats.cooldown, stats.capacity, stats.reload], [20, .45, 3, 1]);
   }
 });

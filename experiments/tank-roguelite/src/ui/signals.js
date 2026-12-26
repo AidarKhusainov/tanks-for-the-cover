@@ -9,18 +9,22 @@ function breachWarnings(view){
   return world.enemies.filter(enemy=>enemy.type==='heavy'&&enemy.breach&&enemy.breach.time>0).flatMap(enemy=>{
     const target=objects.find(object=>object.id===enemy.breach.targetId&&object.hp>0);
     if(!target)return [];
-    return [{enemyId:enemy.id,x:enemy.x,y:enemy.y,targetId:target.id,targetX:target.x,targetY:target.y,targetRadius:target.r,seconds:enemy.breach.time,progress:Math.max(0,Math.min(1,1-enemy.breach.time/BATTLE.breachWarningSeconds))}];
+    return [{enemyId:enemy.id,x:enemy.x,y:enemy.y,targetId:target.id,targetX:target.x,targetY:target.y,targetRadius:target.r,seconds:enemy.breach.time+(enemy.stun||0),progress:Math.max(0,Math.min(1,1-enemy.breach.time/BATTLE.breachWarningSeconds))}];
   });
 }
-function gunSignal(lock,{base,player},holdingLane) {
+const shieldReady=base=>base.upgrades?.includes('base-shield')&&!(base.shieldCooldown>1e-8);
+function gunSignal(lock,{base,player},holdingLane,protectedTank) {
   if(!lock)return '';
   const damage=ENEMIES.boss.damage;
   if(lock.behind==='base'){
+    if(shieldReady(base))return lock.intercept?'Щит штаба готов. Можно уйти с линии огня.':'Штаб под огнём. Щит готов принять выстрел.';
     const risk=base.hp<=damage?'Штаб падёт':'Штаб под огнём';
+    if(protectedTank)return risk+' без прикрытия. '+(lock.intercept?'Щит танка примет выстрел.':'Прикройте штаб. Щит танка готов.');
     if(lock.intercept)return risk+' без прикрытия. '+(player.hp>damage?'Ваш танк потеряет '+damage+' HP.':'Ваш танк погибнет от выстрела на '+damage+' HP.');
     return risk+'. Выстрел снимет '+damage+' HP.'+
       (player.alive?(player.hp>damage?' Прикройте штаб на пунктире.':'Прикрытие будет стоить вам танка.'):'');
   }
+  if(lock.intercept&&protectedTank)return 'Башня целится в вас. Щит танка готов.';
   if(lock.intercept)return holdingLane?'Башня целится в вас. Выстрел снимет '+damage+' HP.':'Башня целится в вас. Сойдите с пунктира.';
   if(lock.behind==='enemy')return 'Прицел перекрыт. Сверхтяж выстрелит, когда танк отъедет.';
   if(lock.behind==='point')return 'Сверхтяж целится в турель.';
@@ -34,11 +38,14 @@ function openArmor(boss,now){
   if(right)return front?'Лоб и правый борт открыты':'Правый борт открыт';
   return front?'Лоб открыт':'';
 }
-function bossSignal(boss,world){
+function bossSignal(boss,run){
+  const {world}=run;
   const tankDamage=boss.threat?.tankDamage??BATTLE.boss.tankDamage;
   const {player,base}=world;
+  if(boss.stun>1e-8)return 'Сверхтяж оглушён ещё '+seconds(boss.stun)+'. '+(boss.bossPhase==='pause'?'Бейте сейчас! Урон ×2.':'Заходите с тыла.');
   if(boss.bossPhase==='pause')return 'Бейте по Сверхтяжу! Урон ×2 ещё '+seconds(boss.phaseTime);
-  const gun=gunSignal(boss.gunLock,world,boss.bossPhase==='warning');
+  const protectedTank=player.alive&&run.upgrades?.includes('shield')&&!(player.shieldCooldown>1e-8);
+  const gun=gunSignal(boss.gunLock,world,boss.bossPhase==='warning',protectedTank);
   if(!['warning','charge'].includes(boss.bossPhase))
     return gun||openArmor(boss)||armorHint();
   const t=boss.threat||{};
@@ -49,9 +56,10 @@ function bossSignal(boss,world){
   let action;
   if(t.kind==='player'){
     action=tankDamage?'Перехват стоит '+tankDamage+' HP. Без обстрела останется '+Math.ceil(player.hp-tankDamage)+' HP.':'Перехват без урона. Сверхтяж ещё не разогнался.';
-    if(t.baseBehind && base.hp<=BATTLE.boss.structureDamage)action+=' Без перехвата штаб падёт.';
+    if(t.baseBehind && !shieldReady(base) && base.hp<=BATTLE.boss.structureDamage)action+=' Без перехвата штаб падёт.';
   }
   else if(t.kind==='mine')action='Мина на пути остановит рывок. Бейте после подрыва.';
+  else if(t.kind==='base' && t.damage && shieldReady(base))action='Щит штаба примет таран, если раньше не попадёт снаряд.';
   else if(t.kind==='base' && t.damage){
     const danger=base.hp<=t.damage;
     action=danger?'Штаб падёт от удара ('+t.damage+').':'Штаб получит '+t.damage+' урона.';
@@ -104,22 +112,22 @@ function drawChargeLanes(ctx,view){
     ctx.restore();
   }
 }
-const callLabel=radio=>'Вызов сапёра через '+seconds(radio.left);
+const callLabel=enemy=>'Вызов сапёра через '+seconds(enemy.radio.left+(enemy.stun||0));
 function signalText(view){
   const run=view.run,world=run.world,signals=[];
   if(world.bossMines?.some(m=>m.armAt>world.time))signals.push('Мины! Выехайте из отмеченных кругов.');
   if(world.player.respawn>0)signals.push('Танк вернётся через '+seconds(world.player.respawn));
   for(const enemy of world.enemies){
-    if(enemy.radio)signals.push(callLabel(enemy.radio)+'. Сорвите вызов, уничтожив отмеченный танк.');
+    if(enemy.radio)signals.push(callLabel(enemy)+'. Сорвите вызов, уничтожив отмеченный танк.');
     if(enemy.type==='sapper')signals.push('Сапёр расчищает путь через минные поля.');
-    if(enemy.sprint)signals.unshift('РАЗГОН! Сойдите с оранжевой полосы и атакуйте сбоку.');
+    if(enemy.sprint&&!(enemy.stun>1e-8))signals.unshift('РАЗГОН! Сойдите с оранжевой полосы и атакуйте сбоку.');
     else if(enemy.carrier){
       const tip=enemy.weaponType==='flame'&&run.weapons[world.player.weaponId]?.type==='flame'
         ?'Дайте тяжу выехать и зайдите сбоку. Башня поворачивается медленно.'
         :'Дайте танку выехать из ворот, чтобы забрать и корпус.';
       signals.push(`${weaponLabel(enemy.weaponType)} на вражеском танке. ${tip}`);
     }
-    if(enemy.type==='boss')signals.unshift(bossSignal(enemy,world));
+    if(enemy.type==='boss')signals.unshift(bossSignal(enemy,run));
     if(enemy.stuckTime>3)signals.push('Враг расчищает подсвеченный путь.');
   }
   for(const warning of breachWarnings(view))signals.push(`ПРОЛОМ через ${seconds(warning.seconds)}. Тяж ударит по отмеченной преграде.`);
@@ -165,7 +173,7 @@ function drawSapperSignals(ctx,{arena,run}){
   for(const enemy of world.enemies){
     if(enemy.radio){
       progress(enemy,enemy.r+.3,1-enemy.radio.left/BATTLE.sapper.call);
-      label(enemy,callLabel(enemy.radio),3.6);
+      label(enemy,callLabel(enemy),3.6);
     }
     if(enemy.type==='sapper'&&!enemy.entry){
       label(enemy,'САПЁР',1.25);
@@ -178,11 +186,10 @@ function drawSapperSignals(ctx,{arena,run}){
     if(item.type==='sapper')label(gate,'Сапёр в пути',2);
   }
   if(world.refill){
-    const delay=world.refill.readyAt-world.waveTime;
-    world.refill.lanes.forEach((lane,i)=>{
+    world.refill.lanes.forEach(lane=>{
       const gate=arena.gates[lane];
-      const role=world.refill.lanes.length===1?'Резерв':i?'К штабу':'Во фланг';
-      const text=delay>0?role+' через '+seconds(delay):'Ждут у ворот';
+      const delay=world.refill.arrivals[lane]-world.waveTime;
+      const text=delay>0?'Резерв через '+seconds(delay):'Ждут у ворот';
       label({...gate,y:lane==='north'?gate.y:gate.y+3.8},text,3.1);
     });
   }
@@ -201,9 +208,9 @@ function drawBattleSignals(ctx,view){
   for(const enemy of world.enemies){
     if(enemy.sprint?.left>0){
       const x=Math.max(2,Math.min(view.arena.width-2,enemy.x));
-      badge(ctx,x,enemy.y<2?enemy.y+1.4:enemy.y-1.45,'РАЗГОН  '+seconds(enemy.sprint.left),'#803a12','#fff5b9',.4);
+      badge(ctx,x,enemy.y<2?enemy.y+1.4:enemy.y-1.45,'РАЗГОН  '+seconds(enemy.sprint.left+(enemy.stun||0)),'#803a12','#fff5b9',.4);
     }
-    if(enemy.type==='boss' && enemy.gunLock?.behind==='base' && world.base.hp<=ENEMIES.boss.damage){
+    if(enemy.type==='boss' && !(enemy.stun>1e-8) && enemy.gunLock?.behind==='base' && !shieldReady(world.base) && world.base.hp<=ENEMIES.boss.damage){
       const lock=enemy.gunLock;
       const x=Math.max(3.8,Math.min(view.arena.width-3.8,lock.end.x));
       const text=lock.intercept?'Уйдёте — штаб падёт':'Штаб под ударом';

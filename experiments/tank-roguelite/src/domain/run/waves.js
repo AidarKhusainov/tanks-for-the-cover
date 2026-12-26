@@ -16,16 +16,16 @@ function upgradeOrder(run){
  return shuffle(['turret','acceleration','range','opening-shot','retarget','barricade'],random(run.seed));
 }
 
-// The schedule uses its own Mulberry32 stream, independent of upgrades,
-// combat and the time taken to clear any particular group.
+function mix32(state){
+ let z=Math.imul(state^(state>>>15),1|state);
+ z^=z+Math.imul(z^(z>>>7),61|z);
+ return ((z^(z>>>14))>>>0)/4294967296;
+}
+
+// The schedule has its own stream, independent of upgrades and combat.
 function layout(seed,arenaId){
  let state=seed>>>0;
- function roll(){
-  state=(state+0x6D2B79F5)>>>0;
-  let z=Math.imul(state^(state>>>15),1|state);
-  z^=z+Math.imul(z^(z>>>7),61|z);
-  return ((z^(z>>>14))>>>0)/4294967296;
- }
+ const roll=()=>mix32(state=(state+0x6D2B79F5)>>>0);
  const mix=list=>shuffle(list,roll);
  const branches={5:roll()<WAVES[5].chance?'mini':'timer',10:roll()<WAVES[10].chance?'mini':'timer'};
  const boss=roll()<.5?'west':'east',gun=roll()<.5?'F':'E';
@@ -65,10 +65,15 @@ function timerGroups(wave,spec,roads){
  const groups=[];
  let start=5;
  for(const [pack,lane] of roads.entries()){
-  const split=wave===5&&pack>0;
+  // Keep the first two mixed columns readable. After that, alternate
+  // approaches without adding units, changing the deadline or the next RNG draw.
+  const split=wave===5?pack>0:pack>=2&&(wave===8?pack%2===0:pack%3!==1);
   const other=split&&gates.find(g=>g!==lane&&g!==roads[pack-1]);
+  // The two trios still finish at the original column's sixth slot.
+  const lag=wave===5?5:2;
+  const gap=split?(wave===5?13:(5*spec.gap-lag)/2):spec.gap;
   for(let j=0;j<(split?2:1);j++){
-   const gap=split?13:spec.gap,at=start+j*5;
+   const at=start+j*lag;
    const types=[],positions=[];
    for(let i=j;i<6;i+=split?2:1){
     if(at+gap*types.length>=spec.duration*10)break;
@@ -78,7 +83,7 @@ function timerGroups(wave,spec,roads){
    }
    if(types.length)groups.push({id:'pack-'+pack+'-'+j,lane:j?other:lane,pack,positions,types,start:at/10,interval:gap/10});
   }
-  start+=(split?31:5*spec.gap)+20;
+  start+=(wave===5&&split?31:5*spec.gap)+20;
  }
  return groups;
 }
@@ -101,7 +106,7 @@ function warning(wave,pattern,spec){
  const {lanes,escort}=pattern;
  const from=gate=>'с '+sides[gate]+'а';
  if(spec.duration){
-  const ratio=spec.cycle?'Каждый '+spec.cycle+'-й танк средний, остальные лёгкие.':'Только лёгкие танки. После первых шести пойдут две тройки с разных сторон.';
+  const ratio=spec.cycle?'Каждый '+spec.cycle+'-й танк средний, остальные лёгкие. После двух колонн ждите также атак с двух сторон.':'Только лёгкие танки. После первых шести пойдут две тройки с разных сторон.';
   return 'Защитите штаб '+spec.duration+' с и получите 6 ед. лома. Танки идут группами по шесть. '+ratio;
  }
  if(wave===2)return 'Третья волна. Основной отряд — '+sides[lanes[3][0]]+', малый — '+sides[lanes[3][1]]+'.';
@@ -156,4 +161,4 @@ function planWave(run){
  }
  return {wave,branches:pattern.branches,groups,queue,warning:warning(wave,pattern,spec),duration:spec.duration||0,miniHp:spec.miniHp||0};
 }
-module.exports={automaticSeed,planWave,upgradeOrder,random};
+module.exports={automaticSeed,planWave,upgradeOrder,random,mix32};

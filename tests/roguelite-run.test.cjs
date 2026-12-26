@@ -54,7 +54,7 @@ test('the bot interrupts a boss pause only for a reachable lethal escort',()=>{
   assert.deepEqual(input(),{x:0,y:0,aimX:boss.x,aimY:boss.y,fire:true});
 
   player.angle=0;
-  Object.assign(escort,{type:'heavy',weaponType:'tesla',x:21.6}); // Both beams reach the hulls at the edge of their range.
+  Object.assign(escort,{type:'heavy',weaponType:'tesla',x:21.5}); // The player's cone reaches the centre, the enemy beam hits the hull.
   assert.deepEqual(input(),{x:0,y:0,aimX:escort.x,aimY:escort.y,fire:true});
 });
 

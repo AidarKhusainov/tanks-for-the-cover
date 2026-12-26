@@ -208,3 +208,27 @@ test('heavy goes around a wall before breaching a nearby barricade on the other 
  assert.ok(maxX>6,'the heavy rounds the far end of the wall');
  assert.ok(centerPoint.hp<190,'the center is damaged only after the corner');
 });
+
+test('route forecast integrates upgraded turret and barricade radii exactly once across entry and road',()=>{
+ const {run,centerPoint,geometry}=scene({sections:[],center:{x:5,y:4.5,r:.45}});
+ const turret={id:'turret',kind:'point',side:'player',hp:100,r:.45,x:5,y:5.2,builtin:true,upgrades:[]};
+ const plan={groups:[{lane:'west',types:['medium']}]};
+ run.world.emplacements=[turret];
+ const baseline=geometry.previewPaths(run,plan,{allTypes:true})[0];
+ turret.upgrades=['point-slow'];
+ const forecast=geometry.previewPaths(run,plan)[0];
+ const reach=Math.sqrt(5*5-2*2);
+ const {entrySpeed}=require('../experiments/tank-roguelite/src/content/vehicles.js').BATTLE;
+ const speed=ENEMIES.medium.speed;
+ const entryDelay=(reach-4)*(1/.8-1)/entrySpeed;
+ const delay=entryDelay+(reach+4)*(1/.8-1)/speed;
+ assert.ok(Math.abs(forecast.entryDelay-entryDelay)<1e-6);
+ assert.ok(Math.abs(forecast.delay-delay)<1e-6);
+ assert.ok(Math.abs(forecast.hqSeconds-baseline.hqSeconds-delay)<1e-6);
+ run.world.emplacements.push(centerPoint);
+ centerPoint.upgrades=['barrier-slow'];
+ const stacked=geometry.previewPaths(run,plan)[0];
+ assert.deepEqual(stacked.barricadeIds,['barrier']);
+ const added=2*Math.sqrt(2*2-1.3*1.3)*(1/.7-1/.8)/speed;
+ assert.ok(Math.abs(stacked.delay-delay-added)<1e-6);
+});

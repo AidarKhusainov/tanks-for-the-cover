@@ -28,7 +28,7 @@ test('carrier killed in a gate reports its weapon once without a corpse', () => 
 
 test('flame uses one visibility snapshot so the front death does not shield this pulse', () => {
   const run = makeRun(); run.weapons['r1:starter'].type = 'flame';
-  run.world.enemies = [enemy({ id: 'a', x: 3.2, y: 1.8, hp: 1 }), enemy({ id: 'b', x: 4, y: 2.4 })];
+  run.world.enemies = [enemy({ id: 'a', x: 3.2, y: 1.8, hp: 1 }), enemy({ id: 'b', x: 4, y: 2.8 })];
   fire(run, { x: 9, y: 2 });
   assert.equal(run.world.enemies.find(e => e.id === 'a').alive, false);
   assert.ok(run.world.enemies.find(e => e.id === 'b').hp < 80);
@@ -41,9 +41,10 @@ test('Tesla can clear a corpse without enemies and does not jump from it', () =>
   assert.ok(run.world.wrecks[0].hp < 60); assert.equal(run.world.enemies[0].hp, 80);
 });
 
-test('Tesla jumps only to new visible enemies and allied tanks shield a shot', () => {
+test('upgraded Tesla jumps only to new visible enemies and allied tanks shield a shot', () => {
   const run = makeRun(), geometry = makeGeometry(); run.weapons['r1:starter'].type = 'tesla';
   run.world.enemies = [enemy({ id: 'a', x: 5 }), enemy({ id: 'b', x: 6, y: 3 }), enemy({ id: 'c', x: 7, y: 4 })];
+  run.weapons['r1:starter'].upgrades.push('chain');
   const hits = []; fire(run, { x: 5, y: 2 }, hits);
   assert.equal(new Set(hits.filter(e => e.type === 'weapon-hit').map(e => e.targetId)).size, 3);
   const point = { id: 'p', kind: 'point', side: 'player', x: 1, y: 2, r: .45, hp: 100, weaponId: 'point-gun', cooldown: 0 };
@@ -53,12 +54,13 @@ test('Tesla jumps only to new visible enemies and allied tanks shield a shot', (
   assert.equal(run.world.enemies[0].hp, before); assert.equal(run.world.player.hp, 90);
 });
 
-test('a new corpse shields the next flame pulse, while mines never shield fire', () => {
+test('a tank and then its wreck stop the flame cone, while mines never shield fire', () => {
   const run = makeRun(); run.weapons['r1:starter'].type = 'flame';
   run.world.enemies = [enemy({ id: 'front', x: 3.2, hp: 1 }), enemy({ id: 'rear', x: 4.5 })];
   run.world.mines.push({ id: 'mine', kind: 'mine', x: 2.7, y: 2, r: .4, charges: 1, damage: 10 });
   fire(run, { x: 7, y: 2 });
-  const hp = run.world.enemies[1].hp; assert.ok(hp < 80);
+  const hp = run.world.enemies[1].hp; assert.equal(hp, 80);
+  assert.equal(run.world.wrecks.length, 1);
   run.world.player.cooldown = 0; fire(run, { x: 7, y: 2 });
   assert.equal(run.world.enemies[1].hp, hp); assert.ok(run.world.wrecks[0].hp < 45);
 });

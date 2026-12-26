@@ -18,8 +18,8 @@ function handleEquipmentEvent(run,event) {
     const body=run.world.wrecks.find(w=>w.id===event.wreck.id);
     if(body) body.expiresAfterWave=wave+(body.type==='heavy'?2:1);
   }
-  if(!event.carrier || event.weaponType==='cannon') return {ok:true,events:[]};
-  const weapon=createWeapon(run,event.weaponType,{kind:'reserve'},{runId:run.id,wave,enemyId:event.enemyId});
+  if(!event.miniBoss && (!event.carrier || event.weaponType==='cannon')) return {ok:true,events:[]};
+  const weapon=createWeapon(run,event.miniBoss?'cannon':event.weaponType,{kind:'reserve'},{runId:run.id,wave,enemyId:event.enemyId});
   if(!run.pendingWeapons.includes(weapon.id)) run.pendingWeapons.push(weapon.id);
   if(!run.carrierClaimed) {run.carrierClaimed=true;run.freeConnections+=1;}
   return {ok:true,events:[{type:'trophy-secured',weaponId:weapon.id,weaponType:weapon.type}]};

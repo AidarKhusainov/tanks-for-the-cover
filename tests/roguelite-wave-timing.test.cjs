@@ -90,6 +90,8 @@ test('first timed wave splits the refill between two telegraphed gates and alter
 });
 test('a full board waits six seconds and queues just one refill, even with a blocked gate',()=>{
   const {w,s,until,entries}=scene(8);
+  // This fixture must keep all six alive until it deliberately frees a slot.
+  w.base.builtin=false;
   const hold=()=>{w.base.hp=w.base.maxHp;};
   until(13.4,hold);assert.equal(w.refill,null);
   until(13.5,hold);close(w.refill.readyAt,15.5);
@@ -326,4 +328,20 @@ test('a late guard behind the player vetoes the warning even if the player could
     assert.equal(w.player.hp,hp);
     assert.ok(!events.includes('boss-charge'));
   }
+});
+
+test('each reserve gate stays marked until its own first vehicle actually enters',()=>{
+  const {w,s,until}=scene(8);
+  const g=s.simulation.geometry, free=g.positionFree;
+  const clear=()=>{w.enemies=[];};
+  until(18.4,clear);
+  assert.deepEqual(w.refill.lanes,['east','west']);
+  close(w.refill.arrivals.east,18.5);
+  close(w.refill.arrivals.west,18.7);
+  g.positionFree=(r,a,...rest)=>!(a.x<2 && w.waveTime<20.99) && free(r,a,...rest);
+  until(20.9,clear);
+  assert.deepEqual(w.refill.lanes,['west']);
+  close(w.refill.arrivals.west,18.7);
+  until(21.1,clear);
+  assert.equal(w.refill,null);
 });

@@ -2,7 +2,7 @@
 
 const { BATTLE } = require('../../content/vehicles.js');
 const { canReachTarget, weaponStats } = require('./weapons.js');
-const { segmentDistance, mineReach } = require('./defenses.js');
+const { segmentDistance, mineReach, isMineHidden } = require('./defenses.js');
 const { driveWithBarricades } = require('./barricade-movement.js');
 
 const distance = (a,b) => Math.hypot(a.x-b.x,a.y-b.y);
@@ -102,7 +102,7 @@ function offset(from, to, along, lateral) {
 }
 
 function visibleMines(run,actor,geometry) {
-  return run.world.mines.filter(m=>m.charges && distance(actor,m)<=BATTLE.sapper.sight &&
+  return run.world.mines.filter(m=>m.charges && !isMineHidden(m) && distance(actor,m)<=BATTLE.sapper.sight &&
     geometry.visible(run,actor,m));
 }
 

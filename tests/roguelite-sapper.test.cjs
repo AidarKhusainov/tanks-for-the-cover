@@ -76,12 +76,13 @@ test('calls expire without spawning if the reported mines disappear during the w
 });
 
 test('no call for an early wave, isolated field, depleted group, distant lane or unseen fields',()=>{
-  for(const kind of ['early','one','depleted','other','unseen']){
+  for(const kind of ['early','one','depleted','other','unseen','camouflaged']){
     const {w,advance,of}=scene(kind==='early'?4:6);
     if(kind==='one')w.mines.length=1;
     if(kind==='depleted')w.mines.forEach(m=>m.charges=1);
     if(kind==='other')w.mines.forEach(m=>m.x-=16);
     if(kind==='unseen')w.mines.forEach(m=>m.y+=5);
+    if(kind==='camouflaged')w.mines.forEach(m=>m.upgrades=['mine-camo']);
     advance(3);
     assert.equal(of('sapper-call').length,0,kind);
   }

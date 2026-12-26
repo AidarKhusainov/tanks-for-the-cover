@@ -704,9 +704,22 @@
       for (const point of closest(validGoals)) if (this.segmentFree(from,point,radius,objects)) return [{x:from.x,y:from.y},point];
       const graph = this._graph(radius), connectorDistance = .8;
       if (skipGraph?.({graph, from, goals: validGoals, radius, obstacles: objects, connectorDistance})) return null;
-      const {nodes} = graph;
-      const near = point => nodes.filter(node => node.free && distance(node,point) <= connectorDistance &&
-        this.segmentFree(point,node,radius,objects));
+      const {nodes, columns, rows, cell} = graph;
+      // Only cells intersecting the connector's bounding box can contribute.
+      // Preserve row-major order so equal-cost paths keep their original tie break.
+      const near = point => {
+        const first = n => Math.max(0, Math.floor((n - connectorDistance) / cell));
+        const last = (n, size) => Math.min(size - 1, Math.floor((n + connectorDistance) / cell));
+        const x0 = first(point.x), x1 = last(point.x, columns);
+        const y0 = first(point.y), y1 = last(point.y, rows);
+        const result = [];
+        for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+          const node = nodes[y * columns + x];
+          if (node.free && distance(node,point) <= connectorDistance &&
+            this.segmentFree(point,node,radius,objects)) result.push(node);
+        }
+        return result;
+      };
       const starts = near(from);
       if (!starts.length) return null;
       const ends = new Map();

@@ -129,9 +129,10 @@ test('each converted medium wreck has a distinct menu with a working removal act
   }
 });
 
-test('a turret requires a spare and a free site, and obeys the actual selected weapon',()=>{
+test('a turret needs a free site and can use its built-in gun or a selected trophy',()=>{
   const {r,s,weapon,menu}=setup();
-  assert.deepEqual(commands(menu('hull')).map(c=>c.type),['scrap-wreck']);
+  assert.deepEqual(commands(menu('hull')).map(c=>c.type),['build','scrap-wreck']);
+  assert.match(text(menu('hull')),/пулемёт/i);
   const old=weapon('flame',2),next=weapon('flame',6);
   const html=menu('hull',next);
   assert.match(html,/data-pick-weapon=/);
@@ -156,7 +157,7 @@ test('mounted weapons can trade but cannot move directly to an empty socket',()=
   const {r,s,menu}=setup();
   const point=createWeapon(r,'tesla',{kind:'point',id:'p'});
   r.world.emplacements=[{id:'p',kind:'point',weaponId:point.id,hp:90,maxHp:100,x:4,y:9,r:.45}];
-  assert.deepEqual(commands(menu('base',point)),[{type:'fortify',pointId:'base'}]);
+  assert.equal(commands(menu('base',point)).some(c=>c.type==='swap'),false);
   const swap=commands(menu('player',point)).find(c=>c.type==='swap');
   assert.equal(swap.weaponId,point.id);
   assert.ok(s.action('workshop',{command:swap}).ok);
@@ -364,4 +365,46 @@ test('equipment from a gate belongs to the player, with no simulation changes on
   const geo=s.view().trialGeometry;
   assert.equal(typeof geo.raycast,'function');
   assert.equal(typeof geo.positionFree,'function');
+});
+
+test('built-in defenses, installation prices, removable trophies and automatic upgrades are visible in the right menus',()=>{
+  const {menu,r,s,weapon}=setup();
+  r.world.base.builtin=true;
+  r.upgrades=['base-shield','point-slow','mine-extra','mine-camo','barrier-armor'];
+  assert.match(text(menu('base')),/Встроенный пулемёт/);
+  assert.match(text(menu('base')),/Активная защита.*8 ед/s);
+  assert.match(text(menu('box')),/4 заряда/);
+  const apply=cmd=>assert.ok(s.action('workshop',{command:cmd}).ok);
+  apply(commands(menu('hull')).find(c=>c.kind==='point'));
+  const id=r.world.emplacements[0].id;
+  assert.match(text(menu(id)),/Встроенный пулемёт/);
+  assert.match(text(menu(id)),/Зыбкая земля.*5 ед/s);
+  const install=commands(menu(id)).find(c=>c.type==='install');
+  assert.deepEqual(install,{type:'install',pointId:id,upgradeId:'point-slow'});
+  apply(install);
+  assert.ok(!commands(menu(id)).some(c=>c.type==='install'));
+  const gun=weapon('tesla',2);
+  gun.upgrades=['battery'];
+  apply(commands(menu(id,gun)).find(c=>c.type==='swap'));
+  const page=menu(id);
+  assert.match(text(page),/Улучшенные батареи/);
+  assert.doesNotMatch(text(page),/undefined/);
+  apply(commands(page).find(c=>c.type==='unmount'));
+  assert.match(text(menu(id)),/Встроенный пулемёт/);
+  assert.equal(r.weapons[gun.id].location.kind,'reserve');
+  apply(commands(menu('box')).find(c=>c.kind==='mine'));
+  const field=menu(r.world.mines[0].id);
+  assert.match(text(field),/4 из 4/);
+  assert.match(text(field),/маскировк/i);
+});
+
+test('Spider can choose a reserve gun for either mount from the garage and player menus',()=>{
+  const {menu,r,weapon}=setup();
+  r.vehicle='spider';
+  r.world.player.secondaryWeaponId=createWeapon(r,'cannon',{kind:'secondary'}).id;
+  const spare=weapon('flame',2);
+  for(const id of ['reserve','player']){
+    const actions=commands(menu(id,spare)).filter(c=>c.type==='swap'&&c.weaponId===spare.id);
+    for(const kind of ['tank','secondary'])assert.ok(actions.some(c=>c.target.kind===kind),id+' '+kind);
+  }
 });

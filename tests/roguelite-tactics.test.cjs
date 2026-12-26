@@ -533,7 +533,7 @@ test('simultaneous player and turret hits start independent reaction clocks',()=
 });
 
 test('a flanker caught in a flame cone makes room for the advancing driver',()=>{
-  const {w,r,g,step,events}=scene({type:'light',hp:30},{type:'medium',x:9,hp:65});
+  const {w,r,g,step,events}=scene({type:'light',hp:30,maxHp:30},{type:'medium',x:9,hp:65,maxHp:65});
   const [light,driver]=w.enemies;
   Object.assign(w.player,{x:13,y:12,angle:Math.PI});
   r.weapons[w.player.weaponId].type='flame';

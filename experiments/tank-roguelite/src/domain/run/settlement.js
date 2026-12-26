@@ -37,11 +37,15 @@ function settleWave(run,outcome) {
   }
   run.pendingWeapons=[];
   run.world.emplacements=run.world.emplacements.filter(p=>p.hp>0);
-  const repair=Math.min(Math.max(0,run.world.base.maxHp-run.world.base.hp-run.repairAvailable),Math.floor(run.waveDamage*2/3));
+  const base=run.world.base,crew=base.upgrades?.includes('base-repair');
+  const missing=Math.max(0,base.maxHp-base.hp-run.repairAvailable);
+  const repair=crew?0:Math.min(missing,Math.floor(run.waveDamage*2/3));
+  const autoRepair=crew&&outcome!=='won'?Math.min(missing,Math.floor(run.waveDamage*7/10)):0;
+  base.hp+=autoRepair;
   run.repairAvailable+=repair;
   const payout=run.world.duration?6:ECONOMY.wave;
   run.scrap+=payout;run.world.duration=0;run.world.refill=null;
   if(run.world.player.alive) run.world.player.hp=run.world.player.maxHp;
-  return {ok:true,events:[{type:'wave-settled',wave:run.wave,scrap:payout,repair,recovered},{type:'wave-cleared',wave:run.wave}]};
+  return {ok:true,events:[{type:'wave-settled',wave:run.wave,scrap:payout,repair,autoRepair,recovered},{type:'wave-cleared',wave:run.wave}]};
 }
 module.exports={handleEconomyEvent,settleWave};

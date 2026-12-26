@@ -3,7 +3,7 @@ const {ARENAS}=require('../content/arenas.js');
 const LEGACY_KEY='tanks-for-the-cover:roguelite:profile:v1';
 const PROFILE_KEY='tanks-for-the-cover:roguelite:profile:v2';
 const clone=value=>JSON.parse(JSON.stringify(value));
-const knownValues={vehicles:['tracks','wheels'],weapons:['cannon','flame','tesla'],mastery:['victory-wheels','gun-tank-and-point']};
+const knownValues={vehicles:['tracks','wheels','spider','hover'],weapons:['cannon','flame','tesla','mg'],mastery:['victory-wheels','gun-tank-and-point']};
 const recordKeys=new Set(Object.keys(ARENAS).flatMap(arenaId=>knownValues.vehicles.map(vehicle=>`${arenaId}:${vehicle}`)));
 const campaignKeys=new Set([...recordKeys].flatMap(key=>['MM','MT','TM','TT'].map(route=>key+':'+route)));
 function valid(profile,version=2) {

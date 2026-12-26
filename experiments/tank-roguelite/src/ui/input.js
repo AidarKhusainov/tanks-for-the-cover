@@ -22,8 +22,9 @@ function createInput({canvas,arena,active,onPause,onStart}) {
   const menuTarget=target=>/^(INPUT|SELECT|TEXTAREA|BUTTON|SUMMARY|A)$/.test(target?.tagName)||target?.isContentEditable;
   listen(doc,'keydown',event=>{
     const data=event.target?.dataset;
-    const fieldButton=data?.object||data?.reserve;
-    const fromButton=event.target?.tagName==='BUTTON'&&(event.code==='KeyP'||fieldButton&&/^Key[WASD]$|^Arrow/.test(event.code));
+    const lesson=data?.lesson==='goal';
+    const fieldButton=data?.object||data?.reserve||lesson;
+    const fromButton=(event.target?.tagName==='BUTTON'||lesson)&&(event.code==='KeyP'||fieldButton&&/^Key[WASD]$|^Arrow/.test(event.code));
     if(menuTarget(event.target)&&event.code!=='Escape'&&!fromButton)return;
     if(event.code==='Escape'||event.code==='KeyP'){event.preventDefault();if(!event.repeat){clear();onPause(event.code);}return;}
     if(!active())return;

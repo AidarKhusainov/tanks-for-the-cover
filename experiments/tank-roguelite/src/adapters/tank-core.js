@@ -1,10 +1,10 @@
 'use strict';
 const {openingBlocker}=require('../domain/battle/boss.js');
 const {ENEMIES,BATTLE}=require('../content/vehicles.js');
-const {BARRICADE_SPEED,isSlowedEnemy}=require('../domain/battle/barricades.js');
+const {measureTravel}=require('../domain/battle/barricade-movement.js');
 const {segmentDistance}=require('../domain/battle/defenses.js');
 const {entryLine}=require('../domain/battle/vehicles.js');
-const {routeAroundBarricades,measurePath,live}=require('./barricade-routing.js');
+const {routeAroundBarricades,live}=require('./barricade-routing.js');
 const {directBreachTarget}=require('../domain/battle/targets.js');
 const contains=(rect,x,y)=>x>=rect.x&&x<=rect.x+rect.w&&y>=rect.y&&y<=rect.y+rect.h;
 function createGeometry(core,arena){
@@ -14,6 +14,10 @@ function createGeometry(core,arena){
  // It never enters the raycast geometry used for shots, sight or fire sectors.
  const fireGeometry=new core.Geometry(config);
  const spatial=arena.water?.length?new core.Geometry({...config,WALLS:[...arena.walls,...arena.water]}):fireGeometry;
+ // Only the player's hovercraft uses the dry geometry for movement. Enemy
+ // navigation and collision tests continue to include the river.
+ const hover=(run,actor)=>run.vehicle==='hover'&&actor.kind==='player';
+ const terrain=(run,actor)=>hover(run,actor)?fireGeometry:spatial;
  const colliders=run=>[run.world.base,run.world.player,...run.world.enemies,...run.world.wrecks,...run.world.emplacements].filter(x=>x&&x.hp>0&&x.alive!==false);
  // Reserve space for the hull crossing the boundary. Rays still hit its real position.
  function footprint(actor) {
@@ -43,11 +47,11 @@ function createGeometry(core,arena){
    return slots.filter(x=>Math.abs(x-center)<=halfWidth);
   },
   surfaceAt(x,y){return arena.rough.some(r=>contains(r,x,y))?'rough':'road';},
-  positionFree(run,actor,x,y,options={}){const p=actor.entry?footprint({...actor,x,y}):{x,y};return spatial.positionFree(p.x,p.y,actor.r,obstacles(run,options),[actor.id]);},
-  segmentFree(run,actor,from,to,excludeIds=[]){return spatial.segmentFree(from,to,actor.r,obstacles(run),[actor.id,...excludeIds]);},
-  move(run,actor,dx,dy){return spatial.move(actor,dx,dy,obstacles(run));},
+  positionFree(run,actor,x,y,options={}){const p=actor.entry?footprint({...actor,x,y}):{x,y};return terrain(run,actor).positionFree(p.x,p.y,actor.r,obstacles(run,options),[actor.id]);},
+  segmentFree(run,actor,from,to,excludeIds=[]){return terrain(run,actor).segmentFree(from,to,actor.r,obstacles(run),[actor.id,...excludeIds]);},
+  move(run,actor,dx,dy){return terrain(run,actor).move(actor,dx,dy,obstacles(run));},
   path(run,actor,target,options={}){
-   return routeAroundBarricades(spatial,actor,target,obstacles(run,{ignoreActors:true,...options}),arena.bridge);
+   return routeAroundBarricades(terrain(run,actor),actor,target,obstacles(run,{ignoreActors:true,...options}),hover(run,actor)?null:arena.bridge);
   },
   hasBarricades(run){return run.world.emplacements.some(live);},
   barricadeObstruction(run,actor,target){
@@ -102,7 +106,7 @@ function createGeometry(core,arena){
   },
   bridgeBlocked(run,barricadeId){
    const bridge=arena.bridge;
-   if(!bridge)return false;
+   if(!bridge||hover(run,run.world.player))return false;
    const site=run.world.emplacements.find(point=>point.id===barricadeId);
    if(!site || !live(site))return false;
    // The warning is about the player's crossing. The attack forecast uses
@@ -124,16 +128,16 @@ function createGeometry(core,arena){
    copy.world.wrecks=[]; // These can always be cleared with any starting weapon.
    copy.world.emplacements=copy.world.emplacements.filter(p=>p.id!==proposal.wreckId);
    if(proposal.kind!=='mine')copy.world.emplacements.push({id:'proposal',kind:proposal.kind,x:proposal.x,y:proposal.y,r:proposal.r??.45,hp:1,side:'player'});
-   const actor={id:'exit-probe',r:.45,...arena.playerStart};
+   const actor={id:'exit-probe',kind:'player',r:.45,...arena.playerStart};
    return [0,-4,4].some(dx=>api.path(copy,actor,{x:arena.base.x+dx,y:arena.base.y+2.5}));
   },
   previewPaths(run,plan,{allTypes=false}={}){
-   const sites=run.world.emplacements.filter(live);
+   const zones=run.world.emplacements.some(p=>live(p)||p.hp>0&&p.upgrades?.includes('point-slow'));
    const lanes=[...new Set(plan.groups.flatMap(g=>g.otherLane?[g.lane,g.otherLane]:[g.lane]))];
    return lanes.flatMap(lane=>{
     const types=plan.groups.filter(g=>g.lane===lane || g.otherLane===lane).flatMap(g=>g.types.map(t=>t.split(':')[0]));
     const lead=types.find(t=>t==='heavy'||t==='boss')||types[0];
-    return [...new Set(allTypes||sites.length?[lead,...types]:[lead])].map(type=>{
+    return [...new Set(allTypes||zones?[lead,...types]:[lead])].map(type=>{
      const {r,speed}=ENEMIES[type];
      const actor={id:'preview',kind:'enemy',type,r,speed,...api.spawn(lane)};
      const base=run.world.base;
@@ -149,19 +153,16 @@ function createGeometry(core,arena){
       if(points && !target)decision='clear-wreck';
      }
      const routes={lane,type,points:points||[],targetId:target?.id??null,decision};
-     if(!sites.length && !allTypes)return routes;
-     const sections=isSlowedEnemy(actor)?sites.flatMap(site=>site.sections):[];
+     if(!zones && !allTypes)return routes;
      const {axis,edge,sign}=entryLine(actor,lane,arena);
      const outside={...actor,[axis]:edge-sign*r};
-     const entry=measurePath(outside,[actor],sections);
-     const measure=measurePath(actor,points,sections);
-     const barricadeIds=sections.length?sites.filter(site=>
-      measurePath(outside,[actor],site.sections).slow>1e-8 ||
-      measurePath(actor,points,site.sections)?.slow>1e-8).map(site=>site.id):[];
-     const rate=1/BARRICADE_SPEED-1,entryDelay=entry.slow*rate/BATTLE.entrySpeed;
+     const ids=new Set();
+     const entry=measureTravel(run,outside,[actor],ids);
+     const measure=measureTravel(run,actor,points,ids);
+     const entryDelay=entry.extra/BATTLE.entrySpeed;
      // Partial routes can end at a blocker or assume that wrecks were removed.
      const hqSeconds=decision==='advance'&&measure?entry.weighted/BATTLE.entrySpeed+measure.weighted/speed:null;
-     return {...routes,barricadeIds,entryDelay,hqSeconds,delay:entryDelay+(measure?measure.slow*rate/speed:0)};
+     return {...routes,barricadeIds:[...ids],entryDelay,hqSeconds,delay:entryDelay+(measure?measure.extra/speed:0)};
     });
    });
   }
@@ -175,7 +176,7 @@ function createSimulation(core,arena){
   step(run,dt,input,emit){
    if(run.paused||run.phase==='result'||!Number.isFinite(dt)||dt<=0)return{outcome:null};
    let remaining=dt,outcome=null;
-   while(remaining>1e-8&&!outcome){const step=Math.min(1/60,remaining);const result=stepBattle(run,step,input,geometry,emit||(()=>{}));outcome=result?.outcome??null;remaining-=step;}
+   while(remaining>1e-8&&!outcome&&!run.levelOffers){const step=Math.min(1/60,remaining);const result=stepBattle(run,step,input,geometry,emit||(()=>{}));outcome=result?.outcome??null;remaining-=step;}
    return{outcome};
   },
   forecast(run,dt,input){const copy=JSON.parse(JSON.stringify(run));const events=[];const result=this.step(copy,dt,input,(type,detail)=>events.push({type,...detail}));return{state:copy,events,...result};}

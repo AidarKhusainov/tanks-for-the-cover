@@ -222,3 +222,7 @@
   .popup-content .hq-tools button.operation,.popup-content .hq-tools .armor-option .health-status{min-height:38px;padding-block:2px}
   .hq-repairs>.health-status,.repair-options{height:44px;margin-top:4px}
 }
+
+.popup-content .blueprints{display:grid;gap:6px;margin-top:12px}
+.popup-content .blueprints p{margin:0 0 8px;padding-inline:4px}
+.popup-content .blueprints .health-status{justify-content:start;min-height:36px}

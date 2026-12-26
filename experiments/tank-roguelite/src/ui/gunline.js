@@ -1,7 +1,7 @@
 'use strict';
 const {icon,badge}=require('./art.js');
 const {escape}=require('./dom.js');
-const {gateLabel,directionLabel,armorHint,weaponLabel}=require('./model.js');
+const {gateLabel,directionLabel,armorHint,weaponLabel,vehicleLabel}=require('./model.js');
 const {weaponStats}=require('../domain/battle/weapons.js');
 const {WEAPONS,UPGRADE_EFFECTS}=require('../content/weapons.js');
 const {ENEMIES}=require('../content/vehicles.js');
@@ -10,7 +10,7 @@ const number=n=>String(+n.toFixed(2)).replace('.',',');
 const cells=n=>number(n)+' '+(!Number.isInteger(n)||n>=2&&n<=4?'клетки':'клеток');
 const names={light:'Лёгкий танк',medium:'Средний танк',heavy:'Тяжёлый танк',boss:'Сверхтяж'};
 const approaches={west:'с запада',east:'с востока',north:'с севера',south:'с юга'};
-const vehicleName=run=>run.vehicle==='wheels'?'Колёсный танк':'Гусеничный танк';
+const vehicleName=run=>({wheels:'Колёсный танк',tracks:'Гусеничный танк'})[run.vehicle]||vehicleLabel(run.vehicle);
 
 // Use the same red hull, gold carrier turret and gun colours as the field.
 function portrait({type,carrier,weaponType,miniHp}){
@@ -51,9 +51,9 @@ function laneHeader(lane,lanes){
   return `<div class="trial-gates"><h4>${icon('compass')}<span>${gateLabel(lane)}</span><span>${directionLabel(lane)}</span></h4>${switches.join('')}</div>`;
 }
 
-function firingButton(spec,enabled){
+function firingButton(spec,enabled,gun){
   if(!spec)return '<div class="trial-empty">На танке нет орудия</div>';
-  const power=number(WEAPONS[spec.id].damage),range=number(spec.range),cooldown=number(spec.cooldown)+' с';
+  const power=number(gun?.upgrades.includes('opening-shot')?WEAPONS[spec.id].damage:spec.damage*(spec.pellets||1)),range=number(spec.range),cooldown=number(spec.cooldown)+' с';
   const description=`Урон ${power}. Дальность ${cells(spec.range)}. Перезарядка ${cooldown}.`;
   const hit='<svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="m12 2 2 6 7-2-4 6 5 4-7 1-3 5-3-5-7-1 5-4-4-6 7 2Z"/></svg>';
   return `<button type="button" class="primary" data-trial-fire aria-label="Пробный выстрел. ${description}"${enabled?'':' disabled'}>
@@ -62,17 +62,22 @@ function firingButton(spec,enabled){
     </span></span></button>`;
 }
 
-function gunHeader(run,canEquip){
-  const p=run.world.player,gun=run.weapons[p.weaponId];
+function gunHeader(run,canEquip,gun,secondary){
+  const p=run.world.player;
   const vehicle=vehicleName(run);
   const label=gun?weaponLabel(gun.type):'Выбрать';
+  if(p.secondaryWeaponId){
+    const tab=(slot,index,active)=>`<button type="button" data-trial-slot="${slot}" aria-pressed="${active}">${index}</button>`;
+    const swap=canEquip?`<button type="button" data-branch="${secondary?'secondary':'equipment'}" aria-label="Сменить орудие. ${label}">${icon('swap')}</button>`:'';
+    return `<div class="trial-weapon twin">${tab('tank','I',!secondary)}${tab('secondary','II',secondary)}<b>${label}</b>${swap}</div>`;
+  }
   const weapon=canEquip&&run.phase==='prep'?
     `<button type="button" data-branch="equipment" aria-label="${gun?'Сменить орудие. '+label:'Установить орудие'}">${label}${icon('swap')}</button>`:
     `<b>${gun?label:'Без орудия'}</b>`;
   return `<div class="trial-weapon"><h4 title="${vehicle}">${badge(run.vehicle)}<span class="sr-only">${vehicle}</span>${Math.ceil(p.hp)} / ${p.maxHp} HP</h4>${weapon}</div>`;
 }
 
-function details(attack,entries,escort,run,canEquip,spec){
+function details(attack,entries,escort,run,canEquip,spec,gun){
   const boss=entries.some(q=>q.type==='boss');
   const summary=attack.duration?'Первые группы':boss?'Броня':escort?'Поддержка':'Подробнее';
   const notes=[];
@@ -89,16 +94,23 @@ function details(attack,entries,escort,run,canEquip,spec){
   if(!canEquip&&run.wave===2)notes.push('Подбейте носителя, чтобы получить огнемёт.');
   let stats='',origin='Без орудия';
   if(spec){
-    const gun=run.weapons[run.world.player.weaponId],damage=WEAPONS[gun.type].damage;
+    const damage=gun.upgrades.includes('opening-shot')?WEAPONS[gun.type].damage:spec.damage*(spec.pellets||1);
     origin=gun.source?weaponLabel(gun.type)+' из волны '+gun.source.wave:
-      {cannon:'Стартовая пушка',flame:'Стартовый огнемёт',tesla:'Стартовая Тесла'}[gun.type];
+      {cannon:'Стартовая пушка',mg:'Стартовый пулемёт',flame:'Стартовый огнемёт',tesla:'Стартовая Тесла'}[gun.type];
     stats=`<div class="trial-facts">
       <span>Урон <b>${number(damage)}</b></span><span>Дальность <b>${cells(spec.range)}</b></span>
       <span>Перезарядка <b>${number(spec.cooldown)} с</b></span>
     </div>`;
     if(gun.upgrades.includes('opening-shot'))notes.push(`После паузы в ${UPGRADE_EFFECTS.openingRest} с первый выстрел наносит ${number(damage*UPGRADE_EFFECTS.openingShot)} урона.`);
     if(spec.coneAngle)notes.push('Угол обстрела '+Math.round(spec.coneAngle*180/Math.PI)+'°.');
-    if(spec.jumps)notes.push(`Разряд может задеть до ${spec.jumps} целей, если между ними не больше ${cells(spec.jumpRange)}.`);
+    if(spec.capacity)notes.push(`В батарее ${spec.capacity} зарядов. Перезарядка за ${number(spec.reload)} с. Третье попадание оглушает на 2 с.`);
+    if(spec.burnTicks)notes.push(`Поджог на ${spec.burnTicks} с. Враг теряет 10% запаса HP в секунду, боссы — 5%.`);
+    if(spec.cumulative)notes.push('Против средних и тяжёлых танков урон равен '+spec.cumulative+'.');
+    if(spec.heavyMultiplier)notes.push('Половинный урон по тяжёлым танкам и Сверхтяжу.');
+    if(run.world.player.secondaryWeaponId){
+      const p=run.world.player;
+      notes.unshift('Паук · '+Math.ceil(p.hp)+' / '+p.maxHp+' HP. Выберите башню I или II для пробы. При ручной стрельбе работают обе башни.');
+    }
   }
   return `<details><summary>${summary}</summary>
     <div class="trial-info" role="region" aria-label="О волне и орудии" tabindex="0">
@@ -107,7 +119,7 @@ function details(attack,entries,escort,run,canEquip,spec){
     </div></details>`;
 }
 
-function renderGunline({run,attack},lane,canEquip=false){
+function renderGunline({run,attack,trialSecondary},lane,canEquip=false){
   const {queue=[],groups=[]}=attack||{};
   const lanes=[...new Set(groups.flatMap(g=>g.otherLane?[g.lane,g.otherLane]:[g.lane]))];
   lane=lane||queue[0]?.lane||lanes[0];
@@ -116,11 +128,13 @@ function renderGunline({run,attack},lane,canEquip=false){
   const empty=escort?'Поддержка Сверхтяжа':attack?.duration?'Эти ворота откроются позже.':'С этой стороны атаки не будет.';
   const targets=entries.length?`<ol class="trial-lineup">${entries.map((q,i)=>arrival(q,queue.indexOf(q),entries[i-1])).join('')}</ol>`:
     `<div class="trial-empty">${empty}</div>`;
-  const spec=weaponStats(run,run.world.player);
+  const p=run.world.player,secondary=!!(trialSecondary&&p.secondaryWeaponId);
+  const gun=run.weapons[secondary?p.secondaryWeaponId:p.weaponId];
+  const spec=weaponStats(run,p,secondary);
   return `<div class="trial-dock" data-lane="${escape(lane)}">
     ${laneHeader(lane,lanes)}${targets}
-    ${gunHeader(run,canEquip)}${firingButton(spec,entries.length>0)}
-    ${details(attack||{},entries,escort,run,canEquip,spec)}
+    ${gunHeader(run,canEquip,gun,secondary)}${firingButton(spec,entries.length>0,gun)}
+    ${details(attack||{},entries,escort,run,canEquip,spec,gun)}
   </div>`;
 }
 module.exports={renderGunline};

@@ -77,13 +77,19 @@ function imminent(hp) {
   return s;
 }
 
-test('74 and 90 fall, 91 and a +20 repair survive until the next Tesla pulse at 30/60/144 Hz',()=>{
-  for (const hz of [30,60,144]) for (const hp of [74,90,91,94]) {
+test('74 and 90 fall, 91 and a +20 repair survive until Tesla and the HQ finish the boss at 30/60/144 Hz',()=>{
+  for (const hz of [30,60,144]) for (const hp of [74,90,91,94]) for(const bossHp of [40,44]) {
     const s=imminent(hp);
+    s.run.world.enemies[0].hp=bossHp;
     for(let i=0;i<hz && !s.run.result;i++)s.step(1/hz,{});
     assert.equal(s.run.result.outcome,hp>90?'won':'lost');
     assert.equal(s.run.world.base.hp,Math.max(0,hp-90));
-    if(hp>90)assert.ok(Math.abs(s.run.time-.25)<.04);
+    if(hp>90){
+      // Tesla deals 20 × 2 during the pause. An extra 4 HP needs two MG hits.
+      const hits=s.drainEvents().filter(e=>e.type==='weapon-hit'&&e.targetId==='B');
+      assert.deepEqual(hits.map(e=>[e.mountId,e.damage]),bossHp===40?[['north',40]]:[['north',40],['base',2],['base',2]]);
+      assert.ok(Math.abs(s.run.time-(bossHp===40 ? .25 : .5))<.04);
+    }
     else assert.match(s.run.result.breach.description,/таран.*90.*55/i);
   }
 });

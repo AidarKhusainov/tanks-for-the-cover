@@ -2,10 +2,12 @@
 const {workshopModel,weaponLabel,reasonLabel}=require('./model.js');
 const {renderGunline}=require('./gunline.js');
 const {escape,commandButton,button}=require('./dom.js');
-const {ECONOMY,DEFENSES}=require('../content/economy.js');
+const {descriptions}=require('../content/upgrades.js');
+const {ECONOMY,DEFENSES,BLUEPRINTS}=require('../content/economy.js');
+const {FINAL_WAVE}=require('../content/waves.js');
 const {ENEMIES,BATTLE}=require('../content/vehicles.js');
 const {WEAPONS,UPGRADE_EFFECTS}=require('../content/weapons.js');
-const {mineReach}=require('../domain/battle/defenses.js');
+const {mineReach,isMineHidden}=require('../domain/battle/defenses.js');
 const {BARRICADE_SPEED}=require('../domain/battle/barricades.js');
 const {weaponStats}=require('../domain/battle/weapons.js');
 const {armorOffer,connectionCost}=require('../domain/run/workshop.js');
@@ -49,21 +51,43 @@ function fortify(view,object){
 }
 
 function targeting(view,object){
-  if(!object.weaponId)return '';
+  if(!object.weaponId&&!object.builtin)return '';
   const active=!!object.skipCarriers;
   return purchase(view,active?'Стрелять по всем':'Пропускать носителей',
     {type:'skip-carriers',pointId:object.id,enabled:!active},'aim',
     active?'Сейчас носители вне обстрела.':'Сейчас под огнём все враги.');
 }
 
-function stats(run,gun){
-  const spec=weaponStats(run,{weaponId:gun.id});
-  const damage=WEAPONS[gun.type].damage;
-  const rows=[['Урон',number(damage)],['Дальность',cells(spec.range)],['Перезарядка',number(spec.cooldown)+' с']];
-  if(gun.upgrades.includes('opening-shot'))rows.push(['После паузы в '+number(UPGRADE_EFFECTS.openingRest)+' с',number(damage*UPGRADE_EFFECTS.openingShot)]);
-  if(gun.type==='flame')rows.push(['Угол обстрела',Math.round(spec.coneAngle*180/Math.PI)+'°']);
-  if(gun.type==='tesla')rows.push(['Целей в цепи','до '+spec.jumps],['Между целями',cells(spec.jumpRange)]);
-  return `<div class="gun-stats">${weaponInfo(gun)}${facts(rows)}</div>`;
+function blueprints(view,object){
+  const installed=id=>object.upgrades?.includes(id);
+  const ids=view.run.upgrades.filter(id=>BLUEPRINTS[id]?.cost&&id.startsWith(object.kind+'-')&&
+    (id!=='base-repair'||view.run.wave!==FINAL_WAVE||installed(id)));
+  if(!ids.length)return '';
+  const options=ids.map(upgradeId=>{
+    const {title,description}=BLUEPRINTS[upgradeId];
+    if(installed(upgradeId))return `<div class="health-status">${icon('check')}${escape(title)}</div>`+note(description);
+    const symbol={'base-armor':'armor','base-shield':'shield','base-repair':'tool','point-slow':'barricade'}[upgradeId]||'aim';
+    return purchase(view,title,{type:'install',pointId:object.id,upgradeId},symbol)+note(description);
+  });
+  const count=ids.filter(installed).length;
+  return branch('blueprints','tool','Чертежи',heading(object.kind==='base'?'Улучшения штаба':'Улучшения турели','tool')+
+    `<div class="blueprints">${options.join('')}</div>`,count+'/'+ids.length);
+}
+
+function stats(run,gun,object){
+  const spec=weaponStats(run,object||{weaponId:gun.id});
+  const opening=gun?.upgrades.includes('opening-shot');
+  const damage=opening?WEAPONS[gun.type].damage:spec.damage;
+  const rows=[['Урон',(spec.pellets>1?spec.pellets+' × ':'')+number(damage)],['Дальность',cells(spec.range)],
+    [spec.capacity?'Между выстрелами':'Перезарядка',number(spec.cooldown)+' с']];
+  if(opening)rows.push(['После паузы в '+number(UPGRADE_EFFECTS.openingRest)+' с',number(damage*UPGRADE_EFFECTS.openingShot)]);
+  if(spec.cumulative)rows.push(['По средним и тяжёлым',spec.cumulative]);
+  if(spec.heavyMultiplier)rows.push(['По тяжёлым и боссу',number(damage*spec.heavyMultiplier)]);
+  if(spec.coneAngle)rows.push(['Угол обстрела',Math.round(spec.coneAngle*180/Math.PI)+'°']);
+  if(spec.burnTicks)rows.push(['Ожог',number(spec.burnTicks)+' с']);
+  if(spec.capacity)rows.push(['Зарядов',spec.capacity],['Перезарядка',number(spec.reload)+' с']);
+  const gunLabel=gun?weaponInfo(gun):badge('mg')+'<b>Встроенный пулемёт</b>';
+  return `<div class="gun-stats">${gunLabel}${facts(rows)}</div>`;
 }
 
 function sourceName(model,gun){
@@ -72,7 +96,11 @@ function sourceName(model,gun){
   return `Склад ${model.reserve.indexOf(gun)+1}`;
 }
 function bonuses(gun){
-  return gun.upgrades.map(id=>id==='range'?'Дальний огонь':'Первый удар').join(', ');
+  return gun.upgrades.map(id=>{
+    if(id==='opening-shot')return 'Первый удар';
+    if(id==='range'&&gun.type==='flame')return 'Улучшенный насос';
+    return descriptions[id]?.title||id;
+  }).join(', ');
 }
 function weaponInfo(gun,location='',range=''){
   const origin=location?'трофей волны ':'Трофей волны ';
@@ -83,17 +111,19 @@ function weaponInfo(gun,location='',range=''){
 }
 function gunName(gun){
   const stem=gun.source?'Трофейн':'Стартов';
-  const name=gun.type==='flame'?stem+'ый огнемёт':stem+'ая '+(gun.type==='tesla'?'Тесла':'пушка');
+  const name=['flame','mg'].includes(gun.type)?stem+'ый '+weaponLabel(gun.type).toLowerCase():stem+'ая '+(gun.type==='tesla'?'Тесла':'пушка');
   const mods=bonuses(gun);
   return name+(gun.source?' из волны '+gun.source.wave:'')+(mods?' ('+mods+')':'');
 }
 
 function moves(run,action,brief=false){
   const model=workshopModel(run),gun=run.weapons[action.weaponId];
+  if(action.kind==='point'&&!gun)return 'Турель начнёт стрелять из встроенного пулемёта. Трофей можно установить позже.';
   const target=action.target;
   const site=target&&model.mounts.find(m=>m.kind===target.kind&&(!target.id||m.id===target.id));
   const destination=mount=>mount?.kind==='point'?'на '+mount.title.replace('Турель','турель'):
-    mount?.kind==='base'?'на штаб':mount?.kind==='tank'?'на танк':'на новую турель';
+    mount?.kind==='base'?'на штаб':mount?.kind==='secondary'?'во второй слот Паука':
+    mount?.kind==='tank'?(run.world.player.secondaryWeaponId?'в первый слот Паука':'на танк'):'на новую турель';
   const old=site?.weapon;
   const label=g=>{
     if(!model.weapons.some(other=>other!==g&&other.type===g.type))return weaponLabel(g.type);
@@ -101,7 +131,7 @@ function moves(run,action,brief=false){
     if(model.weapons.some(other=>other!==g&&gunName(other)===name))return name+' ('+sourceName(model,g)+')';
     return name;
   };
-  const free=!old&&target?.kind!=='tank'&&!connectionCost(run);
+  const free=!old&&(target?.kind==='point'||!connectionCost(run));
   const lines=[];
   if(brief&&!old&&gun.location.kind==='reserve'){
     if(free)lines.push('Установить '+destination(site)+' можно бесплатно.');
@@ -119,8 +149,13 @@ function removal(run,id){
   const model=workshopModel(run),gun=model.mounts.find(m=>m.id===id)?.weapon;
   if(!gun)return 'Постройка исчезнет. Лом и корпус не вернутся.';
   const count=model.reserve.length+1;
+  const fallback=id==='base'?'Штаб продолжит стрелять из пулемёта. ':'';
   return `${weaponLabel(gun.type)} вернётся на склад (${count}/2).${count>2?' До старта освободите место.':''}\n`+
-    `Без возврата лома. ${id==='base'?'':'Для новой турели нужен тяжёлый корпус. '}Повторная установка — ${price(connectionCost(run))}.`;
+    `${fallback}Без возврата лома. ${id==='base'?'':'Для новой турели нужен тяжёлый корпус. '}Повторная установка — ${price(connectionCost(run))}.`;
+}
+function unmountHint(model,weapon){
+  const count=model.reserve.length+1;
+  return `${weaponLabel(weapon.type)} вернётся на склад (${count}/2). Турель продолжит стрелять из пулемёта.${count>2?' До старта освободите место.':''}`;
 }
 function remove(view,id,label){
   return purchase(view,label,{type:'dismantle',pointId:id},'undo',removal(view.run,id),true);
@@ -129,27 +164,30 @@ function installation(view,model,selectedId,target,body){
   const {run}=view;
   const choices=model.weapons.filter(g=>!run.pendingWeapons.includes(g.id)&&
     (g.location.kind==='reserve'||(target?.weapon&&target.weapon.id!==g.id)));
-  if(!choices.length)return body?note('Для турели нужно орудие со склада.'):'';
+  if(!choices.length)return '';
   const gun=choices.find(g=>g.id===selectedId)||
     choices.find(g=>g.location.kind==='reserve'&&g.source?.wave===run.wave-1)||
     choices.find(g=>g.location.kind==='reserve')||choices[0];
   const actionFor=g=>body?{type:'build',kind:'point',wreckId:body.id,weaponId:g.id}:
     {type:'swap',weaponId:g.id,target:target.kind==='point'?{kind:'point',id:target.id}:{kind:target.kind}};
   const options=choices.map(g=>{
-    const range=weaponStats(run,{weaponId:g.id}).range;
+    const object=target?.kind==='base'?run.world.base:target?.object;
+    const range=weaponStats(run,{weaponId:g.id,upgrades:object?.upgrades}).range;
     return `<button type="button" data-pick-weapon="${escape(g.id)}" aria-pressed="${g===gun}"
       data-preview-command="${escape(JSON.stringify(actionFor(g)))}">${weaponInfo(g,sourceName(model,g),cells(range))}</button>`;
   });
   const action=actionFor(gun);
-  const name={cannon:'пушку',tesla:'Теслу',flame:'огнемёт'}[gun.type];
+  const name={mg:'пулемёт',cannon:'пушку',tesla:'Теслу',flame:'огнемёт'}[gun.type];
   const title=body?'Построить турель':'Установить '+name;
   return `<div class="weapon-list">${options.join('')}</div>`+
     purchase(view,title,action,body?'point':'swap',moves(run,action,true),false,true);
 }
 
-function branch(id,symbol,label,content,tag=''){
-  return `<button type="button" class="operation" data-branch="${id}">${badge(symbol)}<span class="operation-title">${label}</span>${tag?`<b class="cost">${tag}</b>`:''}</button>
-    <template data-page="${id}">${content}</template>`;
+function branchButton(id,symbol,label,tag=''){
+  return `<button type="button" class="operation" data-branch="${id}">${badge(symbol)}<span class="operation-title">${label}</span>${tag?`<b class="cost">${tag}</b>`:''}</button>`;
+}
+function branch(id,symbol,label,content,tag){
+  return branchButton(id,symbol,label,tag)+`<template data-page="${id}">${content}</template>`;
 }
 function storageMenu(model){
   return heading('Склад','reserve',`<b>${model.reserve.length}/2</b>`)+
@@ -162,17 +200,24 @@ function reserveMenu(view,model,gun){
   const swap=(kind,title)=>{
     const action={type:'swap',weaponId:gun.id,target:{kind}};
     const [move,...rest]=moves(view.run,action).split('\n');
-    return purchase(view,title,action,kind==='tank'?'tank':'shield',rest.join('\n')||move);
+    return purchase(view,title,action,kind==='base'?'shield':'tank',rest.join('\n')||move);
   };
+  const mounts=view.run.world.player.secondaryWeaponId?swap('tank','Первое орудие')+swap('secondary','Второе орудие'):swap('tank','На танк');
   return heading(sourceName(model,gun),'reserve')+stats(view.run,gun)+
     (model.overflow?note('Склад переполнен'):'')+
     stack(button('Выбрать на карте','place-weapon',{symbol:'aim',className:'primary'})+
       purchase(view,'Разобрать',{type:'scrap-weapon',weaponId:gun.id},'salvage',gun.upgrades.length?'Улучшения пропадут.':'',true))+
-    '<details><summary>Быстрая установка</summary>'+stack(swap('tank','На танк')+swap('base','На штаб'))+'</details>';
+    '<details><summary>Быстрая установка</summary>'+stack(mounts+swap('base','На штаб'))+'</details>';
 }
 
 function repairAmount(model){
   return Math.min(Math.floor(model.health.repair),model.scrap*ECONOMY.repairHpPerScrap);
+}
+function rescueRepair(run,model){
+  const missing=Math.floor(BATTLE.boss.structureDamage-run.world.base.hp)+1;
+  if(run.wave!==FINAL_WAVE||missing<=0||repairAmount(model)<missing)return 0;
+  const unit=ECONOMY.repairHpPerScrap;
+  return Math.min(repairAmount(model),Math.ceil(missing/unit)*unit);
 }
 function repair(view,model){
   const amount=repairAmount(model);
@@ -182,7 +227,8 @@ function repair(view,model){
   if(complete&&previous?.type!=='repair')return '';
   const fix=(n,art)=>purchase(view,`+${n} HP`,{type:'repair',amount:n},art);
   const result=complete?'Ремонт завершён':'Для ремонта нужен лом.';
-  const row=amount?(amount>10?fix(10,'tool'):'')+fix(amount,amount>10?'kit':'tool'):
+  const partial=rescueRepair(view.run,model)||10;
+  const row=amount?(amount>partial?fix(partial,'tool'):amount>10?fix(10,'tool'):'')+fix(amount,amount>10?'kit':'tool'):
     `<div class="health-status">${badge('tool')}${result}${complete?icon('check'):''}</div>`;
   return `<div class="repair-options">${row}</div>`;
 }
@@ -201,13 +247,15 @@ function barricadePanel(view,body){
 
 function wreckMenu(view,model,body,selectedId){
   const heavy=body.type==='heavy';
-  const {charges,damage}=DEFENSES.mine;
+  const charges=DEFENSES.mine.charges+(view.run.upgrades.includes('mine-extra')?1:0);
+  const camo=view.run.upgrades.includes('mine-camo')?' Маскировка до последнего заряда.':'';
   const actions=heavy
-    ?(model.mounts.length>=4?note('Уже стоят две турели. Сначала уберите одну.'):
-      branch('equipment','point','Турель',heading('Орудие турели','point')+installation(view,model,selectedId,null,body)))
+    ?(model.mounts.filter(m=>m.kind==='point').length>=2?note('Уже стоят две турели. Сначала уберите одну.'):
+      branch('equipment','point','Турель',heading('Орудие турели','point')+installation(view,model,selectedId,null,body)+
+        purchase(view,'Встроенный пулемёт',{type:'build',kind:'point',wreckId:body.id},'mg','Построить турель. Трофей можно установить позже.')))
     :branch('barricade','barricade','Баррикада',barricadePanel(view,body),'−'+ECONOMY.barricade+icon('scrap'))+
       purchase(view,'Мины',{type:'build',kind:'mine',wreckId:body.id},'mine',
-        `${quantity(charges,'заряд','заряда','зарядов')} по ${damage} урона. Проход останется открыт.`);
+        `${quantity(charges,'заряд','заряда','зарядов')} по ${DEFENSES.mine.damage} урона. Проход останется открыт.${camo}`);
   const expiry=body.expiresAfterWave?note(`Исчезнет после ${body.expiresAfterWave}-й волны.`):'';
   return heading(heavy?'Тяжёлый корпус':'Средний корпус',body.type)+expiry+
     stack(actions+purchase(view,'Разобрать',{type:'scrap-wreck',wreckId:body.id},'salvage','Открыть проход',true));
@@ -221,9 +269,14 @@ function gunlineMenu(view,lane,selectedId){
   const tank=model.mounts.find(m=>m.kind==='tank');
   const guns=view.run.phase==='prep'?installation(view,model,selectedId,tank):'';
   const equip=view.run.phase==='prep'&&(!!guns||!tank.weapon);
-  const page=equip?`<template data-page="equipment">${heading('Орудие танка','tank')}${guns||
+  const secondary=model.mounts.find(m=>m.kind==='secondary');
+  const second=equip&&secondary?
+    branchButton('secondary','swap','Второе орудие · '+weaponLabel(secondary.weapon.type)):'';
+  const title=second?'Первое орудие · '+weaponLabel(tank.weapon.type):'Орудие танка';
+  const page=equip?`<template data-page="equipment">${heading(title,'tank')}${second}${guns||
     note('На складе пусто. Снимите орудие со штаба или турели.')}</template>`:'';
-  return renderGunline(view,lane,equip)+page;
+  const extra=second?`<template data-page="secondary">${heading('Второе орудие','spider')}${installation(view,model,selectedId,secondary)}</template>`:'';
+  return renderGunline(view,lane,equip)+page+extra;
 }
 
 function isBaseHealth(command){
@@ -266,21 +319,25 @@ function mountMenu(view,model,mount,selectedId){
   const object=mount.object||run.world[id];
   const base=kind==='base';
   const info=heading(mount.title,base?'hq':'point')+health(object);
-  if(run.phase!=='prep')return info+(weapon?stats(run,weapon):'');
+  const current=weapon||object.builtin?stats(run,weapon,object):'';
+  if(run.phase!=='prep')return info+current;
 
   const actions=[];
   if(base)actions.push(branch('storage','reserve','Склад',storageMenu(model),model.reserve.length+'/2'));
   const guns=installation(view,model,selectedId,mount);
-  if(guns||base&&weapon){
+  if(guns||base&&current||weapon&&object.builtin){
+    const detach=!weapon?'':base?remove(view,id,'Снять орудие'):
+      object.builtin?purchase(view,'Снять орудие',{type:'unmount',pointId:id},'undo',unmountHint(model,weapon)):'';
     const option=heading(base?'Орудие штаба':'Орудие турели',base?'hq':'point')+
-      (base&&weapon?stats(run,weapon):'')+guns+(base&&weapon?remove(view,id,'Снять орудие'):'');
-    const label=base&&weapon?weaponLabel(weapon.type):weapon?'Сменить орудие':'Установить орудие';
-    actions.push(branch('equipment',base&&weapon?weapon.type:'swap',label,option));
+      (base?current:'')+guns+stack(detach+(base?targeting(view,object):''));
+    const label=base&&current?weaponLabel(weapon?.type||'mg'):weapon?'Сменить орудие':'Установить орудие';
+    actions.push(branch('equipment',base&&current?weapon?.type||'mg':'swap',label,option));
   }
-  actions.push(targeting(view,object));
+  if(!base)actions.push(targeting(view,object));
+  actions.push(blueprints(view,object));
   if(base)return baseControls(view,model,actions.join(''));
   actions.push(fortify(view,object),remove(view,id,'Демонтировать турель'));
-  return info+(weapon?stats(run,weapon):'')+stack(actions.join(''));
+  return info+current+stack(actions.join(''));
 }
 function renderObjectMenu(view,id,selectedWeaponId){
   const {run,arena}=view;
@@ -301,10 +358,12 @@ function renderObjectMenu(view,id,selectedWeaponId){
   const barricade=run.world.emplacements.find(p=>p.id===id&&p.kind==='barricade');
   if(barricade)return heading('Баррикада','barricade')+health(barricade)+
     (barricade.sections?.length?note(sectionHint):'')+note(delay('barricade'))+
+    (barricade.upgrades?.includes('barrier-slow')?note('Зыбкая земля замедляет врагов на 30% в радиусе двух клеток.'):'')+
     stack(fortify(view,barricade)+remove(view,id,'Убрать баррикаду'));
   const mine=run.world.mines.find(m=>m.id===id);
   if(mine)return heading(`Мины №${run.world.mines.indexOf(mine)+1}`,'mine')+
-    facts([['Заряды',`${mine.charges} из ${DEFENSES.mine.charges}`],['Урон за въезд',mine.damage]])+
+    facts([['Заряды',`${mine.charges} из ${mine.maxCharges??DEFENSES.mine.charges}`],['Урон за въезд',mine.damage]])+
+    (mine.upgrades?.includes('mine-camo')?note(isMineHidden(mine)?'Маскировка действует. Враг увидит только последний заряд.':'Маскировка снята.'):'')+
     note(mineLegend(mine))+note(delay('mine')+sapperHint(run))+stack(remove(view,id,'Убрать мины'));
   return '';
 }
@@ -314,6 +373,7 @@ function barricadeDetails(result){
   const point=result.state.world.emplacements.at(-1);
   const access=result.access||[];
   summary.push(`В центре ${point.hp} HP. Цена ${price(result.cost)}.`);
+  if(point.upgrades?.includes('barrier-slow'))summary.push(BLUEPRINTS['barrier-slow'].description);
   if(!point.sections?.length)summary.push('Места для секций нет.');
   const current=access.find(route=>route.kind==='current');
   const niche=access.find(route=>route.kind==='niche');
@@ -363,6 +423,11 @@ function previewText(result,command,run){
   if(command?.kind==='mine'){
     detail.push(mineLegend(result.state.world.mines.at(-1)),delay('mine'));
   }
+  if(command?.type==='install')detail.push(BLUEPRINTS[command.upgradeId].description);
+  if(command?.type==='unmount') {
+    const model=workshopModel(run);
+    detail.push(unmountHint(model,model.mounts.find(m=>m.id===command.pointId).weapon));
+  }
   if(command?.type==='dismantle')detail.push(removal(run,command.pointId));
   if(command?.type==='repair')detail.push(`Штаб получит ${command.amount} HP.`);
   if(command?.type==='swap'||command?.kind==='point')detail.push(moves(run,command));
@@ -377,4 +442,4 @@ function barricadeWarning(reason,applied=false){
     :'Постройка перекроет мост. Можно строить и начать волну.';
   return applied?'Проход закрыт. Можно начать волну.':'Проход будет закрыт. Можно строить и начать волну.';
 }
-module.exports={healthForecast,isBaseHealth,renderObjectMenu,barricadePreview,previewText,barricadeWarning,moves,gunName,repairAmount};
+module.exports={healthForecast,isBaseHealth,renderObjectMenu,barricadePreview,previewText,barricadeWarning,moves,gunName,repairAmount,rescueRepair};

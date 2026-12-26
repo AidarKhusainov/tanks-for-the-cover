@@ -137,3 +137,12 @@
   .trial-name b{margin-left:0}
   .trial-lineup li{flex-basis:44px}
 }
+
+.trial-weapon.twin{gap:5px;font-size:14px}
+.trial-weapon.twin b{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@container(max-width:251px){
+  .trial-weapon.twin b{font-size:12px}
+  .trial-weapon.twin [data-trial-slot]{min-width:27px;padding:0 4px}
+}
+.trial-weapon [data-trial-slot]{min-height:0;height:var(--header);min-width:32px;padding:0 6px}
+.trial-weapon [data-trial-slot][aria-pressed=true]{background:#204957;border-color:#78fff2;color:#b9fffa}

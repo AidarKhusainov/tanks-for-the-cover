@@ -140,3 +140,33 @@ test('the marked recovery window doubles weapon hits only on the stopped boss', 
   assert.equal(hit(boss, {...attack, weaponType: 'mine'}), 10);
   assert.equal(hit(enemy({bossPhase: 'pause'}), attack), 10);
 });
+
+test('camouflaged mines surprise the boss but the player still sees where its ram will stop',()=>{
+  const {visibleMines}=require('../experiments/tank-roguelite/src/domain/battle/tactics.js');
+  const run=scene(),geometry=makeGeometry(),boss=run.world.enemies[0];
+  const mine={id:'m',kind:'mine',x:6,y:12,r:.4,charges:3,maxCharges:3,damage:30,upgrades:['mine-camo']};
+  run.world.mines.push(mine);
+  assert.deepEqual(visibleMines(run,boss,geometry),[]);
+  advance(run,.2,geometry);
+  assert.equal(boss.threat.kind,'mine');
+  advance(run,1.8,geometry);
+  assert.equal(mine.charges,2);
+  assert.equal(boss.stopReason,'mine');
+  mine.charges=1;
+  assert.deepEqual(visibleMines(run,boss,geometry),[mine]);
+});
+
+test('soft ground affects ordinary boss movement without changing the telegraphed ram',()=>{
+  const {stepBoss}=require('../experiments/tank-roguelite/src/domain/battle/boss.js');
+  function distance(phase,slow){
+    const run=scene(),boss=run.world.enemies[0],end={x:8,y:12};
+    Object.assign(boss,{bossPhase:phase,cooldown:10,bodyAngle:0,waypoint:end,chargeEnd:end,chargeStart:{x:4,y:12}});
+    run.world.emplacements=[{id:'turret',kind:'point',builtin:true,hp:100,r:.45,x:4,y:14,upgrades:slow?['point-slow']:[]}];
+    stepBoss(run,boss,.05,makeGeometry(),()=>{});
+    return boss.x-4;
+  }
+  const normal=distance('move',false);
+  assert.ok(normal>0);
+  assert.ok(Math.abs(distance('move',true)-normal*.8)<1e-8);
+  assert.equal(distance('charge',true),distance('charge',false));
+});

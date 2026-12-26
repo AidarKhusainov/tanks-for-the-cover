@@ -3,6 +3,7 @@ const {escape}=require('./dom.js');
 const {icon,badge}=require('./art.js');
 const {weaponLabel,vehicleLabel,formatTime}=require('./model.js');
 const {terrainColors,crossingRoadWidth}=require('./terrain.js');
+const {vehicleAvailable,weaponAvailable}=require('../domain/profile.js');
 const {VEHICLES}=require('../content/vehicles.js');
 
 function arenaMap(arena){
@@ -64,32 +65,48 @@ function renderHangar(view,selection){
     <span>${escape(descriptions[arena.id]||arena.summary)}</span>
     <small>${arena.width} × ${arena.height}</small></span>
   </label>`);
-  const vehicles=['tracks','wheels'].map(id=>{
-    const open=profile.vehicles.includes(id),spec=VEHICLES[id];
+  const traits={
+    tracks:'Самая крепкая броня',
+    wheels:'Быстрее всех на дороге',
+    spider:'Две башни, медленный поворот',
+    hover:'Идёт по воде, на поворотах заносит'
+  };
+  const vehicles=Object.values(VEHICLES).map(spec=>{
+    const id=spec.id,open=vehicleAvailable(profile,id);
     const surface=arenaId==='mill-crossing'?'В пойме':arenaId==='mirage-gardens'?'На гравии':'На камнях';
     const speed=n=>String(n).replace('.',',');
     return `<label class="vehicle-card${vehicle===id?' selected':''}${open?'':' locked'}">
       ${radio('vehicle',id,vehicle,open)}
       <span class="gear-title">${badge(id)}<strong>${vehicleLabel(id)}</strong></span>
+      <span class="gear-trait">${traits[id]}</span>
       <span class="gear-stats"><span>Прочность <b>${spec.maxHp} HP</b></span>
       <span>На дороге <b>${speed(spec.speed.road)}</b></span><span>${surface} <b>${speed(spec.speed.rough)}</b></span></span>
     </label>`;
   });
-  const weapons=['cannon','flame','tesla'].map(type=>{
-    const open=profile.weapons.includes(type);
-    return `<label class="gun-card${weapon===type?' selected':''}${open?'':' locked'}">
-      ${radio('hangar-weapon',type,weapon,open)}${badge(type)}<strong>${weaponLabel(type)}</strong>
+  const guns=['cannon','mg','flame','tesla'];
+  const traitsByGun={cannon:'Дальний бой',mg:'Автоогонь',flame:'Поджог',tesla:'Оглушение'};
+  const gunChoices=(name,selected)=>guns.map(type=>{
+    const open=weaponAvailable(profile,type);
+    return `<label class="gun-card${selected===type?' selected':''}${open?'':' locked'}">
+      ${radio(name,type,selected,open)}${badge(type)}<span class="gun-name"><strong>${weaponLabel(type)}</strong><small>${traitsByGun[type]}</small></span>
     </label>`;
-  });
+  }).join('');
+  const twin=vehicle==='spider';
   return `<section class="hangar" aria-labelledby="hangar-title">
     <h2 id="hangar-title">${icon('hangar')} Ангар</h2>
     <fieldset><legend>Карта</legend><div class="arena-grid">${arenaCards.join('')}</div></fieldset>
     <fieldset><legend>Шасси <small>Скорость в клетках за секунду</small></legend><div class="vehicle-grid">${vehicles.join('')}</div>
       ${!profile.vehicles.includes('wheels')?`<p class="lock-hint">${icon('lock')} Колёса откроются после первого боя.</p>`:''}
     </fieldset>
-    <fieldset><legend>Стартовое орудие</legend><div class="gun-grid">${weapons.join('')}</div>
-      ${profile.weapons.length<3?`<p class="lock-hint">${icon('lock')} Попадите по врагу из трофейного орудия, чтобы взять его на старте.</p>`:''}
+    <fieldset><legend>${twin?'Первое орудие':'Стартовое орудие'}</legend>
+      <div class="gun-grid">${gunChoices('hangar-weapon',weapon)}</div>
     </fieldset>
+    ${twin?`<fieldset><legend>Второе орудие <small>Можно взять два одинаковых</small></legend>
+      <div class="gun-grid">${gunChoices('hangar-secondary',selection.secondaryWeaponType||'mg')}</div>
+    </fieldset>`:''}
+    ${weapon==='mg'||twin&&(selection.secondaryWeaponType||'mg')==='mg'?
+      `<p class="lock-hint">${icon('aim')} Отпустите огонь для автонаведения. Против тяжей пригодятся бронебойные патроны.</p>`:''}
+    ${guns.some(type=>!weaponAvailable(profile,type))?`<p class="lock-hint">${icon('lock')} Попадите по врагу из трофейного орудия, чтобы взять его на старте.</p>`:''}
     ${recordList(profile,arenas)}
   </section>`;
 }

@@ -4,11 +4,11 @@ const path=require('node:path');
 const crypto=require('node:crypto');
 const vm=require('node:vm');
 const MODULES=[
- 'content/arenas.js','content/vehicles.js','content/weapons.js','content/economy.js','content/waves.js',
+ 'content/arenas.js','content/vehicles.js','content/weapons.js','content/economy.js','content/upgrades.js','domain/run/experience.js','content/waves.js',
  'domain/run/state.js','domain/run/waves.js','domain/run/equipment.js','domain/run/settlement.js','domain/run/workshop.js','domain/run/upgrades.js',
- 'domain/battle/vehicles.js','domain/battle/weapons.js','domain/battle/emplacements.js','domain/battle/defenses.js','domain/battle/barricades.js','domain/battle/barricade-movement.js','domain/battle/evasion.js','domain/battle/tactics.js','domain/battle/targets.js','domain/battle/boss.js','domain/battle/sapper.js','domain/battle/simulation.js',
+ 'domain/battle/vehicles.js','domain/battle/status.js','domain/battle/weapons.js','domain/battle/emplacements.js','domain/battle/defenses.js','domain/battle/barricades.js','domain/battle/barricade-movement.js','domain/battle/evasion.js','domain/battle/tactics.js','domain/battle/targets.js','domain/battle/boss.js','domain/battle/sapper.js','domain/battle/simulation.js',
  'domain/profile.js','adapters/profile-store.js','adapters/tank-core.js','adapters/barricade-routing.js','application/journal.js','application/session.js',
- 'ui/input.js','ui/model.js','ui/art.js','ui/dom.js','ui/signals.js','ui/terrain.js','ui/superheavy.js','ui/sprites.js','ui/trial.js','ui/board.js','ui/gunline.js','ui/workshop.js','ui/choices.js','ui/upgrades.js','ui/onboarding.js','ui/hangar.js','ui/result.js','ui/audio.js','ui/layout.js','ui/map.js','ui/field.js','ui/index.js','main.js'
+ 'ui/input.js','ui/model.js','ui/art.js','ui/dom.js','ui/signals.js','ui/terrain.js','ui/superheavy.js','ui/sprites.js','ui/trial.js','ui/arsenal.js','ui/board.js','ui/gunline.js','ui/workshop.js','ui/choices.js','ui/upgrades.js','ui/onboarding.js','ui/hangar.js','ui/result.js','ui/audio.js','ui/level.js','ui/layout.js','ui/map.js','ui/field.js','ui/index.js','main.js'
 ];
 function spatialSource(){
  const source=fs.readFileSync(path.join(__dirname,'../../classic.html'),'utf8');
@@ -28,7 +28,7 @@ function build({write=true,playtest=false}={}){
  const source=modules.map(id=>`${JSON.stringify(id)}:function(module,exports,require){\n${fs.readFileSync(path.join(__dirname,'src',id),'utf8')}\n}`).join(',\n');
  const bundle=`(function(){'use strict';\nconst factories={${source}};\nconst cache={};function load(id){if(cache[id])return cache[id].exports;if(!factories[id])throw new Error('Unknown bundled module: '+id);const module={exports:{}};cache[id]=module;factories[id](module,module.exports,function(request){if(!request.startsWith('.'))throw new Error('External dependency: '+request);const parts=id.split('/');parts.pop();for(const part of request.split('/')){if(part==='..')parts.pop();else if(part!=='.')parts.push(part);}let target=parts.join('/');if(!target.endsWith('.js'))target+='.js';return load(target);});return module.exports;}if(typeof document!=='undefined'){${entry};}})();`;
  const scripts=[spatialSource(),bundle].map(s=>'<script>\n'+s.replace(/<\/script/gi,'<\\/script')+'\n</script>').join('\n');
- const css=['ui/game.css','upgrade.css','mines.css','ui/preparation.css','ui/workshop.css','ui/gunline.css','ui/menus.css'].map(file=>fs.readFileSync(path.join(__dirname,'src',file),'utf8')).join('\n')+(playtest?'\n'+fs.readFileSync(path.join(__dirname,'src/ui/playtest.css'),'utf8'):'');
+ const css=['ui/game.css','upgrade.css','mines.css','ui/preparation.css','ui/workshop.css','ui/gunline.css','ui/menus.css','ui/chassis.css','ui/level.css'].map(file=>fs.readFileSync(path.join(__dirname,'src',file),'utf8')).join('\n')+(playtest?'\n'+fs.readFileSync(path.join(__dirname,'src/ui/playtest.css'),'utf8'):'');
  const hash=crypto.createHash('sha256').update(scripts+css+template).digest('hex').slice(0,12);
  const html=template.replace('<!-- ROGUELITE_STYLE -->',()=>'<style>\n'+css+'\n</style>').replace('<!-- ROGUELITE_SCRIPT -->',()=>scripts).replaceAll('__BUILD_ID__',hash);
  if(write)fs.writeFileSync(path.join(__dirname,playtest?'tanks-roguelite-playtest.html':'tanks-roguelite.html'),html);

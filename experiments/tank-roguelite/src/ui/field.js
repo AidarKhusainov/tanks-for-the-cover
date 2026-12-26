@@ -4,19 +4,19 @@ const {scrapMark,escape}=require('./dom.js');
 const {renderObjectMenu,barricadePreview,previewText,healthForecast,isBaseHealth}=require('./workshop.js');
 const {guideCard}=require('./onboarding.js');
 const {icon,badge}=require('./art.js');
-const {WEAPONS,UPGRADE_EFFECTS}=require('../content/weapons.js');
+const {UPGRADE_EFFECTS}=require('../content/weapons.js');
 const {drawBoard}=require('./board.js');
 const {trialFrame}=require('./trial.js');
 const {weaponStats}=require('../domain/battle/weapons.js');
 
 function weaponForecast({type,upgrades}){
-  const gun=WEAPONS[type];
+  const gun=weaponStats({world:{time:0},weapons:{preview:{type,upgrades,lastAttackAt:0}}},{weaponId:'preview'});
   const fmt=n=>String(+n.toFixed(2)).replace('.',',');
   const effect=upgrades.includes('opening-shot')?
     fmt(gun.damage*UPGRADE_EFFECTS.openingShot)+' урона после паузы в '+fmt(UPGRADE_EFFECTS.openingRest)+' с':
-    {flame:'Бьёт по площади перед собой',cannon:'Бьёт по одной цели',tesla:'Задевает до '+gun.jumps+' целей'}[type];
+    {flame:'Бьёт по площади перед собой',cannon:'Бьёт по одной цели',mg:'Автоогонь по ближайшей цели',tesla:'Третье попадание оглушает на 2 с'}[type];
   return `<div class="weapon-preview">${badge(type)}<b>${gun.label}</b>
-    <span>${fmt(gun.damage)} урона каждые ${fmt(gun.cooldown)} с</span><small>${effect}</small></div>`;
+    <span>${fmt(gun.damage*(gun.pellets||1))} урона каждые ${fmt(gun.cooldown)} с</span><small>${effect}</small></div>`;
 }
 
 function createField(root,onPreview){
@@ -30,7 +30,7 @@ function createField(root,onPreview){
   let armed=null,tipId='',hovered='',trigger=null,dimensions='',page='',weapon='',placing=false;
   const stack=[];
   let pinned=null,displayed=null,keepBase=false;
-  let trial=null,trialKey='',lastFire=-Infinity,fireButton=null,readyAt=0;
+  let trialSecondary=false,trial=null,trialKey='',lastFire=-Infinity,fireButton=null,readyAt=0;
   const previews=new Map();
   const target=id=>[...targets.children].find(el=>el.dataset.object===id);
   const win=root.ownerDocument.defaultView;
@@ -106,7 +106,7 @@ function createField(root,onPreview){
   }
   function close(restoreFocus=false){
     reset();id='';page='';placing=false;stack.length=0;popup.hidden=true;
-    lastFire=-Infinity;readyAt=0;trialKey='';
+    lastFire=-Infinity;readyAt=0;trialKey='';trialSecondary=false;
     if(restoreFocus&&trigger?.isConnected)trigger.focus({preventScroll:true});
     trigger=null;
   }
@@ -133,7 +133,7 @@ function createField(root,onPreview){
     if(!trigger){close();return;}
     trigger.setAttribute('aria-expanded','true');
     popup.hidden=false;popup.dataset.page=page;
-    const html=renderObjectMenu(view,id,weapon);
+    const html=renderObjectMenu({...view,trialSecondary},id,weapon);
     const group=root.ownerDocument.createElement('div');
     group.innerHTML=html;
     const closeKey=`<button class="close" type="button" aria-label="${stack.length?'Назад':'Закрыть'}" data-action="close-popup">${icon(stack.length?'undo':'close')}</button>`;
@@ -172,7 +172,7 @@ function createField(root,onPreview){
     }
     popup.setAttribute('aria-label',gunline?'Ворота и пробный выстрел':hq?'Штаб':title?.textContent||'Действия на карте');
     popup.dataset.kind=items.find(o=>o.id===id).kind;
-    if(page==='equipment')pinned=box.querySelector('[data-equip-apply]:enabled');
+    if(page==='equipment'||page==='secondary')pinned=box.querySelector('[data-equip-apply]:enabled');
     if(page==='barricade')changeBarricade();
     const shortcuts=box.querySelector('details');
     if(shortcuts)shortcuts.ontoggle=()=>{if(shortcuts.isConnected)locate();};
@@ -280,13 +280,13 @@ function createField(root,onPreview){
     if(!el)return;
     trialKey=el.dataset.trialIndex;
     for(const b of box.querySelectorAll('[data-trial-index]'))b.setAttribute('aria-pressed',String(el===b));
-    trial={entry:view.attack.queue[Number(trialKey)],aiming:false,elapsed:null,rest:Infinity};
+    trial={secondary:trialSecondary,entry:view.attack.queue[Number(trialKey)],aiming:false,elapsed:null,rest:Infinity};
     if(focus){positionTrial();focusInside(el);}
   }
   function fireTrial(){
     const now=win.performance.now();
     if(!trial?.frame?.aim||now<readyAt)return;
-    const cooldown=weaponStats(view.run,view.run.world.player).cooldown;
+    const cooldown=weaponStats(view.run,view.run.world.player,trial.secondary).cooldown;
     trial.rest=(now-lastFire)/1000;
     trial.elapsed=0;
     lastFire=now;readyAt=now+cooldown*1000;
@@ -294,6 +294,14 @@ function createField(root,onPreview){
     fireButton.classList.remove('reloading');
     void fireButton.offsetWidth;
     fireButton.classList.add('reloading');
+  }
+  function changeSlot(slot){
+    const secondary=slot==='secondary';
+    if(trialSecondary===secondary)return;
+    trialSecondary=secondary;
+    lastFire=-Infinity;readyAt=0;
+    show(id,page,weapon,false);
+    focusInside(box.querySelector('[data-trial-slot][aria-pressed=true]'));
   }
   function changeLane(lane,keyboard){
     trialKey='';
@@ -320,7 +328,7 @@ function createField(root,onPreview){
     box.querySelector('.after')?.remove();
     if(!preview.ok)return;
     if(health)updateMeter(preview.state);
-    if(command.type==='swap'||command.kind==='point'){
+    if(command.type==='swap'||command.kind==='point'&&command.weaponId){
       hint.innerHTML=weaponForecast(preview.state.weapons[command.weaponId]);
       hint.hidden=false;locateHint();
     }
@@ -353,8 +361,10 @@ function createField(root,onPreview){
     const hole=(a,b,size)=>`radial-gradient(circle ${size}px at ${a}px ${b}px,transparent 71%,#000 100%)`;
     const fx=x-frame.offsetLeft,fy=y-frame.offsetTop;
     const masks=[hole(fx,fy,radius)];
+    const avoid=[view.run.world.player,view.run.world.base].map(point);
     if(tip.id==='defend'){
       const gate=point(view.arena.gates[view.attack.groups[0].lane]);
+      avoid.push(gate);
       masks.push(hole(gate.x-frame.offsetLeft,gate.y-frame.offsetTop,gate.r+32));
     }
     veil.style.maskImage=masks.join(',');
@@ -362,7 +372,7 @@ function createField(root,onPreview){
     veil.style.setProperty('--size',(radius*1.6)+'px');
     const portrait=area.clientHeight-frame.clientHeight>guide.offsetHeight*2+140;
     if(portrait)position(guide,{x:(area.clientWidth-guide.offsetWidth)/2,y:frame.offsetTop+frame.clientHeight+13});
-    else anchorAt(guide,x,y,radius,{top:65,bottom:77});
+    else anchorAt(guide,x,y,radius,{top:area.clientHeight<=360?48:65,bottom:77,avoid});
   }
   function render(next,tip,blocked){
     view=next;
@@ -390,6 +400,16 @@ function createField(root,onPreview){
     }
     const size=area.clientWidth+'/'+area.clientHeight;
     if(dimensions!==size){dimensions=size;locate();}
+    // Keep the ram shortcut close to HQ, but off selectable hulls. Reserve
+    // the space below it for the repair panel, including on short screens.
+    if(!id&&!blocked&&run.phase==='prep'&&run.wave===15){
+      const key=get('.risk-key');
+      if(key&&key.getAttribute('aria-expanded')!=='true'){
+        const base=point(run.world.base),height=area.clientHeight;
+        const bottom=height<=460?height-98:height/2+6;
+        anchorAt(key,base.x,base.y,base.r,{top:64,bottom,avoid:items.filter(o=>o.kind!=='base').map(point)});
+      }
+    }
     highlight(id||blocked?null:tip);
     if(trial){
       const now=win.performance.now();
@@ -420,7 +440,7 @@ function createField(root,onPreview){
     if(!view||win.matchMedia('(prefers-reduced-motion: reduce)').matches)return;
     const base=point(view.run.world.base);
     for(const event of events){
-      if(event.type!=='enemy-killed'||!event.carrier||event.weaponType==='cannon')continue;
+      if(event.type!=='enemy-killed'||(!event.miniBoss&&(!event.carrier||event.weaponType==='cannon')))continue;
       const start=point(event),prize=root.ownerDocument.createElement('span');
       prize.className='prize';prize.innerHTML=icon(event.weaponType);prize.setAttribute('aria-hidden','true');
       area.append(prize);
@@ -430,7 +450,7 @@ function createField(root,onPreview){
       animation.onfinish=()=>prize.remove();
     }
   }
-  return {canvas,tab,focusInside,armTouch,selectTrial,changeLane,fireTrial,applyHealth,open,enter,back,close,changeWeapon,changeBarricade,render,clearPreview,previewAction,feedback,loot,
+  return {canvas,tab,focusInside,armTouch,selectTrial,changeSlot,changeLane,fireTrial,applyHealth,open,enter,back,close,changeWeapon,changeBarricade,render,clearPreview,previewAction,feedback,loot,
     setHover(value){hovered=value;},
     get id(){return id;},get placing(){return placing;},get trigger(){return trigger;},get tipId(){return tipId;}};
 }
