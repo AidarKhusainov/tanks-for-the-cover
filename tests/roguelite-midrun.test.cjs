@@ -1,8 +1,8 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict');
 const {planMatrix,runCampaign,runDiagnostic}=require('../tools/roguelite-scenes.cjs');
-test('all four arenas and all four branch combinations have deterministic queues and unique enemy IDs',()=>{
-  const matrix=planMatrix();assert.equal(matrix.length,16);
+test('all five arenas and all four branch combinations have deterministic queues and unique enemy IDs',()=>{
+  const matrix=planMatrix();assert.equal(matrix.length,20);
   for(const id of new Set(matrix.map(e=>e.arenaId))){
     const rows=matrix.filter(e=>e.arenaId===id);
     assert.equal(new Set(rows.map(e=>JSON.stringify(e.branches))).size,4);

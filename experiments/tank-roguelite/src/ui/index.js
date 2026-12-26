@@ -288,7 +288,10 @@ function createUI({root,onAction,onPreview,storage}){
   }
   function render(next){
     if(destroyed)return;
-    if(view?.arena!==next.arena)area.style.setProperty('--board-ratio',next.arena.width/next.arena.height);
+    if(view?.arena!==next.arena){
+      area.dataset.arena=next.arena.id;
+      area.style.setProperty('--board-ratio',next.arena.width/next.arena.height);
+    }
     view=next;
     const {run,screen}=view,world=run.world;
     const key=[run.id,run.mode,run.phase,run.wave].join('/');
