@@ -30,7 +30,7 @@ function validPositions(session) {
   const run=session.run,geometry=session.simulation.geometry;
   return [run.world.player,...run.world.enemies,...run.world.emplacements].filter(o=>o.hp>0).every(o=>geometry.positionFree(run,o,o.x,o.y));
 }
-function fight(session,input,{seconds=90,wallMilliseconds=15000}={}) {
+function fight(session,input,{seconds=240,wallMilliseconds=240000}={}) {
   const events=[],started=Date.now(),time=session.run.time,wave=session.run.wave;
   let timedOut=null;
   for(let i=0;session.run.phase==='battle'&&!session.run.result;i++) {
@@ -109,8 +109,12 @@ function comparePointLoss(arenaId) {
   return {id:`${arenaId}:first-point-loss`,arenaId,seed:1,mode:'diagnostic',commonStateSha256:sha(common),factor:'Only pre-existing point HP changes; the same real heavy shots hit it before identical delayed player input.',playerFireDelay:1.5,variants};
 }
 
+// Key 2 sends the next wave from the north and west on both test maps.
+const PLACEMENT_SEED=2;
 function firstCarrier(arenaId,tactic) {
   const session=diagnostic(arenaId),run=session.run;
+  run.seed=PLACEMENT_SEED;
+  run.choices=planWave(run).branches;
   const gate=session.simulation.geometry.spawn('west'),playerInitialAt={x:7,y:6.8};
   Object.assign(run.world.player,playerInitialAt,{angle:Math.atan2(gate.y-playerInitialAt.y,gate.x-playerInitialAt.x)});
   run.world.queue=[{at:.1,lane:'west',type:'heavy',weaponType:'flame',carrier:true,id:'cal:first-carrier'}];
@@ -125,6 +129,8 @@ function firstCarrier(arenaId,tactic) {
   return {session,battle,commonStateSha256,threshold,playerInitialAt};
 }
 function stageNorth(session) {
+  const plan=planWave(session.run);
+  if(plan.wave!==3||!plan.queue.some(e=>e.lane==='north'))throw new Error('Expected a northern arrival on wave three');
   const gate=session.simulation.geometry.spawn('north');
   return move(session,{id:'north-intercept',x:gate.x,y:gate.y+4.5});
 }
@@ -145,12 +151,12 @@ function compareFirstPlacements(arenaId) {
       const startTime=current.run.time,policy=createPolicy(current),battle=fight(current,()=>policy.input());
       const laneById=Object.fromEntries(battle.events.filter(e=>e.type==='enemy-spawned').map(e=>[e.enemyId,e.lane]));
       const firstNorth=battle.events.find(e=>e.type==='weapon-hit'&&e.ownerId==='player'&&laneById[e.targetId]==='north');
-      mounts.push({placement,available:true,command,connectionCost:response.cost,remainingFreeConnections:current.run.freeConnections,flankPreparationSeconds:flank.preparationSeconds,flankReached:flank.reached,firstNorthHitAtBattleTime:firstNorth?round(firstNorth.time):null,firstNorthHitInFollowupSeconds:firstNorth?round(firstNorth.time-startTime):null,metrics:metrics(current,[...preparationEvents,...battle.events],battle)});
+      mounts.push({placement,available:true,command,connectionCost:response.cost,remainingFreeConnections:current.run.freeConnections,flankPreparationSeconds:flank.preparationSeconds,flankReached:flank.reached,firstNorthHitAtBattleTime:firstNorth?round(firstNorth.battleTime):null,firstNorthHitInFollowupSeconds:firstNorth?round(firstNorth.battleTime-startTime):null,metrics:metrics(current,[...preparationEvents,...battle.events],battle)});
     }
     const firstHit=seed.battle.events.find(e=>e.type==='weapon-hit'&&e.ownerId==='player');
-    variants.push({tactic,commonStateSha256:seed.commonStateSha256,playerInitialAt:seed.playerInitialAt,movementPolicy:'same active pursuit; only fire gate changes',fireCondition:tactic==='early'?'first available shot':`carrier.x >= ${seed.threshold}`,firstHitAt:firstHit?round(firstHit.time):null,death,metrics:metrics(session,seed.battle.events,seed.battle),placementControlStateSha256:sha(snapshot),placements:mounts});
+    variants.push({tactic,commonStateSha256:seed.commonStateSha256,playerInitialAt:seed.playerInitialAt,movementPolicy:'same active pursuit; only fire gate changes',fireCondition:tactic==='early'?'first available shot':`carrier.x >= ${seed.threshold}`,firstHitAt:firstHit?round(firstHit.battleTime):null,death,metrics:metrics(session,seed.battle.events,seed.battle),placementControlStateSha256:sha(snapshot),placements:mounts});
   }
-  return {id:`${arenaId}:first-carrier-placement`,arenaId,seed:1,mode:'diagnostic',allInitialRunStatesEqual:new Set(variants.map(v=>v.commonStateSha256)).size===1,factor:'First compare only the player fire gate; within each resulting state change only the trophy mount via one workshop command. Same authored wave 3 tests the north approach.',variants,gap:'The isolated carrier scene omits the other wave-two enemies. This is a tactical control, not a fresh ordinary campaign.'};
+  return {id:`${arenaId}:first-carrier-placement`,arenaId,seed:PLACEMENT_SEED,mode:'diagnostic',allInitialRunStatesEqual:new Set(variants.map(v=>v.commonStateSha256)).size===1,factor:'First compare only the player fire gate; within each resulting state change only the trophy mount via one workshop command. Same authored wave 3 tests the north approach.',variants,gap:'The isolated carrier scene omits the other wave-two enemies. This is a tactical control, not a fresh ordinary campaign.'};
 }
 
 function compareStrategy(arenaId) {
@@ -163,7 +169,7 @@ function compareStrategy(arenaId) {
   if(!source.run.world.emplacements.some(p=>p.kind==='point'))return {id:`${arenaId}:strategy`,arenaId,mode:'diagnostic',error:'The first point did not survive the common wave-three seed'};
   const card=getUpgradeOffers(source.run).find(c=>c.id==='turret')||getUpgradeOffers(source.run).find(c=>c.available);
   if(card)source.action('upgrade',{id:card.id,weaponId:card.weaponId});
-  source.action('scout',{id:'tesla'});source.drainEvents();
+  source.drainEvents();
   const common=copy(source.run),variants=[];
   for(const name of ['mobile-only','defended-active','defended-no-input']) {
     const session=restore(common),commands=[];
@@ -177,11 +183,11 @@ function compareStrategy(arenaId) {
     const firstWaveMetrics=metrics(session,[...preparationEvents,...battle.events],battle);
     variants.push({name,commands,inputPolicy:name==='defended-no-input'?'none':'same active policy',metrics:firstWaveMetrics,continuation:continueStrategy(session,name)});
   }
-  return {id:`${arenaId}:strategy-after-three`,arenaId,seed:1,mode:'diagnostic',branches:{4:'tesla',6:'carrier'},commonStateSha256:sha(common),startingWave:4,startingVehicle:'tracks',startingWeapon:'cannon',horizon:'Primary matched contrast is authored wave 4. Each policy then continues with legal preparation until the run result or a recorded timeout.',startingBaseHp:common.world.base.hp,startingScrap:common.scrap,startingPreparationSeconds:round(common.preparationTime),pairedFactors:[{a:'mobile-only',b:'defended-active',factor:'Keep versus voluntarily dismantle the same already-paid point; same active player policy for wave four.'},{a:'defended-active',b:'defended-no-input',factor:'Only player combat input is disabled; the point and every starting resource are identical.'}],variants,gap:'The mobile-only control retains the already-spent construction investment. It is not an optimized equal-budget build search. Continuations apply a standing mobile/no-defense versus normal defended preparation policy, so later adaptive purchases are reported as policy outcomes, not a pure one-field state effect or human inactivity.'};
+  return {id:`${arenaId}:strategy-after-three`,arenaId,seed:common.seed,mode:'diagnostic',branches:planWave(common).branches,commonStateSha256:sha(common),startingWave:4,startingVehicle:'tracks',startingWeapon:'cannon',horizon:'Primary matched contrast is authored wave 4. Each policy then continues with legal preparation until the run result or a recorded timeout.',startingBaseHp:common.world.base.hp,startingScrap:common.scrap,startingPreparationSeconds:round(common.preparationTime),pairedFactors:[{a:'mobile-only',b:'defended-active',factor:'Keep versus voluntarily dismantle the same already-paid point; same active player policy for wave four.'},{a:'defended-active',b:'defended-no-input',factor:'Only player combat input is disabled; the point and every starting resource are identical.'}],variants,gap:'The mobile-only control retains the already-spent construction investment. It is not an optimized equal-budget build search. Continuations apply a standing mobile/no-defense versus normal defended preparation policy, so later adaptive purchases are reported as policy outcomes, not a pure one-field state effect or human inactivity.'};
 }
 
 function compareSecondCarrier(arenaId) {
-  const source=pointSeed(arenaId,{cannon:true,wave:6}),run=source.run,point=run.world.emplacements[0];
+  const source=pointSeed(arenaId,{cannon:true,wave:9}),run=source.run,point=run.world.emplacements[0];
   Object.assign(run.world.player,{x:point.x+5.8,y:point.y-1.3,angle:Math.PI});
   const common=copy(run),threshold=point.x+(arenaId==='fork'?2.5:3.5),planned={x:threshold,y:point.y},variants=[];
   const sector={pointId:point.id,range:8,plannedPositionInsideRange:distance(point,planned)<=8,lineVisible:source.simulation.geometry.visible(run,point,{id:'planned-position',...planned})};
@@ -205,7 +211,7 @@ function compareSecondCarrier(arenaId) {
     const pointShots=battle.events.filter(e=>e.type==='shot'&&e.mountId===point.id).length;
     variants.push({name,commands,positionsValid,initialPoint,holdMethod:name==='point-fire-held'?{mode:'skip-carriers',productionFeature:true}:null,samePointAndWeapon:!initialPoint?null:initialPoint.id===point.id&&initialPoint.weaponId===point.weaponId&&initialPoint.x===point.x&&initialPoint.y===point.y&&initialPoint.hp===point.hp,playerFireCondition:`carrier.x >= ${threshold}`,movementPolicy:'same active pursuit',death,pointKilledBeforePlan:!!death&&death.x<threshold&&death.mountId===point.id,pointShots,fireHoldObserved:name==='point-fire-held'?pointShots===0:null,firstPointHitAt:firstPointHit?round(firstPointHit.time):null,independentFlameInstances:Object.values(session.run.weapons).filter(w=>w.type==='flame').map(w=>({id:w.id,sourceWave:w.source?.wave})),metrics:metrics(session,battle.events,battle)});
   }
-  return {id:`${arenaId}:second-carrier-position`,arenaId,seed:1,mode:'diagnostic',commonStateSha256:sha(common),pairedFactors:[{a:'point-dismantled',b:'competing-point',factor:'Presence of the paid active first point.'},{a:'point-fire-held',b:'competing-point',factor:'Same physical point, gun, HP and location; only the skip-carriers command changes target selection.'}],plannedPosition:planned,pointSectorBefore:sector,variants,gap:'The first point uses the starter cannon and the tank uses the first flame trophy. The scene isolates the second carrier; it does not fabricate the rest of wave six or human awareness of the visible sector.'};
+  return {id:`${arenaId}:second-carrier-position`,arenaId,seed:1,mode:'diagnostic',commonStateSha256:sha(common),pairedFactors:[{a:'point-dismantled',b:'competing-point',factor:'Presence of the paid active first point.'},{a:'point-fire-held',b:'competing-point',factor:'Same physical point, gun, HP and location; only the skip-carriers command changes target selection.'}],plannedPosition:planned,pointSectorBefore:sector,variants,gap:'The first point uses the starter cannon and the tank uses the first flame trophy. The scene isolates the next flame carrier on wave nine. It excludes the other groups and does not assess human awareness of the visible sector.'};
 }
 
 function prepositionAndStart(session,policy=createPolicy(session)) {
@@ -220,13 +226,12 @@ function prepositionAndStart(session,policy=createPolicy(session)) {
   if(!response.ok)throw new Error('Normal start refused: '+response.reason);
   return {policy,preparationSeconds:round(session.run.preparationTime-before),events:session.drainEvents()};
 }
-function prepareNormalWave(session,branches) {
-  const policy=createPolicy(session);policy.prepare(branches);return prepositionAndStart(session,policy);
+function prepareNormalWave(session) {
+  const policy=createPolicy(session);policy.prepare();return prepositionAndStart(session,policy);
 }
 function mobilePreparation(session) {
   const run=session.run,card=getUpgradeOffers(run).find(c=>c.available&&['range','opening-shot','turret','acceleration'].includes(c.id))||getUpgradeOffers(run).find(c=>c.available);
   if(!run.upgradeChosen&&card)session.action('upgrade',{id:card.id,weaponId:card.weaponId});
-  if([4,6].includes(run.wave))session.action('scout',{id:run.wave===4?'tesla':'carrier'});
   for(const point of [...session.run.world.emplacements].filter(p=>p.kind==='point'))session.action('workshop',{command:{type:'dismantle',pointId:point.id}});
   if(session.run.world.base.weaponId)session.action('workshop',{command:{type:'dismantle',pointId:'base'}});
   for(const body of [...session.run.world.wrecks])session.action('workshop',{command:{type:'scrap-wreck',wreckId:body.id}});
@@ -237,9 +242,9 @@ function mobilePreparation(session) {
 }
 function continueStrategy(session,name) {
   const waves=[],started=session.run.time,startPrep=session.run.preparationTime;
-  while(!session.run.result&&session.run.wave<=8) {
+  while(!session.run.result&&session.run.wave<=15) {
     if(session.run.phase!=='prep')return {outcome:'incomplete',reason:'Preparation was not reached',waves};
-    if(name==='mobile-only')mobilePreparation(session);else createPolicy(session).prepare({4:'tesla',6:'carrier'});
+    if(name==='mobile-only')mobilePreparation(session);else createPolicy(session).prepare();
     const start=prepositionAndStart(session),wave=session.run.wave,battle=fight(session,()=>name==='defended-no-input'?{}:start.policy.input());
     waves.push({wave,preparationSeconds:start.preparationSeconds,metrics:metrics(session,[...start.events,...battle.events],battle)});
     if(battle.timeout||battle.outcome==='incomplete')return {outcome:'incomplete',reason:battle.timeout||'Wave incomplete',waves};
@@ -251,7 +256,7 @@ function normalPrefix(arenaId,blueprintOpen) {
   const store=createProfileStore(null);store.save(profile);
   const session=createHeadlessSession({arenaId,seed:1,store}),prefix=[];session.drainEvents();
   while(session.run.wave<4&&!session.run.result) {
-    const wave=prepareNormalWave(session,{4:'tesla',6:'carrier'});
+    const wave=prepareNormalWave(session);
     const battle=fight(session,()=>wave.policy.input());prefix.push({wave:session.run.wave-1,outcome:battle.outcome,battleSeconds:battle.battleSeconds,preparationSeconds:wave.preparationSeconds});
     if(battle.outcome!=='cleared')break;
   }
@@ -259,12 +264,13 @@ function normalPrefix(arenaId,blueprintOpen) {
 }
 function compareBlueprintEconomy(arenaId) {
   const variants=[];
-  for(const blueprintOpen of [false,true])for(const branch of ['scrap','tesla']) {
+  for(const blueprintOpen of [false,true]) {
     const {session,initialProfile,prefix}=normalPrefix(arenaId,blueprintOpen);
-    if(session.run.wave!==4||session.run.result){variants.push({blueprintOpen,branch,error:'Ordinary prefix did not reach preparation four',prefix});continue;}
+    if(session.run.wave!==4||session.run.result){variants.push({blueprintOpen,error:'Ordinary prefix did not reach preparation four',prefix});continue;}
     const control={stateSha256:sha(session.run),baseHp:session.run.world.base.hp,scrap:session.run.scrap,repairAvailable:session.run.repairAvailable,gearSha256:sha(session.run.weapons)};
-    const start=prepareNormalWave(session,{4:branch,6:'carrier'});
-    const commonAttack=planWave(session.run).queue.filter(e=>e.groupId==='common');
+    const start=prepareNormalWave(session);
+    const commonAttack=planWave(session.run).queue;
+    if(!commonAttack.some(e=>e.carrier&&e.weaponType==='tesla'))throw new Error('Missing wave-four Tesla carrier');
     const fourth=fight(session,()=>start.policy.input());
     const fourthMetrics=metrics(session,[...start.events,...fourth.events],fourth);
     const afterFourth={baseHp:session.run.world.base.hp,scrap:session.run.scrap,repairAvailable:session.run.repairAvailable,teslaBlueprint:session.profile.weapons.includes('tesla')};
@@ -273,24 +279,24 @@ function compareBlueprintEconomy(arenaId) {
       for(let i=0;i<2&&session.run.wave<=6&&!session.run.result;i++) {
         const beforePrep={wave:session.run.wave,scrap:session.run.scrap,baseHp:session.run.world.base.hp,repairAvailable:session.run.repairAvailable};
         let blueprintProbe=null;
-        if(i===1&&branch==='tesla') {
+        if(i===1) {
           const tesla=Object.values(session.run.weapons).find(w=>w.type==='tesla'&&w.source);
           if(tesla){const command={type:'swap',weaponId:tesla.id,target:{kind:'tank'}};const result=session.action('workshop',{command});blueprintProbe={command,ok:result.ok,cost:result.cost,purpose:'Equip the acquired trophy through an ordinary action to observe its first enemy hit after the economy comparison.'};}
         }
-        const next=prepareNormalWave(session,{4:branch,6:'carrier'});
+        const next=prepareNormalWave(session);
         const afterPrep={scrap:session.run.scrap,baseHp:session.run.world.base.hp,repairAvailable:session.run.repairAvailable,teslaBlueprint:session.profile.weapons.includes('tesla')};
         const battle=fight(session,()=>next.policy.input());events.push(...next.events,...battle.events);
         followups.push({wave:beforePrep.wave,beforePrep,afterPrep,preparationSeconds:next.preparationSeconds,blueprintProbe,metrics:metrics(session,[...next.events,...battle.events],battle)});
-        if(branch==='scrap'||events.some(e=>e.type==='weapon-hit'&&e.ownerId==='player'&&e.weaponType==='tesla'&&e.targetKind==='enemy')||battle.outcome!=='cleared')break;
+        if(events.some(e=>e.type==='weapon-hit'&&e.side==='player'&&e.weaponType==='tesla'&&e.targetKind==='enemy')||battle.outcome!=='cleared')break;
       }
     }
-    const firstTesla=events.find(e=>e.type==='weapon-hit'&&e.ownerId==='player'&&e.weaponType==='tesla'&&e.targetKind==='enemy');
+    const firstTesla=events.find(e=>e.type==='weapon-hit'&&e.side==='player'&&e.weaponType==='tesla'&&e.targetKind==='enemy');
     const unlock=events.find(e=>e.type==='profile-unlocked'&&e.kind==='weapon'&&e.id==='tesla');
     const economyEvents=events.filter(e=>e.type==='workshop-applied').map(e=>({wave:e.wave,type:e.action.type,kind:e.action.kind??null,wreckId:e.action.wreckId??null,weaponId:e.action.weaponId??null,target:e.action.target?.kind??null,cost:e.cost,refund:e.refund}));
-    variants.push({blueprintOpen,branch,mode:session.run.mode,directStateEdits:0,initialProfile:{vehicles:initialProfile.vehicles,weapons:initialProfile.weapons},prefix,control,commonAttackSha256:sha(commonAttack),fourth:{preparationSeconds:start.preparationSeconds,metrics:fourthMetrics,teslaBlueprintBeforeTrophyHit:afterFourth.teslaBlueprint},followups,economyEvents,firstTeslaHit:firstTesla?{wave:firstTesla.wave,time:round(firstTesla.time),sequence:firstTesla.sequence,mountId:firstTesla.mountId,weaponId:firstTesla.weaponId}:null,blueprintUnlock:unlock?{wave:unlock.wave,time:round(unlock.time),sequence:unlock.sequence}:null,unlockFollowsFirstTrophyHit:blueprintOpen||branch==='scrap'?null:!!firstTesla&&!!unlock&&unlock.sequence>firstTesla.sequence&&unlock.time===firstTesla.time,finalBlueprint:session.profile.weapons.includes('tesla')});
+    variants.push({blueprintOpen,mode:session.run.mode,directStateEdits:0,initialProfile:{vehicles:initialProfile.vehicles,weapons:initialProfile.weapons},prefix,control,commonAttackSha256:sha(commonAttack),fourth:{preparationSeconds:start.preparationSeconds,metrics:fourthMetrics,teslaBlueprintBeforeTrophyHit:afterFourth.teslaBlueprint},followups,economyEvents,firstTeslaHit:firstTesla?{wave:firstTesla.wave,time:round(firstTesla.time),sequence:firstTesla.sequence,mountId:firstTesla.mountId,weaponId:firstTesla.weaponId}:null,blueprintUnlock:unlock?{wave:unlock.wave,time:round(unlock.time),sequence:unlock.sequence}:null,unlockFollowsFirstTrophyHit:blueprintOpen?null:!!firstTesla&&!!unlock&&unlock.sequence>firstTesla.sequence&&unlock.time===firstTesla.time,finalBlueprint:session.profile.weapons.includes('tesla')});
   }
   const controls=variants.filter(v=>v.control);
-  return {id:`${arenaId}:tesla-vs-scrap-blueprint`,arenaId,seed:1,mode:'run',factors:'2x2: only branch four or the pre-existing Tesla blueprint changes within each paired comparison.',allInitialRunStatesEqual:new Set(controls.map(v=>v.control.stateSha256)).size===1,allCommonAttacksEqual:new Set(controls.map(v=>v.commonAttackSha256)).size===1,variants,gap:'These are scripted ordinary playthroughs with supplied closed/open profiles. They do not measure a person understanding the branch or reward.'};
+  return {id:`${arenaId}:tesla-blueprint`,arenaId,seed:1,mode:'run',factors:'Only the pre-existing Tesla blueprint changes. The seed, campaign and earned weapons are identical.',allInitialRunStatesEqual:new Set(controls.map(v=>v.control.stateSha256)).size===1,allCommonAttacksEqual:new Set(controls.map(v=>v.commonAttackSha256)).size===1,variants,gap:'These are scripted ordinary playthroughs with supplied closed/open profiles. They do not measure a person understanding the unlock or reward.'};
 }
 function runtimeFingerprint() {
   const root=path.resolve(__dirname,'../experiments/tank-roguelite/src'),files=[];
@@ -317,7 +323,7 @@ function runTacticsCalibration({only,onProgress=()=>{}}={}) {
     if(!only||only==='early-placement')add(`${arenaId}:first-carrier-placement`,()=>compareFirstPlacements(arenaId));
     if(!only||only==='strategy')add(`${arenaId}:strategy-after-three`,()=>compareStrategy(arenaId));
     if(!only||only==='second-carrier')add(`${arenaId}:second-carrier-position`,()=>compareSecondCarrier(arenaId));
-    if(!only||only==='blueprint')add(`${arenaId}:tesla-vs-scrap-blueprint`,()=>compareBlueprintEconomy(arenaId));
+    if(!only||only==='blueprint')add(`${arenaId}:tesla-blueprint`,()=>compareBlueprintEconomy(arenaId));
     if(!only||only==='losses'){add(`${arenaId}:first-chassis-loss`,()=>compareChassisLoss(arenaId));add(`${arenaId}:first-point-loss`,()=>comparePointLoss(arenaId));}
   }
   const failures=[];
@@ -329,9 +335,10 @@ function runTacticsCalibration({only,onProgress=()=>{}}={}) {
       if(variant.continuation?.reason)failures.push({id:row.id,variant:variant.name,reason:variant.continuation.reason});
       if(row.id.endsWith('first-chassis-loss')&&(variant.metrics.trophyCount!==1||variant.metrics.carrierDeaths!==1))failures.push({id:row.id,variant:variant.name,reason:'Carrier reward invariant failed'});
       if(row.id.endsWith('first-point-loss')&&variant.name==='point-loss'&&(!variant.sameWeaponId||variant.weaponLocation?.kind!=='reserve'))failures.push({id:row.id,reason:'Destroyed point did not return its canonical gun'});
-      if(variant.unlockFollowsFirstTrophyHit===false)failures.push({id:row.id,variant:variant.branch,reason:'Tesla unlock not tied to first trophy hit'});
+      if(variant.unlockFollowsFirstTrophyHit===false)failures.push({id:row.id,variant:variant.blueprintOpen?'open':'closed',reason:'Tesla unlock not tied to first trophy hit'});
       if(variant.name==='point-fire-held'&&(!variant.samePointAndWeapon||!variant.fireHoldObserved||!variant.commands[0]?.ok||!(variant.death?.x>=row.plannedPosition.x)))failures.push({id:row.id,variant:variant.name,reason:'Carrier did not reach the planned position with the skip-carriers command'});
       for(const mount of variant.placements||[]) {
+        if(mount.available && !(mount.firstNorthHitInFollowupSeconds>0))failures.push({id:row.id,tactic:variant.tactic,placement:mount.placement,reason:'No hit on the northern wave-three column'});
         if(mount.metrics?.timeout||mount.flankReached===false)failures.push({id:row.id,tactic:variant.tactic,placement:mount.placement,reason:mount.metrics?.timeout||'Other flank was not reached'});
         if(!mount.available&&variant.metrics?.outcome==='cleared'&&(mount.placement!=='point'||variant.metrics.wreckCount>0))failures.push({id:row.id,tactic:variant.tactic,placement:mount.placement,reason:mount.reason});
       }

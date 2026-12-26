@@ -9,18 +9,18 @@ const {signalText} = require('../experiments/tank-roguelite/src/ui/signals.js');
 
 function wave(n, seed=1, arenaId='fork') {
   const s=diagnosticSession({arenaId}), r=s.run;
-  Object.assign(r,{seed,wave:n,phase:'battle',choices:{4:'tesla',6:'carrier'}});
+  Object.assign(r,{seed,wave:n,phase:'battle',choices:{}});
   Object.assign(r.world,{enemies:[],queue:planWave(r).queue});
   return s;
 }
 
-test('live vanguard precedes every heavy at the actual gate, including both scout variants and the boss',()=>{
+test('live vanguard precedes every heavy at the actual gate, including both carrier types and the boss',()=>{
   const gates=new Set();
   for(const arena of ['fork','courtyard']){
     const s=diagnosticSession({arenaId:arena});
-    for(const seed of [1,2,7,10,42,696]) for(const n of [2,4,6,7,8]){
+    for(const seed of [1,2,7,10,42,696]) for(const n of [2,4,6,7,9,15]){
       const {run:r}=s, w=r.world;
-      Object.assign(r,{seed,wave:n,phase:'battle',choices:{4:'tesla',6:'carrier'}});
+      Object.assign(r,{seed,wave:n,phase:'battle',choices:{}});
       Object.assign(w,{enemies:[],projectiles:[],waveTime:0,queue:planWave(r).queue});
       const planned=w.queue.filter(q=>['boss','heavy'].includes(q.type));
       for(let i=0;i<85 && w.queue.some(q=>planned.includes(q));i++) s.step(.1);
@@ -41,7 +41,7 @@ test('live vanguard precedes every heavy at the actual gate, including both scou
 
 test('a delayed gate cannot release a burst or count a dead vanguard as live cover',()=>{
   for(const lost of [false,true]){
-    const s=wave(8), w=s.run.world, g=s.simulation.geometry, free=g.positionFree;
+    const s=wave(15), w=s.run.world, g=s.simulation.geometry, free=g.positionFree;
     g.positionFree=(...args)=>w.waveTime>=6 && free(...args);
     for(let i=0;i<59;i++)s.step(.1);
     assert.equal(w.enemies.length,0);
@@ -67,7 +67,7 @@ test('the breach preview follows a heavy behind a screen',()=>{
   const s=wave(4),w=s.run.world;
   w.wrecks=[{id:'gate-block',kind:'wreck',r:.75,x:15,y:6.8,hp:50}];
   const path=s.simulation.geometry.previewPaths(s.run,planWave(s.run)).find(p=>p.lane==='north');
-  assert.equal(w.queue.find(e=>e.lane==='north').type,'medium');
+  assert.deepEqual(w.queue.filter(e=>e.lane==='north').map(e=>e.type),['light','medium','heavy']);
   assert.equal(path.targetId,'gate-block');
   assert.equal(path.decision,'breach');
 });
@@ -172,8 +172,8 @@ test('a clear incoming allied hit makes the next HQ shot decisive, a blocked she
   }
 });
 
-test('boss locks lethal HQ first, never retargets the lock on phase change or combines it with a charge',()=>{
-  const {w,step,events}=scene({type:'boss',x:24,r:.7,hp:1201,maxHp:1800,bossPhase:'move'});
+test('after the distraction the boss locks lethal HQ, never retargets the lock on phase change or combines it with a charge',()=>{
+  const {w,step,events}=scene({type:'boss',x:24,r:.7,hp:1201,maxHp:1800,bossPhase:'move',firedBeforeRam:true});
   const b=w.enemies[0];
   w.base.hp=14;
   Object.assign(w.player,{x:24,y:16});
@@ -239,7 +239,7 @@ test('an almost aligned boss uses the faster lethal cannon instead of marking a 
 
 test('the boss compares impact times before locking a shot, including time spent charging',()=>{
   for(const hp of [14,90]){
-    const {w,step,events}=scene({type:'boss',x:24,r:.7,hp:1800,maxHp:1800,bossPhase:'move',angle:Math.PI/2});
+    const {w,step,events}=scene({type:'boss',x:24,r:.7,hp:1800,maxHp:1800,bossPhase:'move',firedBeforeRam:true,angle:Math.PI/2});
     Object.assign(w.player,{x:24,y:16});
     w.base.hp=hp;
     step(2.4);
@@ -287,7 +287,7 @@ test('a visible mine just beyond the next step leaves time for a clear bypass',(
 
 test('forecasting an incoming shell uses remaining boss armour without spending the live plate',()=>{
   for(const hp of [14,90]){
-    const {w,r,g,step,events}=scene({type:'boss',x:24,r:.7,hp:20,maxHp:1800,bossPhase:'move',
+    const {w,r,g,step,events}=scene({type:'boss',x:24,r:.7,hp:20,maxHp:1800,bossPhase:'move',firedBeforeRam:true,
       angle:Math.PI/2,bodyAngle:Math.PI/2,plates:{front:420,left:170,right:170}});
     const boss=w.enemies[0];
     Object.assign(w.player,{x:24,y:16});
@@ -416,7 +416,7 @@ test('a sapper guard leaves a hidden shooter alone and does not replace the only
 
 test('a real vanguard cannot hide the barricade announced for the boss opening ram',()=>{
   for(const arena of ['fork','courtyard']){
-    const s=wave(8,1,arena), w=s.run.world;
+    const s=wave(15,1,arena), w=s.run.world;
     const block={id:'defence',kind:'barricade',x:24,y:10.67,r:.45,hp:190,side:'player'};
     w.emplacements.push(block);
     assert.equal(s.simulation.geometry.previewPaths(s.run,planWave(s.run)).find(p=>p.type==='boss').targetId,block.id);
@@ -441,7 +441,7 @@ test('a carrier with room to bypass a visible mine does not sprint into it',()=>
 });
 
 test('the opening breach cannot extend beyond the normal charge length',()=>{
-  const s=wave(8,13),w=s.run.world;
+  const s=wave(15,6),w=s.run.world;
   w.emplacements.push({id:'defence',kind:'barricade',x:18,y:10.5+10.5/27,r:.45,hp:190,side:'player'});
   for(let i=0;i<900;i++){
     s.step(1/60);
@@ -472,7 +472,7 @@ test('a previously unseen long shot cannot cause an instant tactical dodge',()=>
 
 test('journal records the actual entry inside a long browser frame',()=>{
   const s=wave(2);
-  for(let i=0;i<12;i++)s.step(.2);
+  for(let i=0;i<14;i++)s.step(.2);
   const arrivals=s.drainEvents().filter(e=>e.type==='enemy-spawned');
   assert.equal(arrivals.length,3);
   for(const a of arrivals){

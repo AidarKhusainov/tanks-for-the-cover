@@ -84,7 +84,7 @@ test('both paid defenses buy extra time after a boss charge', () => {
   const { DEFENSES } = require('../experiments/tank-roguelite/src/content/economy.js');
   for (const kind of ['mine', 'barricade', 'point']) {
     const run = makeRun(), events = [];
-    run.wave = 8;
+    run.wave = 15;
     const boss = enemy({ id: 'boss', type: 'boss', x: 4, y: 12, r: .85, hp: 620, maxHp: 620 });
     run.world.enemies = [boss];
     const defense = { id: kind, kind, x: 7, y: 12, r: .45, side: 'player', ...DEFENSES[kind] };
@@ -102,7 +102,7 @@ test('both paid defenses buy extra time after a boss charge', () => {
 test('the boss cannot walk through a mine while rounding a short corner before charging', () => {
   const { DEFENSES } = require('../experiments/tank-roguelite/src/content/economy.js');
   const run = makeRun(), events = [];
-  run.wave = 8;
+  run.wave = 15;
   const boss = enemy({ id: 'boss', type: 'boss', x: 4, y: 12, r: .85, hp: 620, maxHp: 620 });
   run.world.enemies = [boss];
   run.world.mines.push({ id: 'corner', kind: 'mine', x: 4, y: 13.9, ...DEFENSES.mine });

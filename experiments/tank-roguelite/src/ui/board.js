@@ -11,7 +11,8 @@ function gates(c,view){
   const {arena,run}=view;
   for(const [lane,g] of Object.entries(arena.gates)){
     const group=view.attack?.groups.find(a=>a.lane===lane || a.otherLane===lane);
-    const active=run.phase!=='result'&&!!group;
+    const refill=run.world.refill?.lanes;
+    const active=run.phase==='battle'&&refill?refill.includes(lane):run.phase!=='result'&&!!group;
     const color=active?'#ba382c':'#384e49';
     c.save();c.translate(g.x,g.y);
     c.rotate({west:0,east:Math.PI,north:Math.PI/2}[lane]);
@@ -31,9 +32,15 @@ function gates(c,view){
     c.restore();
     if(run.phase!=='battle'){
       // The approach can contain mines or wrecks. Keep both signs at the gate.
-      const north=lane==='north', final=active&&run.wave===8;
+      const north=lane==='north', final=active&&run.wave===15;
       const y=north ? .52 : g.y-g.h/2-.6;
       badge(c,north&&final?g.x-1.09:g.x,y,{west:'ЗАПАД',north:'СЕВЕР',east:'ВОСТОК'}[lane],color,'#fff7e2',.36);
+      if(active&&!final){
+        const first=view.attack.queue?.find(item=>item.lane===lane);
+        const stat=view.attack.duration?(first.pack?'ГРУППА '+(first.pack+1):'СТАРТ · 6'):
+          group.types.map(t=>({light:'Л',medium:'С',heavy:group.miniHp?'МИНИ':'Т','heavy:flame':'ОГОНЬ','heavy:tesla':'ТЕСЛА'})[t]).join(' ');
+        badge(c,north?g.x+2.5:g.x,north?y:y-.67,stat,'#172d40','#ffdc80',.36);
+      }
       if(final){
         const boss=view.attack.groups.some(a=>a.id==='boss' && a.lane===lane);
         const label=boss?'→ БОСС':north?'ПОДДЕРЖКА':'АТАКА + ПОДД.';
@@ -103,12 +110,20 @@ function drawWorld(c,run,guided=false,ghost,{arena,selectedId,pickingUpgrade,art
       badge(c,o.x,o.y+dy,'Без носителей','#18304b','#ffdd87',.37);
     }
   }
+  for(const m of world.bossMines||[]){
+    const delay=m.armAt-world.time;
+    circle(c,m.x,m.y,m.r,delay>0?'#fa901944':'#e019254f',delay>0?'#ff9f49':'#ae0e10',.09);
+    badge(c,m.x,m.y,delay>0?delay.toFixed(1).replace('.',','):'−20','#8a131b','#fff5d5',.38);
+  }
   for(const enemy of world.enemies){
     if(enemy.kind==='target'&&enemy.alive){
       circle(c,enemy.x,enemy.y,.51,'#f75143','#551d22',.065);
       circle(c,enemy.x,enemy.y,.33,'#fff9e2');circle(c,enemy.x,enemy.y,.165,'#e53630');
       if(!guided)badge(c,enemy.x+1.76,enemy.y,'Мишень','#962d26');
-    }else if(enemy.kind!=='target')tank(c,enemy,run);
+    }else if(enemy.kind!=='target'){
+      tank(c,enemy,run);
+      if(enemy.miniBoss)badge(c,enemy.x,enemy.y<2?enemy.y+1.2:enemy.y-1.2,'МИНИ-БОСС · '+Math.ceil(enemy.hp),'#5b2135','#ffdb78',.38);
+    }
   }
   tank(c,world.player,run);
   if(run.phase==='deployment'&&!guided){

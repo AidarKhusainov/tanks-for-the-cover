@@ -105,16 +105,9 @@ function drawChargeLanes(ctx,view){
   }
 }
 const callLabel=radio=>'Вызов сапёра · '+(Math.ceil(radio.left*10)/10).toFixed(1).replace('.',',')+' с';
-function reserveSignal(item,world){
-  const remaining=(item.readyAt??item.trigger.deadline)-world.waveTime;
-  const seconds=(Math.ceil(remaining*10-1e-8)/10).toFixed(1).replace('.',',');
-  if(remaining<=1e-8)return 'Резерв ждёт въезда';
-  if(item.readyAt!=null)return 'Резерв через '+seconds+' с';
-  if(item.trigger.kind==='passage' && world.waveTime<item.at)return '';
-  return 'Резерв · до '+seconds+' с';
-}
 function signalText(view){
   const run=view.run,world=run.world,signals=[];
+  if(world.bossMines?.some(m=>m.armAt>world.time))signals.push('Мины босса · покиньте отмеченные круги.');
   if(world.player.respawn>0)signals.push(`Возвращение танка через ${world.player.respawn.toFixed(1)} с`);
   for(const enemy of world.enemies){
     if(enemy.radio)signals.push(callLabel(enemy.radio)+'. Сорвите вызов, уничтожив отмеченный танк.');
@@ -130,7 +123,7 @@ function signalText(view){
     if(enemy.stuckTime>3)signals.push('Группа расчищает проход — её маршрут подсвечен.');
   }
   for(const warning of breachWarnings(view))signals.push(`ПРОЛОМ через ${warning.seconds.toFixed(1).replace('.',',')} с: тяж ударит по отмеченной преграде.`);
-  if(run.phase==='battle' && view.futureAttack){
+  if(run.phase==='battle' && view.futureAttack && run.wave!==14){
     const lanes=[...new Set(view.futureAttack.groups.map(group=>group.lane))].map(directionLabel);
     signals.push(`Разведка · следующая волна ${view.futureAttack.wave} — ${lanes.join(', ')}.`);
   }
@@ -183,10 +176,15 @@ function drawSapperSignals(ctx,{arena,run}){
   for(const item of world.queue){
     const gate=arena.gates[item.lane];
     if(item.type==='sapper')label(gate,'Сапёр в пути',2);
-    if(item.trigger){
-      const text=reserveSignal(item,world);
-      if(text)label({...gate,y:gate.y+3.8},text,3.8);
-    }
+  }
+  if(world.refill){
+    const delay=world.refill.readyAt-world.waveTime;
+    world.refill.lanes.forEach((lane,i)=>{
+      const gate=arena.gates[lane];
+      const role=world.refill.lanes.length===1?'Резерв':i?'К штабу':'Во фланг';
+      const s=delay>0?' · '+(Math.ceil(delay*10)/10).toFixed(1).replace('.',',')+' с':' · ждёт въезда';
+      label({...gate,y:lane==='north'?gate.y:gate.y+3.8},role+s,3.1);
+    });
   }
   for(const fx of world.effects)if(fx.kind==='sapper-cancelled')label(fx,'Вызов сорван',2,'#83ffca');
 }

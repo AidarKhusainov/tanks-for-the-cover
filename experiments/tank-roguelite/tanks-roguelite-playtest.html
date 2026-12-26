@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#101724">
-<meta name="roguelite-build" content="7159f7c6cecc">
+<meta name="roguelite-build" content="0e0cdfb34dd2">
 <title>Танчики — Трофейная оборона</title>
 <style>
 *{box-sizing:border-box}
@@ -96,15 +96,15 @@ footer button{pointer-events:auto}
 .wave-number{border-radius:4px 0 0 4px;min-width:57px;padding:6px 9px;font:800 16px monospace}
 .wave-number+.launch{border-radius:0 4px 4px 0}
 .launch{padding:10px 17px}
-.reselect{font-size:12px;min-height:32px;padding:4px 8px}
-.tip,.notice,.scout-lead{font-size:14px;font-weight:bold;box-shadow:var(--relief);color:var(--fg);background:var(--pane);
+.wave-goal{padding:6px 10px;border-radius:8px;background:#172d40;color:#ffdf89;font-size:13px;font-weight:700}
+.tip,.notice{font-size:14px;font-weight:bold;box-shadow:var(--relief);color:var(--fg);background:var(--pane);
   padding:8px 13px;border-radius:4px;pointer-events:none}
 .tip{display:none;position:absolute;bottom:calc(100% + 12px);max-width:70vw;width:max-content;text-align:left;line-height:1.4}
 .undo-key .tip{left:0;max-width:min(260px,76vw)}
 .launch .tip{right:0;max-width:min(230px,68vw)}
 button:is(:focus-visible,.armed)>.tip,.launch[data-action=open-storage]>.tip{display:block}
 @media(hover:hover){button:hover>.tip{display:block}}
-.notice,.scout-lead{position:absolute;left:50%;transform:translateX(-50%);z-index:8;text-align:center;max-width:min(56vw,500px)}
+.notice{position:absolute;left:50%;transform:translateX(-50%);z-index:8;text-align:center;max-width:min(56vw,500px)}
 .notice{top:var(--edge);left:calc(var(--edge) + 92px);transform:none;max-width:min(36vw,380px);text-align:left;color:var(--gold);font-size:14px;animation:reveal .16s}
 .notice:empty,.arena:has(.popup:not([hidden]),.risk-key[aria-expanded=true]) .notice,.arena:not([data-panel=""]) .notice{display:none}
 .arena:has(.popup:not([hidden])) :is(.wave-key,.undo-key,.risk){visibility:hidden}
@@ -177,7 +177,7 @@ select{margin-top:4px;min-width:0;font-size:13px;padding:5px}
 @media(max-width:600px){
   .wave-number,.launch{min-height:44px;font-size:14px}
   .launch{padding:8px}
-  .notice,.scout-lead{max-width:95vw;width:max-content}
+  .notice{max-width:95vw;width:max-content}
   .guide{padding:10px}
   .stat{font-size:17px}
 }
@@ -325,65 +325,22 @@ button.spot.mine-preview i{visibility:hidden}
 .arena:has(.risk-key[aria-expanded=true]) :is(.wave-key,.undo-key){visibility:hidden}
 .final-prep button{color:var(--gold);background:#28465c;padding:7px;flex-wrap:wrap}
 .final-prep small{color:var(--text);font-size:13px}
-.scout-lead{top:var(--edge)}
-.choice-card{position:absolute;z-index:8;display:grid;justify-items:start;text-align:left;width:218px;
-  padding:10px 12px;gap:5px;background:#172d40;top:48%;transform:translateY(-50%)}
-.choice-card small{color:#a7e4ff;font-size:12px;text-transform:uppercase;letter-spacing:1px}
-.choice-card small .icon{width:15px;height:15px}
-.choice-card .units,.choice-card .units span{display:flex;align-items:center;gap:4px}
-.choice-card .units{gap:9px}
-.choice-card .units span{font-size:12px;color:#ffe7c0}
-.units .icon{color:#ff9876;width:17px;height:17px}
-.choice-card strong{font-size:16px}
-.choice-card span{font-size:13px;font-weight:400;color:#d0dee6}
-.choice-card b,.choice-card b span{font-size:13px;font-weight:bold;color:var(--gold)}
-.choice-card[aria-pressed=true]{border-color:#89f9c9}
-[data-lane=west]{left:max(12px,calc(50% - var(--field) * .408))}
-[data-lane=east]{right:max(12px,calc(50% - var(--field) * .408))}
-[data-lane=north]{left:calc(50% + var(--field) * .081);top:15%;transform:none}
-.choice-card.pair-first{transform:translateY(calc(-100% - 7px))}
-.choice-card.pair-last{transform:translateY(7px)}
-@media(min-width:511px), (orientation:landscape){
-  .choice-card[data-lane=north]:is(.pair-first,.pair-last){top:48%;left:min(calc(50% + var(--field) * .081),100% - 230px)}
-}
 .inspect{position:absolute;z-index:8;bottom:var(--edge);right:var(--edge)}
 @media(max-width:740px),(max-height:510px){
   .ring button{width:44px;height:44px}
   .popup-content{max-width:min(268px,calc(100vw - 18px));padding:10px}
   .popup-content .operation{padding:7px}
-  .choice-card{width:208px;padding:8px;gap:3px}
-  .choice-card .units span{font-size:11px}
-  .choice-card strong{font-size:14px}
-  .choice-card span,.choice-card small{font-size:12px}
-  .scout-lead{font-size:13px;padding:7px}
   .final-prep{width:min(270px,90vw);font-size:13px}
   .risk>div{position:absolute;left:calc(-1 * (50vw + var(--field) * .047));top:calc(var(--field) * .055 + 42px);width:100vw;display:grid;justify-content:center;pointer-events:none}
   .risk .final-prep{max-height:calc(50dvh - 60px)}
   .final-prep{position:relative;top:0}
 }
 @media(max-width:510px) and (orientation:portrait){
-  .choice-card{top:calc(50% - var(--field) * .34);transform:translateY(-100%);width:min(220px,74vw)}
-  .choice-card+.choice-card{top:calc(50% + var(--field) * .34);transform:none}
-  .choice-card[data-lane=north]{left:50%;transform:translate(-50%,-100%)}
-  .choice-card+.choice-card[data-lane=north]{transform:translate(-50%,0)}
-  .scout-lead{top:11%;max-width:90vw}
   .risk>div{top:min(calc(50dvh - 220px),calc(var(--field) * .44))}
   .risk .final-prep{max-height:200px}
 }
 @media(max-height:460px){
-  .choice-card{width:194px;font-size:12px;padding:6px;gap:2px}
-  .choice-card b,.choice-card b span{font-size:12px}
-  .choice-card small{font-size:11px}
-  .scout-lead{padding:5px 8px;font-size:12px}
-  .choice-card span{font-size:11px}
-  .choice-card.pair-first{transform:translateY(calc(-100% - 4px))}
-  .choice-card.pair-last{transform:translateY(4px)}
   .popup-content p,.popup-content small,.consequence{font-size:12px}
-}
-@media(max-width:510px) and (max-height:740px) and (orientation:portrait){
-  .scout-lead{top:10px;left:54%;max-width:calc(100vw - 164px)}
-  .choice-card{top:max(198px,calc(50% - var(--field) * .34))}
-  .choice-card+.choice-card{top:min(calc(100dvh - 211px),calc(50% + var(--field) * .34))}
 }
 @media(min-width:550px) and (max-width:740px),(min-width:550px) and (max-height:510px){
   .risk>div{display:block;left:0;top:42px;width:min(268px,calc(50vw - var(--field) * .047 - 10px))}
@@ -817,7 +774,7 @@ module.exports = { WEAPONS, CARRIER_WEAPONS, UPGRADE_EFFECTS };
 
 },
 "content/economy.js":function(module,exports,require){
-const ECONOMY=Object.freeze({lightKill:1,wave:2,connection:4,barricade:1,mine:2,repairHpPerScrap:5,scrapWeapon:2,scrapWreck:Object.freeze({medium:2,heavy:3})});
+const ECONOMY=Object.freeze({lightKill:1,wave:2,connection:4,barricade:1,mine:3,repairHpPerScrap:5,scrapWeapon:2,scrapWreck:Object.freeze({medium:2,heavy:3})});
 const DEFENSES=Object.freeze({
   point:Object.freeze({hp:100}),
   barricade:Object.freeze({hp:190,extraPause:1.2,width:2.7,depth:1.8,speed:.4}),
@@ -832,46 +789,34 @@ module.exports={ECONOMY,DEFENSES,ARMOR};
 },
 "content/waves.js":function(module,exports,require){
 'use strict';
-// Times are the earliest starts of physical entry. A column's guard count
-// includes only its immediate screen, never a previous patrol on that road.
-const boss={id:'boss',lane:'east',start:5.5,types:['boss'],guards:2};
-const escort={id:'escort',lane:'north',otherLane:'west',start:boss.start+5,interval:5,
-  firstDelay:5,types:['light','light','medium'],whileBossAlive:true,limit:2};
+
+// Starts and intervals are in tenths of a second. A/B/C are indices in
+// the seeded order of gates. Only the five X slots draw from the light /
+// medium deck. K is a guaranteed carrier, M is a cannon mini-boss.
+const TYPES={L:'light',S:'medium',T:'heavy',F:'heavy:flame',E:'heavy:tesla',M:'heavy',B:'boss'};
+const ordinary=(gap,...packs)=>({gap,packs});
+const survival=(duration,gap,cycle)=>({duration,gap,cycle});
 const WAVES=[
- [{id:'first',flankers:[0,2],lane:'north',start:.5,offsets:[0,1,4,5],types:['light','medium','light','light']}],
- [{id:'escort',lane:'east',start:.5,interval:.8,types:['light','medium']},
-  {id:'trophy',lane:'east',start:1.9,types:['heavy:flame'],guards:2},
-  {id:'diversion',flankers:[],lane:'west',start:3.8,types:['light']}],
- [{id:'main',lane:'west',start:.5,interval:1.1,types:['light','medium']},
-  {id:'small',lane:'north',start:3.7,interval:1.1,types:['medium','light']},
-  {id:'reserve',lane:'west',start:6,types:['medium']}],
- [{id:'common',lane:'north',start:4.5,interval:.6,types:['medium','heavy'],guards:1}],
- [{id:'patrol',lane:'east',start:.5,interval:1,types:['light','medium']},
-  {id:'reserve',lane:'east',start:4.5,interval:1.1,types:['medium','light'],
-   trigger:{kind:'clear',rest:2.5,deadline:8}}],
- [{id:'scout',lane:'east',start:.5,types:['medium']},
-  {id:'diversion',flankers:[],lane:'west',start:1.4,types:['light']},
-  {id:'pressure',lane:'north',start:6.6,interval:1,types:['light','medium']}],
- [{id:'pressure',lane:'west',start:.5,offsets:[0,.6,3.6],types:['medium','heavy','light'],guards:1},
-  {id:'flank',lane:'east',start:2.1,interval:1,types:['light','medium']},
-  {id:'rear',lane:'north',start:5.2,interval:1,types:['light','medium']},
-  {id:'reserve',lane:'west',start:5.1,types:['medium']}],
- [{id:'vanguard',lane:'east',start:.5,interval:1.1,types:['light','medium']},
-  {id:'flank',lane:'west',start:1.5,interval:1.2,types:['light','medium']},
-  {id:'guard',lane:'east',start:3.6,interval:.9,types:['light','medium']},boss,escort]
+ null,
+ ordinary(10,[0,5,'LS'],[0,45,'LL']),
+ ordinary(11,[0,5,'LSFL']),
+ ordinary(13,[0,5,'LSX'],[1,45,'LS']),
+ ordinary(12,[0,5,'LSE'],[1,40,'LSL']),
+ {...ordinary(13,[0,5,'LSM'],[1,55,'LLL']),miniHp:300,chance:.7,timer:survival(90,16,0)},
+ ordinary(12,[0,5,'LST'],[1,35,'LS'],[0,75,'LX']),
+ ordinary(11,[0,5,'LST'],[1,30,'LSX'],[2,55,'LS']),
+ survival(90,14,10),
+ ordinary(12,[0,5,'LSK'],[1,45,'LSL'],[0,90,'LX']),
+ {...ordinary(12,[0,5,'LSM'],[1,45,'LSL'],[2,85,'LS']),miniHp:450,chance:.8,timer:survival(105,12,9)},
+ ordinary(11,[0,5,'LST'],[1,35,'LST'],[2,65,'LS'],[0,95,'LX']),
+ survival(120,11,7),
+ {...ordinary(11,[0,5,'LSM'],[1,45,'LST'],[2,85,'LSL']),miniHp:600},
+ ordinary(11,[0,5,'LLT'],[1,55,'LLT'],[2,105,'LLT'],[0,160,'S'],[1,180,'S'],[2,200,'S']),
+ ordinary(0,[0,5,'LSLS',[0,11,31,40]],[1,15,'LS',[0,12]],[0,55,'B'])
 ];
-const minePassage={kind:'passage',deadline:8.8};
-const SCOUTING={
- 4:[{id:'scrap',flankers:[0,2],title:'Колонна снабжения',lane:'east',types:['light','light','light','light','light'],
-     risk:'Две пары и пятый лёгкий в 6 с',reward:'5 лома за лёгкие танки',start:.5,offsets:[0,1,2.7,3.7,5.5]},
-    {id:'tesla',title:'Носитель Теслы',lane:'east',types:['light','heavy:tesla'],guards:1,
-     risk:'За лёгким идёт тяж с цепным разрядом',reward:'Один ствол Теслы и шанс на шасси',start:.5,interval:.8}],
- 6:[{id:'raid',flankers:[0],title:'Короткий налёт',lane:'east',types:['light','light','light','light'],
-     risk:'Две пары с паузой 1,4 с',reward:'4 лома за лёгкие танки',start:5.8,offsets:[0,1,2.4,3.4],trigger:minePassage},
-    {id:'carrier',title:'Второй огнемёт',lane:'east',types:['medium','heavy:flame'],guards:1,
-     risk:'За средним идёт огнемётный тяж',reward:'Ещё один огнемёт и шанс на вторую точку',start:5.8,interval:.6,trigger:minePassage}]
-};
-module.exports={WAVES,SCOUTING};
+const FINAL_WAVE=WAVES.length-1;
+const UPGRADES=[4,8,12];
+module.exports={TYPES,WAVES,FINAL_WAVE,UPGRADES};
 
 },
 "domain/run/state.js":function(module,exports,require){
@@ -894,78 +839,131 @@ module.exports={createRun};
 },
 "domain/run/waves.js":function(module,exports,require){
 'use strict';
-const {WAVES,SCOUTING}=require('../../content/waves.js');
+const {WAVES,TYPES,FINAL_WAVE}=require('../../content/waves.js');
+const gates=['west','east','north'];
+const sides={west:'запад',east:'восток',north:'север'};
 function random(seed){let n=Number(seed)>>>0;return()=>{n=(Math.imul(n,1664525)+1013904223)>>>0;return n/4294967296;};}
+function automaticSeed(profile,draw){return Object.keys(profile.records).length?draw():1;}
+function shuffle(input,rng){
+ const list=input.slice();
+ for(let i=list.length-1;i>0;i--){
+  const j=Math.floor(rng()*(i+1));
+  [list[i],list[j]]=[list[j],list[i]];
+ }
+ return list;
+}
+function upgradeOrder(run){
+ return shuffle(['turret','acceleration','range','opening-shot','retarget','barricade'],random(run.seed));
+}
 
-// Separate draws from the upgrade deck. The paired test keys mirror only
-// the two long streets; the short northern approach never swaps places.
-const MIRROR_KEY=696;
-function automaticSeed(profile,draw){
- if(!Object.keys(profile.records).length)return 1;
- const seed=draw();
- return seed===MIRROR_KEY?seed+1:seed;
+// The schedule uses its own Mulberry32 stream, independent of upgrades,
+// combat and the time taken to clear any particular group.
+function layout(seed,arenaId){
+ let state=seed>>>0;
+ function roll(){
+  state=(state+0x6D2B79F5)>>>0;
+  let z=Math.imul(state^(state>>>15),1|state);
+  z^=z+Math.imul(z^(z>>>7),61|z);
+  return ((z^(z>>>14))>>>0)/4294967296;
+ }
+ const mix=list=>shuffle(list,roll);
+ const branches={5:roll()<WAVES[5].chance?'mini':'timer',10:roll()<WAVES[10].chance?'mini':'timer'};
+ const boss=roll()<.5?'west':'east',gun=roll()<.5?'F':'E';
+ const slots=mix(['L','L','L','S','S']);
+ const pairs=mix([['west','east'],['west','north'],['east','north']]);
+ pairs.push(pairs[roll()<.5?0:1]);
+ const lanes={1:['west'],2:['east'],3:mix(pairs[0]),4:mix(pairs[1])};
+ const first=arenaId==='mill-crossing'?'west':'north';
+ if(!lanes[3].includes('east')&&lanes[3][0]!==first)lanes[3].reverse();
+ for(const wave of [5,6,7,8,9,10,11,12,13,14]){
+  const spec=branches[wave]==='timer'?WAVES[wave].timer:WAVES[wave];
+  if(!spec.duration){
+   lanes[wave]=mix(wave===6?pairs[2]:wave===9?pairs[3]:gates);
+   continue;
+  }
+  const roads=lanes[wave]=[];
+  let resume;
+  // Generate the maximum number of batches. The fifth wave's split
+  // extension keeps the original nine draws for all subsequent waves.
+  for(let t=5;t<spec.duration*10;){
+   let block=mix(gates);
+   while(block[0]===roads.at(-1))block=mix(gates);
+   for(const lane of block){
+    if(t>=spec.duration*10)break;
+    t+=wave===5&&roads.length?51:5*spec.gap+20;
+    roads.push(lane);
+    if(wave===5&&roads.length===9)resume=state;
+   }
+  }
+  if(resume!==undefined)state=resume;
+ }
+ lanes[15]=[boss,boss==='west'?'east':'west','north'];
+ return {branches,lanes,slots,gun,escort:mix(lanes[15].slice(1))};
 }
-function layout(seed){
- const rng=random(seed);
- rng(); // Mix adjacent keys before drawing the three-way timing variant.
- if(seed===1 || seed===MIRROR_KEY)return {mirror:seed===MIRROR_KEY,delay:3.8};
- return {delay:[3.6,3.8,4.2][Math.floor(rng()*3)],northReserve:rng()<.5,
-  eastReserve:rng()<.5,westEscort:rng()<.5};
-}
-function place(group,pattern){
- const lane=id=>pattern.mirror?({west:'east',east:'west',north:'north'})[id]:id;
- return {...group,lane:lane(group.lane),types:group.types.slice(),
-  ...(group.otherLane?{otherLane:lane(group.otherLane)}:{})};
-}
-function formations(wave,pattern){
- const groups=WAVES[wave-1].map(g=>place(g,pattern));
- const reserve=groups.find(g=>g.id==='reserve');
- if(wave===2)groups.find(g=>g.id==='diversion').start=pattern.delay;
- if(wave===3 && pattern.northReserve)Object.assign(reserve,{lane:'north',start:8.5});
- if(wave===7 && pattern.eastReserve)reserve.lane='east';
- if(wave===8 && pattern.westEscort)Object.assign(groups.find(g=>g.whileBossAlive),{lane:'west',otherLane:'north'});
+
+function timerGroups(wave,spec,roads){
+ const groups=[];
+ let start=5;
+ for(const [pack,lane] of roads.entries()){
+  const split=wave===5&&pack>0;
+  const other=split&&gates.find(g=>g!==lane&&g!==roads[pack-1]);
+  for(let j=0;j<(split?2:1);j++){
+   const gap=split?13:spec.gap,at=start+j*5;
+   const types=[],positions=[];
+   for(let i=j;i<6;i+=split?2:1){
+    if(at+gap*types.length>=spec.duration*10)break;
+    const position=pack*6+i+1;
+    positions.push(position);
+    types.push(spec.cycle&&position%spec.cycle===0?'medium':'light');
+   }
+   if(types.length)groups.push({id:'pack-'+pack+'-'+j,lane:j?other:lane,pack,positions,types,start:at/10,interval:gap/10});
+  }
+  start+=(split?31:5*spec.gap)+20;
+ }
  return groups;
 }
-function scoutChoices(run,pattern=layout(run.seed)){
- return (SCOUTING[run.wave]||[]).map(group=>{
-  const card=place(group,pattern);
-  return {...card,gate:card.lane,composition:card.types.map(type=>type.replace(':',' / ')).join(', ')};
+
+function fixedGroups(wave,spec,pattern){
+ const lanes=pattern.lanes[wave];
+ const groups=spec.packs.map(([gate,at,code,offsets],i)=>{
+  const x=pattern.slots[[3,6,7,9,11].indexOf(wave)];
+  const types=[...code].map(t=>TYPES[t==='X'?x:t==='K'?pattern.gun:t]);
+  const id=code==='B'?'boss':['main','small','third'][i]||'group-'+i;
+  return {id,lane:lanes[gate],types,start:at/10,interval:spec.gap/10,
+   ...(offsets?{offsets:offsets.map(t=>t/10)}:{}),...(code.includes('M')?{miniHp:spec.miniHp}:{})};
  });
+ if(wave===FINAL_WAVE)groups.push({id:'escort',lane:pattern.escort[0],otherLane:pattern.escort[1],start:10.5,
+  types:['light','light','medium'],whileBossAlive:true,limit:2,interval:5,firstDelay:5});
+ return groups;
 }
-function upgradeOrder(run){const order=['turret','acceleration','range','opening-shot','retarget','barricade'],rng=random(run.seed);for(let i=order.length-1;i>0;i--){const j=Math.floor(rng()*(i+1));[order[i],order[j]]=[order[j],order[i]];}return order;}
-function warning(wave,pattern,groups){
- const side={west:'запад',east:'восток',north:'север'};
- if(wave===2){
-  const [main,small,reserve]=formations(3,pattern);
-  return `Третья волна: основной отряд — ${side[main.lane]}, малый — ${side[small.lane]}. Резерв — ${side[reserve.lane]}.`;
+
+function warning(wave,pattern,spec){
+ const {lanes,escort}=pattern;
+ if(spec.duration){
+  const ratio=spec.cycle?(spec.cycle-1)+' лёгких, затем средний':'только лёгкие, после первой шестёрки две тройки с разных сторон';
+  return 'Удержите штаб '+spec.duration+' с. По 6 машин, '+ratio+'. За выживание 6 лома.';
  }
- if(wave===5)return 'Второй заход через 2,5 с после зачистки и последних снарядов противника, в пределах 4,5–8 с.';
- if(wave===6){
-  const [first,second,third,reserve]=formations(7,pattern).map(g=>side[g.lane]);
-  return `Седьмая волна: ${first}, затем ${second} и ${third}. Резерв — ${reserve}.`;
- }
- if(wave===8){
-  const boss=groups.find(g=>g.id==='boss'),escort=groups.find(g=>g.whileBossAlive);
-  return `После шести машин Сверхтяж — ${side[boss.lane]}. Поддержка — ${side[escort.lane]} и ${side[escort.otherLane]} по очереди, не чаще раза в ${escort.interval} с, если осталось меньше двух бойцов.`;
- }
- return '';
+ if(wave===2)return 'Третья волна. Основной отряд — '+sides[lanes[3][0]]+', малый — '+sides[lanes[3][1]]+'.';
+ if(wave===6)return 'Седьмая волна. '+lanes[7].map(g=>sides[g]).join(' → ')+'.';
+ if(wave===14)return 'После трёх колонн выйдут средние. На 15-й Сверхтяж — '+sides[lanes[15][0]]+'.';
+ if(wave===FINAL_WAVE)return 'После шести машин Сверхтяж — '+sides[lanes[15][0]]+'. Поддержка — '+escort.map(g=>sides[g]).join(' и ')+' по очереди, не чаще раза в 5 с, если осталось меньше двух бойцов.';
+ return spec.miniHp?'Мини-босс · '+spec.miniHp+' HP. Уничтожьте весь отряд.':'';
 }
 function planWave(run){
- if(!Number.isInteger(run.wave)||run.wave<1||run.wave>8)throw new RangeError('Волна должна быть от 1 до 8');
- const pattern=layout(run.seed),groups=formations(run.wave,pattern);
- const selected=scoutChoices(run,pattern).find(g=>g.id===run.choices[run.wave]);
- if(selected)groups.push({...selected,id:'scout-'+selected.id});
+ const {wave}=run;
+ if(!Number.isInteger(wave)||wave<1||wave>FINAL_WAVE)throw new RangeError('Волна должна быть от 1 до '+FINAL_WAVE);
+ const pattern=layout(run.seed,run.arenaId);
+ const spec=pattern.branches[wave]==='timer'?WAVES[wave].timer:WAVES[wave];
+ const groups=spec.duration?timerGroups(wave,spec,pattern.lanes[wave]):fixedGroups(wave,spec,pattern);
  const queue=[];
  for(const g of groups){
   for(const [i,entry] of g.types.entries()){
    const [type,weaponType='cannon']=entry.split(':');
-   const at=Number((g.start+(g.offsets?.[i]??i*(g.interval||0))).toFixed(2));
-   const item={id:`${run.id}:${run.wave}:${g.id}:${i}`,groupId:g.id,at,lane:g.lane,type,weaponType,carrier:entry.includes(':')};
-   // The author marks flankers in larger groups. In a mixed pair the
-   // light normally distracts while the slower vehicle presses towards HQ.
-   const flanker=type==='light' && (g.flankers?.includes(i)??true);
-   item.duty=flanker?'flank':'advance';
-   if(g.trigger && i===0)item.trigger=g.trigger;
+   const at=Number((g.start+(g.offsets?.[i]??i*g.interval)).toFixed(2));
+   const item={id:run.id+':'+wave+':'+g.id+':'+i,groupId:g.id,at,lane:g.lane,type,weaponType,carrier:entry.includes(':')};
+   item.duty=type==='light'&&(!g.positions||g.positions[i]%2)?'flank':'advance';
+   if(g.positions)item.pack=g.pack;
+   if(g.miniHp&&type==='heavy')item.miniHp=g.miniHp;
    if(g.whileBossAlive){
     item.escort={firstDelay:g.firstDelay,interval:g.interval,types:g.types,lanes:[g.lane,g.otherLane],limit:g.limit,index:0};
     queue.push(item);
@@ -976,30 +974,28 @@ function planWave(run){
  }
  queue.sort((a,b)=>a.at-b.at||a.id.localeCompare(b.id));
  const lanes=new Map();
- for(const item of queue){
+ for(const [i,item] of queue.entries()){
   if(item.escort)continue;
   if(!lanes.has(item.lane))lanes.set(item.lane,[]);
-  const lane=lanes.get(item.lane),previous=lane.at(-1);
+  const lane=lanes.get(item.lane),previous=wave===14||spec.duration?queue[i-1]:lane.at(-1);
   if(previous){
    item.after=previous.id;
-   // Event reserves use their own clock. They still cannot pass an
-   // unentered predecessor or occupy an already reserved footprint.
-   item.gap=item.trigger?0:item.at-previous.at;
+   item.gap=wave===14?(i<9?1.1:2):Number((item.at-previous.at).toFixed(2));
+   if(spec.duration&&previous.pack!==item.pack)item.refill=true;
   }
   if(item.type==='heavy'||item.type==='boss'){
-   const {guards}=groups.find(g=>g.id===item.groupId);
    item.columnId=item.id;
    item.duty='breakthrough';
-   for(const guard of lane.slice(-guards)){
+   for(const guard of lane.slice(-2)){
     guard.columnId=item.id;
     if(guard.type==='medium')guard.duty='screen';
    }
   }
   lane.push(item);
  }
- return{wave:run.wave,groups,queue,warning:warning(run.wave,pattern,groups)};
+ return {wave,branches:pattern.branches,groups,queue,warning:warning(wave,pattern,spec),duration:spec.duration||0,miniHp:spec.miniHp||0};
 }
-module.exports={automaticSeed,planWave,scoutChoices,upgradeOrder,random};
+module.exports={automaticSeed,planWave,upgradeOrder,random};
 
 },
 "domain/run/equipment.js":function(module,exports,require){
@@ -1040,7 +1036,7 @@ function handleEconomyEvent(run,event) {
     const key=`${run.id}:${event.wave??run.wave}:${event.enemyId}:economy`;
     if(run.processedDeaths.includes(key)) return {ok:false,events:[],reason:'already-processed'};
     run.processedDeaths.push(key);
-    if(event.enemyType==='light') {
+    if(event.enemyType==='light'&&!run.world.duration) {
       run.scrap+=ECONOMY.lightKill;
       return {ok:true,events:[{type:'scrap-earned',amount:ECONOMY.lightKill,reason:'light-kill'}]};
     }
@@ -1059,6 +1055,12 @@ function settleWave(run,outcome) {
   if(outcome==='cleared' && (run.world.queue.length || run.world.enemies.some(e=>e.alive && e.hp>0) || run.world.projectiles.length)) return {ok:false,events:[],reason:'battle-incomplete'};
   run.settledWaves.push(key);
   run.world.wrecks=run.world.wrecks.filter(w=>w.hp>0 && w.expiresAfterWave>run.wave);
+  if(run.world.duration) {
+    const fresh=run.world.wrecks.filter(w=>w.type==='medium'&&w.createdWave===run.wave);
+    // Reverse before stable sorting so later wrecks win ties.
+    const excess=new Set(fresh.reverse().sort((a,b)=>b.hp-a.hp).slice(3));
+    run.world.wrecks=run.world.wrecks.filter(w=>!excess.has(w));
+  }
   const recovered=[];
   for(const id of run.pendingWeapons) {
     const weapon=run.weapons[id];
@@ -1068,9 +1070,10 @@ function settleWave(run,outcome) {
   run.world.emplacements=run.world.emplacements.filter(p=>p.hp>0);
   const repair=Math.min(Math.max(0,run.world.base.maxHp-run.world.base.hp-run.repairAvailable),Math.floor(run.waveDamage*2/3));
   run.repairAvailable+=repair;
-  run.scrap+=ECONOMY.wave;
+  const payout=run.world.duration?6:ECONOMY.wave;
+  run.scrap+=payout;run.world.duration=0;run.world.refill=null;
   if(run.world.player.alive) run.world.player.hp=run.world.player.maxHp;
-  return {ok:true,events:[{type:'wave-settled',wave:run.wave,scrap:ECONOMY.wave,repair,recovered},{type:'wave-cleared',wave:run.wave}]};
+  return {ok:true,events:[{type:'wave-settled',wave:run.wave,scrap:payout,repair,recovered},{type:'wave-cleared',wave:run.wave}]};
 }
 module.exports={handleEconomyEvent,settleWave};
 
@@ -1454,10 +1457,10 @@ function killEnemy(run, enemy, source, geometry, emit) {
   const spec = ENEMIES[enemy.type], inGate = geometry.inGate(enemy.x, enemy.y);
   let wreck = null;
   if (spec.wreckHp && !inGate) {
-    wreck = { id: `${enemy.id}:wreck`, kind: 'wreck', type: enemy.type, x: enemy.x, y: enemy.y, r: enemy.r, hp: spec.wreckHp, maxHp: spec.wreckHp, expiresAfterWave: run.wave + spec.wreckWaves };
+    wreck = { id: `${enemy.id}:wreck`, kind: 'wreck', type: enemy.type, x: enemy.x, y: enemy.y, r: enemy.r, hp: spec.wreckHp, maxHp: spec.wreckHp, createdWave:run.wave, expiresAfterWave: run.wave + spec.wreckWaves };
     run.world.wrecks.push(wreck);
   }
-  if (enemy.type === 'boss') run.world.bossDefeated = true;
+  if (enemy.type === 'boss') {run.world.bossDefeated = true;run.world.bossMines=[];}
   emit('enemy-killed', { enemyId: enemy.id, enemyType: enemy.type, carrier: enemy.carrier, weaponType: enemy.weaponType, x: enemy.x, y: enemy.y, inGate, wreck: wreck && { ...wreck }, source: { ...source } });
 }
 
@@ -1486,6 +1489,17 @@ function bossDamage(boss,damage,source,time,emit) {
   return damage-absorbed;
 }
 
+function deployBossMines(world,boss,run,geometry,emit) {
+  boss.minesDropped=true;
+  world.bossMines=[];
+  for(const [dx,dy] of [[0,-3],[3,0],[0,3],[-3,0]]){
+    const x=boss.x+dx,y=boss.y+dy,marker={x,y,r:.25};
+    if(!geometry.positionFree(run,marker,x,y)||world.mines.some(m=>distance(marker,m)<=m.r+marker.r))continue;
+    world.bossMines.push({x,y,r:1,armAt:world.time+2,owner:boss.id});
+  }
+  emit('boss-mines',{enemyId:boss.id,seconds:2,positions:world.bossMines.map(({x,y})=>({x,y}))});
+}
+
 function applyDamage(run, target, damage, source, geometry, emit) {
   if (run.phase !== 'battle' && (run.phase !== 'deployment' || (target.kind !== 'target' && !(run.mode === 'training' && target.kind === 'enemy')))) return 0;
   if (!active(target) || !(damage > 0) || target.kind === 'wall' || target.kind === 'mine' || target.side === source.side) return 0;
@@ -1496,6 +1510,8 @@ function applyDamage(run, target, damage, source, geometry, emit) {
   if (target.type === 'boss' && Math.abs(target.hp-damage)<EPS) damage=target.hp;
   const amount = Math.min(target.hp, damage);
   target.hp = Math.max(0, target.hp - damage);
+  if(target.type==='boss'&&!target.minesDropped&&target.hp>0&&target.hp<=900&&target.hp+amount>900)
+    deployBossMines(run.world,target,run,geometry,emit);
   const targetKind = target.kind === 'barricade' ? 'point' : target.kind;
   emit('weapon-hit', { ...source, targetId: target.id, targetKind, damage: amount, x: target.x, y: target.y });
   if (source.weaponType !== 'mine') run.world.effects.push({ kind: 'hit', x: target.x, y: target.y, side: source.side, ttl: .16 });
@@ -3021,7 +3037,8 @@ function beginWarning(run,boss,end,intent,geometry,emit) {
   boss.waitingLane=null;
   boss.waitingSince=null;
   boss.probed=true;
-  boss.firedBeforeRam=false;
+  boss.firedBeforeRam=intent==='decoy';
+  boss.aimUntil=null;
   const phaseTime=spec.warningSeconds-(boss.stage-1)*.15;
   const a=bearing(boss,end);
   Object.assign(boss,{bossPhase:'warning',phaseTime,intent,chargeStart:{x:boss.x,y:boss.y},
@@ -3053,7 +3070,7 @@ function charge(run,boss,dt,geometry,emit) {
   } else if (to===end) pauseBoss(boss,'lane-end',emit);
 }
 
-// A clear, lethal run takes precedence over a fresh lock on the player.
+// Compare the final shot and ram once the player has spent a distraction.
 // Estimate time to contact, including hull rotation and acceleration.
 function finishingRam(run,boss,geometry) {
   const {base,time}=run.world;
@@ -3081,7 +3098,17 @@ function aimGun(run,boss,dt,geometry,emit) {
   const aim=baseAim(run,boss,geometry,vehicle);
   const gun=weaponStats(run,boss);
   const finish=decisiveShot(run,boss,aim,geometry,gun);
-  const ram=finishingRam(run,boss,geometry);
+  // A single distraction per approach. Take a snapshot of the target
+  // before warning, then commit to the HQ route even if the player returns.
+  const bait=!disabled&&visible&&!boss.firedBeforeRam&&!boss.gunLock;
+  if(bait && boss.bossPhase==='move' && boss.cooldown>0 && !(boss.retry>0) &&
+     !(run.world.time<boss.nextRam) && distance(boss,player)>=spec.runUp+boss.r+player.r){
+    const end=point(boss,bearing(boss,player),Math.min(spec.chargeLength,distance(boss,player)));
+    boss.waypoint=null;
+    beginWarning(run,boss,end,'decoy',geometry,emit);
+    return true;
+  }
+  const ram=!bait&&finishingRam(run,boss,geometry);
   if(ram){
     const turnTime=aim && Math.abs(angleDifference(boss.angle,bearing(boss,aim)))/vehicle.turretTurnRate;
     const shot=finish?Math.max(boss.cooldown,turnTime)+spec.lockSeconds+gap(boss,base)/gun.speed:Infinity;
@@ -3095,13 +3122,12 @@ function aimGun(run,boss,dt,geometry,emit) {
   observe(run,boss,geometry);
   const turret=threateningPoint(run,boss,geometry);
   const direct=aim && {...aim,id:base.id,kind:'base'};
-  const inLane=visible && segmentDistance(boss,base,player)<=boss.r+player.r;
-  // Even the end of a reload belongs to the first shot of this approach.
-  // A tank that stays in the lane must still get a separate ram warning.
-  const suppress=boss.stage===2 && inLane && !disabled && !boss.firedBeforeRam;
+  // Limit tracking time: circling the turret cannot freeze the hull.
+  if(bait && boss.cooldown<=0)boss.aimUntil??=run.world.time+Math.PI/vehicle.turretTurnRate;
+  const suppress=bait&&boss.cooldown<=0&&run.world.time<=boss.aimUntil;
   // In the last third take the open line instead of starting another
   // non-lethal lock. There is no new wind-up during committed actions.
-  if(boss.stage===3 && !disabled && !boss.gunLock && !finish && boss.bossPhase==='move' &&
+  if(!suppress && boss.stage===3 && !disabled && !boss.gunLock && !finish && boss.bossPhase==='move' &&
      !(run.world.time<boss.nextRam) && !(boss.retry>0)){
     const lane=sweep(run,boss,base,geometry,[player.id]);
     const d=distance(boss,lane.end);
@@ -3111,7 +3137,7 @@ function aimGun(run,boss,dt,geometry,emit) {
       return true;
     }
   }
-  const target=finish?direct:suppress?player:siege || turret || (visible?player:null) || direct;
+  const target=suppress?player:finish?direct:siege || turret || direct;
   if (disabled) boss.gunLock=null;
   const sight=boss.gunLock||target||base;
   const aligned=turn(boss,'angle',bearing(boss,sight),vehicle.turretTurnRate*dt);
@@ -3130,7 +3156,7 @@ function aimGun(run,boss,dt,geometry,emit) {
         return;
       }
       fireWeapon(run,boss,boss.gunLock,geometry,emit);
-      if(boss.gunLock.kind==='player' && boss.stage===2)boss.firedBeforeRam=true;
+      if(boss.gunLock.kind==='player')boss.firedBeforeRam=true;
       boss.cooldown-=.35*(boss.stage-1);
       boss.nextRam=run.world.time+.45;
       boss.gunLock=null;
@@ -3328,7 +3354,20 @@ function stepBoss(run,boss,dt,geometry,emit) {
   lock.end=point(boss,bearing(boss,lock),vehicle.range*(beyond?.t??1));
 }
 
-module.exports={stepBoss,pauseBoss,openingBlocker};
+function stepBossMines(run,from,dt,geometry,emit) {
+  const w=run.world,p=w.player;
+  if(!w.bossMines?.length||!p.alive)return;
+  w.bossMines=w.bossMines.filter(m=>{
+    if(!p.alive||w.time+1e-8<m.armAt)return true;
+    // Respawning is a teleport. Only sweep live movement since arming.
+    const f=from?Math.min(1,Math.max(0,(w.time-m.armAt)/dt)):0;
+    const start=f?{x:p.x+(from.x-p.x)*f,y:p.y+(from.y-p.y)*f}:p;
+    if(segmentDistance(start,p,m)>m.r)return true;
+    applyDamage(run,p,20,{ownerId:m.owner,mountId:m.owner,side:'enemy',weaponType:'boss-mine'},geometry,emit);
+    return false;
+  });
+}
+module.exports={stepBoss,pauseBoss,openingBlocker,stepBossMines};
 
 },
 "domain/battle/sapper.js":function(module,exports,require){
@@ -3483,10 +3522,10 @@ const { fireWeapon, stepProjectiles } = require('./weapons.js');
 const { stepEmplacements } = require('./emplacements.js');
 const { assignRoles } = require('./tactics.js');
 const { stepEnemy } = require('./targets.js');
-const { stepBoss, pauseBoss } = require('./boss.js');
+const { stepBoss, pauseBoss, stepBossMines } = require('./boss.js');
 const { stepMines } = require('./defenses.js');
 const { driveWithBarricades, recordBarricadeSlowdown } = require('./barricade-movement.js');
-const { callForSapper, resolveCalls, stepSapper, releaseSupport, reportedMines, clearPassage } = require('./sapper.js');
+const { callForSapper, resolveCalls, stepSapper, releaseSupport } = require('./sapper.js');
 
 function updateTimers(run, dt) {
   run.world.time += dt;
@@ -3561,35 +3600,18 @@ function driveIn(run, enemy, dt, geometry, emit) {
   }
 }
 
-// Record the decision separately from entering the gate. A late clear
-// shortens the break, but a blocked lane never overrides collision checks.
-function releaseReserve(run,geometry,emit) {
-  const w=run.world, item=w.queue.find(q=>q.trigger && q.readyAt==null);
-  if(!item)return;
-  const {kind,deadline,rest}=item.trigger;
-  if(w.waveTime+1e-8>=deadline)item.readyAt=deadline;
-  else if(kind==='clear'){
-    if(w.queue.some(q=>q.groupId==='patrol') || w.enemies.some(e=>e.alive && e.hp>0) ||
-       w.projectiles.some(p=>p.source.side==='enemy'))return;
-    item.readyAt=Math.min(deadline,Math.max(item.at,w.waveTime+rest));
-  } else {
-    if(w.waveTime+1e-8<item.at)return;
-    const fields=reportedMines(run,item);
-    if(fields.length){
-      const lead={...geometry.spawn(item.lane),id:item.id,type:item.type,r:ENEMIES[item.type].r};
-      const {axis,across,lip,gate,halfWidth}=entryLine(lead,item.lane,geometry.arena);
-      const slot=geometry.entrySlots(run,lead,axis,lip,gate[across],halfWidth).find(value=>{
-        const start={...lead,[across]:value};
-        return clearPassage(run,start,{...start,[axis]:lip},fields,geometry);
-      });
-      if(slot==null)return;
-      // The followers use the same reported opening, with normal physical
-      // fallback if another hull blocks it by the time they reach the gate.
-      for(const q of w.queue)if(q.groupId===item.groupId)q.passageSlot=slot;
-    }
-    item.readyAt=w.waveTime;
-  }
-  emit('reserve-ready',{waveTime:w.waveTime,groupId:item.groupId,lane:item.lane,kind,readyAt:item.readyAt});
+// The first entry of each batch is the only one that can request a refill.
+// While waiting for a slot, keep the same telegraph and queue order.
+function announceRefill(w,emit) {
+  if(!w.duration||w.refill||w.waveTime+1e-8>=w.duration)return;
+  const item=w.queue.find(q=>q.type!=='sapper');
+  if(!item?.refill||item.precededAt==null)return;
+  if(w.waveTime+1e-8<item.precededAt+6 && w.enemies.filter(e=>e.type!=='sapper'&&e.alive).length>=3)return;
+  item.readyAt=w.waveTime+2;
+  if(item.readyAt+1e-8>=w.duration)return;
+  const lanes=[...new Set(w.queue.filter(e=>e.pack===item.pack).map(e=>e.lane))];
+  w.refill={lanes,readyAt:item.readyAt};
+  emit('reserve-ready',{waveTime:w.waveTime,groupId:item.groupId,lane:item.lane,lanes,readyAt:item.readyAt});
 }
 
 function entryDue(world, item, geometry) {
@@ -3597,7 +3619,7 @@ function entryDue(world, item, geometry) {
   // A blocked predecessor delays its followers too. Death is different from
   // a missed slot: wait briefly for another living guard, then risk the gap.
   if (item.precededAt == null) return Infinity;
-  if (item.trigger && (item.readyAt==null || world.waveTime<=item.precededAt)) return Infinity;
+  if (item.refill && item.readyAt==null) return Infinity;
   const due = Math.max(item.readyAt ?? item.at, item.precededAt + item.gap);
   if (item.id !== item.columnId) return due;
   const gate = geometry.spawn(item.lane);
@@ -3607,10 +3629,12 @@ function entryDue(world, item, geometry) {
 }
 
 function spawnDue(run, geometry, emit) {
-  releaseReserve(run,geometry,emit);
+  const w=run.world;
+  if(w.duration && w.waveTime+1e-8>=w.duration)return;
+  announceRefill(w,emit);
   // A delayed sixth vehicle must have begun entry on a previous tick,
   // even when it comes from the opposite gate.
-  const vanguardPending=run.wave===8 && run.world.queue.some(q=>q.type!=='boss' && q.type!=='sapper' && !q.escort);
+  const vanguardPending=run.world.queue.some(q=>q.type!=='boss' && q.type!=='sapper' && !q.escort);
   const pending = [];
   for (const item of run.world.queue) {
     if (item.type==='sapper' && !run.world.mines.some(m=>item.fields.includes(m.id))) continue;
@@ -3626,12 +3650,18 @@ function spawnDue(run, geometry, emit) {
       const helpers=run.world.enemies.filter(e=>e.alive && e.hp>0 && e.type!=='boss' && e.type!=='sapper');
       if(helpers.length>=item.escort.limit){pending.push(item);continue;}
     }
+    if(w.duration && item.type!=='sapper' && (item.after && item.precededAt==null ||
+        w.enemies.filter(e=>e.type!=='sapper'&&e.alive).length>=6)){
+      pending.push(item);continue;
+    }
     const due = entryDue(run.world, item, geometry);
     if (due > run.world.waveTime + 1e-8) { pending.push(item); continue; }
     const spec = ENEMIES[item.type], spot = geometry.spawn(item.lane);
     const heading = ({ west: 0, east: Math.PI, north: Math.PI / 2 })[item.lane];
     const enemy = { id: item.id, kind: 'enemy', side: 'enemy', type: item.type, weaponType: item.weaponType || spec.weaponType, carrier: !!item.carrier, ...spot, r: spec.r, hp: spec.maxHp, maxHp: spec.maxHp, speed: spec.speed, alive: true, angle: heading, bodyAngle: heading, cooldown: .8, stuckTime: 0 };
     if (!beginEntry(run, enemy, item, geometry, due)) { pending.push(item); continue; }
+    if(item.miniHp)Object.assign(enemy,{miniBoss:true,hp:item.miniHp,maxHp:item.miniHp});
+    if(item.refill)w.refill=null;
     enemy.entryLane=item.lane;
     enemy.enteredAt=run.world.waveTime;
     enemy.groupId=item.groupId;
@@ -3644,7 +3674,7 @@ function spawnDue(run, geometry, emit) {
       Object.assign(enemy,{cooldown:3.2,plates:bossPlates()});
     }
     run.world.enemies.push(enemy);
-    emit('enemy-spawned', { waveTime:enemy.enteredAt, dueAt:due, duty:item.duty, groupId:item.groupId, columnId:item.columnId, enemyId: enemy.id, enemyType: enemy.type, weaponType: enemy.weaponType, carrier: enemy.carrier, lane: item.lane, x: enemy.x, y: enemy.y });
+    emit('enemy-spawned', { waveTime:enemy.enteredAt, dueAt:due, duty:item.duty, groupId:item.groupId, columnId:item.columnId, enemyId: enemy.id, enemyType: enemy.type, miniHp:item.miniHp, weaponType: enemy.weaponType, carrier: enemy.carrier, lane: item.lane, x: enemy.x, y: enemy.y });
     if (item.escort) {
       const {types,interval,lanes=[item.lane]}=item.escort, index=item.escort.index+1;
       pending.push({...item,id:`${run.id}:${run.wave}:${item.groupId}:${index}`,type:types[index%types.length],
@@ -3660,6 +3690,11 @@ function finish(run) {
   if (run.world.bossDefeated) {
     run.world.enemies = []; run.world.queue = []; run.world.projectiles = [];
     return { outcome: 'won' };
+  }
+  if(run.world.duration){
+    if(run.world.waveTime+1e-8<run.world.duration)return {outcome:null};
+    Object.assign(run.world,{enemies:[],queue:[],projectiles:[],refill:null,sapperCalls:[]});
+    return {outcome:'cleared'};
   }
   if (!run.world.queue.length && !run.world.enemies.some(e => e.alive && e.hp > 0) && !run.world.projectiles.length) return { outcome: 'cleared' };
   return { outcome: null };
@@ -3685,7 +3720,9 @@ function stepBattle(run, dt, input, geometry, emit) {
   if (run.world.base.hp <= 0 || run.world.bossDefeated) return finish(run);
   updateTimers(run, dt);
   run.world.waveTime = (run.world.waveTime || 0) + dt;
+  const previousPlayer=run.world.player.alive?{x:run.world.player.x,y:run.world.player.y}:null;
   updatePlayer(run, dt, input, geometry, emit);
+  stepBossMines(run,previousPlayer,dt,geometry,emit);
   playerFire(run, input, geometry, emit);
   if (!run.world.bossDefeated) stepEmplacements(run, dt, geometry, emit);
   // New arrivals must move onto the board before they can be targeted.
@@ -3707,8 +3744,7 @@ function stepBattle(run, dt, input, geometry, emit) {
   resolveCalls(run,emit);
   run.world.enemies = run.world.enemies.filter(enemy => enemy.alive && enemy.hp > 0);
   releaseSupport(run.world,emit);
-  // Start the break at the end of the exact tick of the last hit.
-  if (!run.world.bossDefeated && run.world.base.hp>0) releaseReserve(run,geometry,emit);
+  if(run.world.base.hp>0)announceRefill(run.world,emit);
   return finish(run);
 }
 
@@ -3716,7 +3752,7 @@ module.exports = { stepBattle, stepDeployment };
 
 },
 "domain/profile.js":function(module,exports,require){
-function createProfile() {return {version:1,vehicles:['tracks'],weapons:['cannon'],records:{},mastery:[]};}
+function createProfile() {return {version:2,vehicles:['tracks'],weapons:['cannon'],records:{},mastery:[]};}
 function installation(run,event) {
   if(event.mountId==='player'||event.mountId==='tank') return 'tank';
   if(event.mountId==='base') return 'base';
@@ -3727,7 +3763,6 @@ function better(record,previous) {
   if(!previous) return true;
   if(record.won!==previous.won) return record.won;
   if(record.wave!==previous.wave) return record.wave>previous.wave;
-  if(record.kills!==previous.kills) return record.kills>previous.kills;
   return record.won&&record.battleTime<previous.battleTime;
 }
 function applyProfileEvents(profile,events,run) {
@@ -3756,7 +3791,8 @@ function applyProfileEvents(profile,events,run) {
     if(event.type==='run-result'&&['won','lost'].includes(event.outcome)) {
       const vehicle=event.vehicle??run.vehicle;
       if(event.outcome==='won'&&vehicle==='wheels') unlock('mastery','victory-wheels','mastery');
-      const key=`${event.arenaId??run.arenaId}:${vehicle}`;
+      const route=[5,10].map(n=>run.choices[n]==='timer'?'T':'M').join('');
+      const key=`${event.arenaId??run.arenaId}:${vehicle}:${route}`;
       const record={wave:event.wave??run.wave,won:event.outcome==='won',kills:event.kills??run.stats.kills,battleTime:event.battleTime??run.time};
       if(better(record,profile.records[key])) {
         profile.records[key]=record;
@@ -3772,19 +3808,21 @@ module.exports={createProfile,applyProfileEvents};
 "adapters/profile-store.js":function(module,exports,require){
 const {createProfile}=require('../domain/profile.js');
 const {ARENAS}=require('../content/arenas.js');
-const PROFILE_KEY='tanks-for-the-cover:roguelite:profile:v1';
+const LEGACY_KEY='tanks-for-the-cover:roguelite:profile:v1';
+const PROFILE_KEY='tanks-for-the-cover:roguelite:profile:v2';
 const clone=value=>JSON.parse(JSON.stringify(value));
 const knownValues={vehicles:['tracks','wheels'],weapons:['cannon','flame','tesla'],mastery:['victory-wheels','gun-tank-and-point']};
 const recordKeys=new Set(Object.keys(ARENAS).flatMap(arenaId=>knownValues.vehicles.map(vehicle=>`${arenaId}:${vehicle}`)));
-function valid(profile) {
-  return profile&&typeof profile==='object'&&!Array.isArray(profile)&&profile.version===1
+const campaignKeys=new Set([...recordKeys].flatMap(key=>['MM','MT','TM','TT'].map(route=>key+':'+route)));
+function valid(profile,version=2) {
+  return profile&&typeof profile==='object'&&!Array.isArray(profile)&&profile.version===version
     && Object.keys(profile).every(k=>['version','vehicles','weapons','records','mastery'].includes(k))
     && ['vehicles','weapons','mastery'].every(k=>Array.isArray(profile[k])&&profile[k].every(id=>knownValues[k].includes(id)))
     && profile.vehicles.includes('tracks')&&profile.weapons.includes('cannon')
     && profile.records&&typeof profile.records==='object'&&!Array.isArray(profile.records)
-    && Object.entries(profile.records).every(([key,r])=>recordKeys.has(key)&&r&&typeof r==='object'&&!Array.isArray(r)
+    && Object.entries(profile.records).every(([key,r])=>(version===1?recordKeys:campaignKeys).has(key)&&r&&typeof r==='object'&&!Array.isArray(r)
       && Object.keys(r).every(field=>['wave','won','kills','battleTime'].includes(field))
-      && Number.isInteger(r.wave)&&r.wave>=1&&r.wave<=8&&typeof r.won==='boolean'
+      && Number.isInteger(r.wave)&&r.wave>=1&&r.wave<=(version===1?8:15)&&typeof r.won==='boolean'
       && Number.isInteger(r.kills)&&r.kills>=0&&Number.isFinite(r.battleTime)&&r.battleTime>=0);
 }
 function createProfileStore(storage) {
@@ -3799,12 +3837,15 @@ function createProfileStore(storage) {
       loaded=true;
       if(storage) {
         try {
-          const text=storage.getItem(PROFILE_KEY);
+          const latest=storage.getItem(PROFILE_KEY);
+          // The original key remains an untouched archive, including records.
+          const version=latest===null?1:2;
+          const text=latest??storage.getItem(LEGACY_KEY);
           if(text!==null) {
             let parsed;
             try {parsed=JSON.parse(text);} catch {limited('invalid-data');return clone(memory);}
-            if(valid(parsed)) memory=parsed;
-            else limited(parsed?.version!==1?'unknown-format':'invalid-data');
+            if(valid(parsed,version)) memory=version===2?parsed:{...parsed,version:2,records:{}};
+            else limited(parsed?.version!==version?'unknown-format':'invalid-data');
           }
         } catch {limited('blocked');}
       }
@@ -4183,10 +4224,11 @@ module.exports={createJournal};
 },
 "application/session.js":function(module,exports,require){
 'use strict';
+const {UPGRADES}=require('../content/waves.js');
 const {BATTLE}=require('../content/vehicles.js');
 const {ARENAS}=require('../content/arenas.js');
 const {createRun}=require('../domain/run/state.js');
-const {planWave,scoutChoices,upgradeOrder,automaticSeed}=require('../domain/run/waves.js');
+const {planWave,upgradeOrder,automaticSeed}=require('../domain/run/waves.js');
 const {handleEquipmentEvent}=require('../domain/run/equipment.js');
 const {handleEconomyEvent,settleWave}=require('../domain/run/settlement.js');
 const workshop=require('../domain/run/workshop.js');
@@ -4196,7 +4238,7 @@ const {createProfileStore}=require('../adapters/profile-store.js');
 const {createSimulation}=require('../adapters/tank-core.js');
 const {createJournal}=require('./journal.js');
 const {weaponStats,aimPreview}=require('../domain/battle/weapons.js');
-const followingAttack=run=>[2,6].includes(run.wave)?planWave({...run,wave:run.wave+1}):null;
+const followingAttack=run=>[2,6,14].includes(run.wave)?planWave({...run,wave:run.wave+1}):null;
 
 function barricadeSummary(run,opening){
  const slow=run.world.barricadeSlow;
@@ -4250,7 +4292,7 @@ function createSession({core,store=createProfileStore(null),seed=1,arenaId='fork
   return event;
  }
  function openRun(run,startingWeapon,scene){
-  session.run=run;opening=null;
+  session.run=run;opening=null;run.choices=planWave(run).branches;
   session.simulation=createSimulation(core,ARENAS[run.arenaId]);
   unlocksAtStart.set(run.id,[...session.profile.vehicles,...session.profile.weapons]);
   screen=null;notice='';pathKey='';
@@ -4293,7 +4335,6 @@ function createSession({core,store=createProfileStore(null),seed=1,arenaId='fork
    if(run.trainingComplete)return{ok:false,step:'training-exit',reason:'Учебная миссия пройдена. Вернитесь к своему забегу.'};
    if(trainingStep===1&&run.trainingStageCleared)return{ok:false,step:'training-next',reason:'Перейдите ко второму учебному эпизоду'};
   }
-  if(scoutChoices(run).length&&!run.choices[run.wave])return{ok:false,step:'scout',reason:'Выберите дополнительный отряд противника'};
   if(!run.upgradeChosen)return{ok:false,step:'upgrade',reason:'Выберите бесплатный бонус'};
   const result=workshop.canStart(run);
   return {...result,step:result.ok?'ready':result.reason==='reserve-overflow'?'overflow':'weapon'};
@@ -4303,7 +4344,7 @@ function createSession({core,store=createProfileStore(null),seed=1,arenaId='fork
   const dead=!run.world.player.alive,playerHp=run.world.player.hp;
   const result=settleWave(run,outcome);if(!result.ok)return;
   for(const event of result.events)publish(event.type,event);
-  if(outcome==='won'||run.wave===8){finish('won');return;}
+  if(outcome==='won'){finish('won');return;}
   run.wave++;run.phase='prep';run.history=[];run.world.effects=[];run.world.projectiles=[];
   if(dead){const spot=session.simulation.geometry.returnPosition(run);if(spot){Object.assign(run.world.player,spot,{alive:true,hp:run.world.player.maxHp,respawn:0});publish('player-return',{reason:'wave-transition'});}}
   else run.world.player.hp=run.world.player.maxHp;
@@ -4325,7 +4366,7 @@ function createSession({core,store=createProfileStore(null),seed=1,arenaId='fork
    });
    opening=null;
   }
-  run.upgradeOffers=[];run.upgradeChosen=![4,6,8].includes(run.wave);
+  run.upgradeOffers=[];run.upgradeChosen=!UPGRADES.includes(run.wave);
   if(run.mode==='training'){
    run.upgradeChosen=true;
    if(trainingStep===1)run.trainingStageCleared=true;
@@ -4376,6 +4417,7 @@ function createSession({core,store=createProfileStore(null),seed=1,arenaId='fork
    }
    const plan=planWave(run);
    refreshPaths(run,plan,followingAttack(run));
+   run.world.duration=plan.duration;run.world.refill=null;run.world.bossMines=[];
    run.world.queue=plan.queue.map(e=>({...e}));run.world.waveTime=0;run.world.sapperCalls=[];run.world.enemies=run.world.enemies.filter(e=>e.kind!=='target');run.waveDamage=0;run.phase='battle';run.history=[];
    run.world.barricadeSlow={enemyIds:[],seconds:0};
    publish('wave-start',{plan});return{ok:true};
@@ -4386,10 +4428,6 @@ function createSession({core,store=createProfileStore(null),seed=1,arenaId='fork
   }
   if(type==='undo'){
    const result=workshop.undo(run);if(result.ok){session.run=result.state;publish('preparation-undone');pathKey='';}return result;
-  }
-  if(type==='scout'){
-   if(run.phase!=='prep'||run.paused||!scoutChoices(run).some(c=>c.id===payload.id))return{ok:false,reason:'Сейчас нет такого выбора разведки'};
-   run.choices[run.wave]=payload.id;publish('scout-chosen',{choice:payload.id});pathKey='';return{ok:true};
   }
   if(type==='upgrade'){
    if(run.phase!=='prep'||run.paused)return{ok:false,reason:'Модернизация доступна в подготовке'};
@@ -4406,11 +4444,21 @@ function createSession({core,store=createProfileStore(null),seed=1,arenaId='fork
   const run=session.run;if(run.paused||hidden||screen||run.result||!Number.isFinite(dt)||dt<=0)return;
   dt=Math.min(dt,.25);
   const battle=run.phase==='battle';
-  if(battle)run.time+=dt;else run.preparationTime+=dt;
+  if(battle&&run.world.duration)dt=Math.min(dt,Math.max(0,run.world.duration-run.world.waveTime));
+  const before=run.world.waveTime||0;
+  if(!battle)run.preparationTime+=dt;
   const position={x:run.world.player.x,y:run.world.player.y};
-  if(battle)frameStart=run.time-dt-(run.world.waveTime||0);
+  if(battle)frameStart=run.time-before;
   let result;
-  try {result=session.simulation.step(run,dt,input,publish);}
+  try {
+   result=session.simulation.step(run,dt,input,publish);
+   if(battle){
+    // A terminal substep can leave part of a browser frame unused.
+    const after=run.world.waveTime||0;
+    dt=after-before;
+    run.time=frameStart+after;
+   }
+  }
   finally {frameStart=null;}
   if(run.phase==='deployment')run.world.enemies=run.world.enemies.filter(e=>e.alive);
   if(!run.firstMovement&&Math.hypot(run.world.player.x-position.x,run.world.player.y-position.y)>1e-5){run.firstMovement=true;publish('first-movement');}
@@ -4467,7 +4515,7 @@ function createSession({core,store=createProfileStore(null),seed=1,arenaId='fork
   }
  }
  session.view=()=>{
-  const run=session.run,attack=run.trainingComplete?null:planWave(run),futureAttack=followingAttack(run);
+  const run=session.run,attack=run.trainingComplete?null:planWave(run),futureAttack=followingAttack(run); // Same seed throughout preparation.
   // During battle expose the launch plans. Live hull changes refresh them in preparation.
   if(['prep','deployment'].includes(run.phase))refreshPaths(run,attack,futureAttack);
   const player=run.world.player;
@@ -4475,8 +4523,8 @@ function createSession({core,store=createProfileStore(null),seed=1,arenaId='fork
    ?aimPreview(run,player,session.simulation.geometry):null;
   const chosenUpgrade=run.chosenUpgrade?.wave===run.wave?run.chosenUpgrade:null;
   return{run,aim,chosenUpgrade,launch:launchStatus(run),receipt:run.phase==='prep'?receipts.get(run):null,
-   quote:action=>workshop.command(run,action,session.simulation.geometry,{preview:true}),arena:ARENAS[run.arenaId],arenas:Object.values(ARENAS),profile:session.profile,profileStatus:store.status,attack,futureAttack,futurePaths:cachedFuturePaths,paths:cachedPaths,sectors:run.phase==='prep'||futureAttack?sectors(run,true):[],scoutChoices:attack?scoutChoices(run):[],upgradeOffers:getUpgradeOffers(run),result:run.result,notice,screen,sessionId,
-   tutorial:run.mode==='training'?{step:trainingStep,title:run.trainingComplete?'Тренировка завершена':trainingStep===1?'Эпизод 1: движение и защита штаба':'Эпизод 2: выберите место корпуса',text:run.trainingComplete?'Три учебные волны отбиты. Награды и потери останутся в тренировке.':trainingStep===1?(run.trainingStageCleared?'Первая атака отбита. Переходите к выбору места для трофея.':'Выезжайте из ниши и защитите штаб от настоящей колонны. Противники двигаются и стреляют.'):(run.wave===2?'С востока идут лёгкий, средний и тяж с огнемётом. На западе ждите лёгкий танк. Подбейте тяжа за воротами, чтобы сохранить корпус.':'По желанию установите трофей на тяжёлый корпус, штаб или танк. Можно начать бой и без обмена.'),canStart:['deployment','prep'].includes(run.phase)&&!run.trainingComplete&&!(trainingStep===1&&run.trainingStageCleared),canContinue:trainingStep===1&&!!run.trainingStageCleared,complete:!!run.trainingComplete}:run.phase==='deployment'?{step:0,title:'Первый выезд',text:'WASD — движение. Мышь — прицел. ЛКМ или пробел — огонь. Спокойно попробуйте управление и начните волну.',canContinue:false}:null};
+   quote:action=>workshop.command(run,action,session.simulation.geometry,{preview:true}),arena:ARENAS[run.arenaId],arenas:Object.values(ARENAS),profile:session.profile,profileStatus:store.status,attack,futureAttack,futurePaths:cachedFuturePaths,paths:cachedPaths,sectors:run.phase==='prep'||futureAttack?sectors(run,true):[],scoutChoices:[],upgradeOffers:getUpgradeOffers(run),result:run.result,notice,screen,sessionId,
+   tutorial:run.mode==='training'?{step:trainingStep,title:run.trainingComplete?'Тренировка завершена':trainingStep===1?'Эпизод 1: движение и защита штаба':'Эпизод 2: выберите место корпуса',text:run.trainingComplete?'Три учебные волны отбиты. Награды и потери останутся в тренировке.':trainingStep===1?(run.trainingStageCleared?'Первая атака отбита. Переходите к выбору места для трофея.':'Выезжайте из ниши и защитите штаб от настоящей колонны. Противники двигаются и стреляют.'):(run.wave===2?'С востока идут лёгкий, средний и тяж с огнемётом. Замыкает колонну ещё один лёгкий танк. Подбейте тяжа за воротами, чтобы сохранить корпус.':'По желанию установите трофей на тяжёлый корпус, штаб или танк. Можно начать бой и без обмена.'),canStart:['deployment','prep'].includes(run.phase)&&!run.trainingComplete&&!(trainingStep===1&&run.trainingStageCleared),canContinue:trainingStep===1&&!!run.trainingStageCleared,complete:!!run.trainingComplete}:run.phase==='deployment'?{step:0,title:'Первый выезд',text:'WASD — движение. Мышь — прицел. ЛКМ или пробел — огонь. Спокойно попробуйте управление и начните волну.',canContinue:false}:null};
  };
  session.drainEvents=()=>{const events=pending;pending=[];return events;};
  session.exportJournal=()=>journal.export({run:session.run,profile:session.profile,screen});
@@ -4513,7 +4561,7 @@ function movement(keys) {
   const length=Math.hypot(x,y); if(length>1){x/=length;y/=length;}
   return {x,y};
 }
-function createInput({canvas,arena,active,onPause}) {
+function createInput({canvas,arena,active,onPause,onStart}) {
   const doc=canvas.ownerDocument, win=doc.defaultView, keys=new Set(), listeners=[];
   let aim={x:arena().width/2,y:arena().height/2}, firing=false, tap=false;
   const listen=(target,type,fn)=>{target.addEventListener(type,fn);listeners.push(()=>target.removeEventListener(type,fn));};
@@ -4526,6 +4574,9 @@ function createInput({canvas,arena,active,onPause}) {
     if(menuTarget(event.target)&&event.code!=='Escape'&&!fromButton)return;
     if(event.code==='Escape'||event.code==='KeyP'){event.preventDefault();if(!event.repeat){clear();onPause(event.code);}return;}
     if(!active())return;
+    if((event.code==='Enter'||event.code==='NumpadEnter')&&!event.repeat&&!event.defaultPrevented&&onStart?.()){
+      event.preventDefault();clear();return;
+    }
     if(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(event.code)){event.preventDefault();keys.add(event.code);}
   });
   listen(doc,'keyup',event=>keys.delete(event.code));
@@ -4573,18 +4624,16 @@ function preferredWeapon(run){
   return (reserve.find(w=>w.source?.wave===run.wave-1)||reserve[0])?.id||run.world.player.weaponId;
 }
 function preparationStep(view){return view.launch.step;}
-// Browsing the map or reopening scouting must never replace a start requirement.
+// Browsing the map must never replace a start requirement.
 function preparationNavigation(){
   let intent='auto';
   return {
     reset(){intent='auto';},
-    scout(){intent='scout';},
     inspect(){intent='inspect';},
     panel(view){
       if(intent==='inspect'||view.run.phase!=='prep')return '';
-      if(intent==='scout')return 'scout';
       const step=preparationStep(view);
-      return ['scout','upgrade'].includes(step)?step:'';
+      return step==='upgrade'?step:'';
     }
   };
 }
@@ -4832,16 +4881,9 @@ function drawChargeLanes(ctx,view){
   }
 }
 const callLabel=radio=>'Вызов сапёра · '+(Math.ceil(radio.left*10)/10).toFixed(1).replace('.',',')+' с';
-function reserveSignal(item,world){
-  const remaining=(item.readyAt??item.trigger.deadline)-world.waveTime;
-  const seconds=(Math.ceil(remaining*10-1e-8)/10).toFixed(1).replace('.',',');
-  if(remaining<=1e-8)return 'Резерв ждёт въезда';
-  if(item.readyAt!=null)return 'Резерв через '+seconds+' с';
-  if(item.trigger.kind==='passage' && world.waveTime<item.at)return '';
-  return 'Резерв · до '+seconds+' с';
-}
 function signalText(view){
   const run=view.run,world=run.world,signals=[];
+  if(world.bossMines?.some(m=>m.armAt>world.time))signals.push('Мины босса · покиньте отмеченные круги.');
   if(world.player.respawn>0)signals.push(`Возвращение танка через ${world.player.respawn.toFixed(1)} с`);
   for(const enemy of world.enemies){
     if(enemy.radio)signals.push(callLabel(enemy.radio)+'. Сорвите вызов, уничтожив отмеченный танк.');
@@ -4857,7 +4899,7 @@ function signalText(view){
     if(enemy.stuckTime>3)signals.push('Группа расчищает проход — её маршрут подсвечен.');
   }
   for(const warning of breachWarnings(view))signals.push(`ПРОЛОМ через ${warning.seconds.toFixed(1).replace('.',',')} с: тяж ударит по отмеченной преграде.`);
-  if(run.phase==='battle' && view.futureAttack){
+  if(run.phase==='battle' && view.futureAttack && run.wave!==14){
     const lanes=[...new Set(view.futureAttack.groups.map(group=>group.lane))].map(directionLabel);
     signals.push(`Разведка · следующая волна ${view.futureAttack.wave} — ${lanes.join(', ')}.`);
   }
@@ -4910,10 +4952,15 @@ function drawSapperSignals(ctx,{arena,run}){
   for(const item of world.queue){
     const gate=arena.gates[item.lane];
     if(item.type==='sapper')label(gate,'Сапёр в пути',2);
-    if(item.trigger){
-      const text=reserveSignal(item,world);
-      if(text)label({...gate,y:gate.y+3.8},text,3.8);
-    }
+  }
+  if(world.refill){
+    const delay=world.refill.readyAt-world.waveTime;
+    world.refill.lanes.forEach((lane,i)=>{
+      const gate=arena.gates[lane];
+      const role=world.refill.lanes.length===1?'Резерв':i?'К штабу':'Во фланг';
+      const s=delay>0?' · '+(Math.ceil(delay*10)/10).toFixed(1).replace('.',',')+' с':' · ждёт въезда';
+      label({...gate,y:lane==='north'?gate.y:gate.y+3.8},role+s,3.1);
+    });
   }
   for(const fx of world.effects)if(fx.kind==='sapper-cancelled')label(fx,'Вызов сорван',2,'#83ffca');
 }
@@ -5638,7 +5685,8 @@ function gates(c,view){
   const {arena,run}=view;
   for(const [lane,g] of Object.entries(arena.gates)){
     const group=view.attack?.groups.find(a=>a.lane===lane || a.otherLane===lane);
-    const active=run.phase!=='result'&&!!group;
+    const refill=run.world.refill?.lanes;
+    const active=run.phase==='battle'&&refill?refill.includes(lane):run.phase!=='result'&&!!group;
     const color=active?'#ba382c':'#384e49';
     c.save();c.translate(g.x,g.y);
     c.rotate({west:0,east:Math.PI,north:Math.PI/2}[lane]);
@@ -5658,9 +5706,15 @@ function gates(c,view){
     c.restore();
     if(run.phase!=='battle'){
       // The approach can contain mines or wrecks. Keep both signs at the gate.
-      const north=lane==='north', final=active&&run.wave===8;
+      const north=lane==='north', final=active&&run.wave===15;
       const y=north ? .52 : g.y-g.h/2-.6;
       badge(c,north&&final?g.x-1.09:g.x,y,{west:'ЗАПАД',north:'СЕВЕР',east:'ВОСТОК'}[lane],color,'#fff7e2',.36);
+      if(active&&!final){
+        const first=view.attack.queue?.find(item=>item.lane===lane);
+        const stat=view.attack.duration?(first.pack?'ГРУППА '+(first.pack+1):'СТАРТ · 6'):
+          group.types.map(t=>({light:'Л',medium:'С',heavy:group.miniHp?'МИНИ':'Т','heavy:flame':'ОГОНЬ','heavy:tesla':'ТЕСЛА'})[t]).join(' ');
+        badge(c,north?g.x+2.5:g.x,north?y:y-.67,stat,'#172d40','#ffdc80',.36);
+      }
       if(final){
         const boss=view.attack.groups.some(a=>a.id==='boss' && a.lane===lane);
         const label=boss?'→ БОСС':north?'ПОДДЕРЖКА':'АТАКА + ПОДД.';
@@ -5730,12 +5784,20 @@ function drawWorld(c,run,guided=false,ghost,{arena,selectedId,pickingUpgrade,art
       badge(c,o.x,o.y+dy,'Без носителей','#18304b','#ffdd87',.37);
     }
   }
+  for(const m of world.bossMines||[]){
+    const delay=m.armAt-world.time;
+    circle(c,m.x,m.y,m.r,delay>0?'#fa901944':'#e019254f',delay>0?'#ff9f49':'#ae0e10',.09);
+    badge(c,m.x,m.y,delay>0?delay.toFixed(1).replace('.',','):'−20','#8a131b','#fff5d5',.38);
+  }
   for(const enemy of world.enemies){
     if(enemy.kind==='target'&&enemy.alive){
       circle(c,enemy.x,enemy.y,.51,'#f75143','#551d22',.065);
       circle(c,enemy.x,enemy.y,.33,'#fff9e2');circle(c,enemy.x,enemy.y,.165,'#e53630');
       if(!guided)badge(c,enemy.x+1.76,enemy.y,'Мишень','#962d26');
-    }else if(enemy.kind!=='target')tank(c,enemy,run);
+    }else if(enemy.kind!=='target'){
+      tank(c,enemy,run);
+      if(enemy.miniBoss)badge(c,enemy.x,enemy.y<2?enemy.y+1.2:enemy.y-1.2,'МИНИ-БОСС · '+Math.ceil(enemy.hp),'#5b2135','#ffdb78',.38);
+    }
   }
   tank(c,world.player,run);
   if(run.phase==='deployment'&&!guided){
@@ -6020,27 +6082,23 @@ function wreckMenu(view,model,body,selectedId){
     stack(actions+purchase(view,'Разобрать',{type:'scrap-wreck',wreckId:body.id},'salvage','Убрать корпус и открыть проход.',true));
 }
 
-function gateMenu(attack,lane,pending){
+function gateMenu(attack,lane){
   const units={light:'лёгкий',medium:'средний',heavy:'тяжёлый',boss:'сверхтяж'};
   const escort=attack.groups.find(g=>g.whileBossAlive && (g.lane===lane || g.otherLane===lane));
   const arrivals=attack.queue.filter(q=>q.lane===lane && !q.escort);
   const boss=arrivals.some(q=>q.type==='boss');
-  const label=q=>units[q.type]+(q.carrier?' · '+weaponLabel(q.weaponType):'');
+  const label=q=>q.miniHp?'мини-босс · '+q.miniHp+' HP':units[q.type]+(q.carrier?' · '+weaponLabel(q.weaponType):'');
   const seconds=t=>String(Number(t.toFixed(1))).replace('.',',');
   let html=heading((boss?'Сверхтяж':'Ворота')+' · '+directionLabel(lane),'compass');
-  if(pending)html+=note('Основной отряд до выбора разведки.');
-  if(!arrivals.length && !escort)return html+note(pending?'Основных сил здесь нет.':'В этой волне атаки отсюда не будет.');
-  if(attack.wave===2 || attack.wave===6)html+=note(attack.warning);
-  const reserve=arrivals.find(q=>q.trigger);
-  const fixed=arrivals.filter(q=>q.groupId!==reserve?.groupId);
-  if(fixed.length)html+=note('План выезда, с · '+fixed.map(q=>seconds(q.at)+' '+label(q)).join(' → '));
-  if(reserve){
-    const group=arrivals.filter(q=>q.groupId===reserve.groupId);
-    html+=note('Резерв · '+seconds(reserve.at)+'–'+seconds(reserve.trigger.deadline)+' с. '+
-      (reserve.trigger.kind==='clear'?'Через 2,5 с после уничтожения пары и её последних снарядов.':
-       'Если здесь вызван сапёр, отряд ждёт прохода, срыва вызова, гибели или ухода сапёра.'));
-    html+=note(group.map((q,i)=>(i?'+'+seconds(q.gap)+' с ':'')+label(q)).join(' → '));
+  if(!arrivals.length&&!escort)return html+note('В этой волне атаки отсюда не будет.');
+  if(attack.duration){
+    const packs=attack.groups.filter(g=>g.lane===lane&&g.pack<3);
+    html+=note(attack.warning)+note('Первые три группы · самое раннее время выезда');
+    for(const g of packs)html+=note(seconds(g.start)+' с · '+g.types.map(t=>units[t]).join(' → '));
+    return html+note('Пополнение после сигнала. На поле до шести боевых машин.');
   }
+  if([2,6,14].includes(attack.wave))html+=note(attack.warning);
+  if(arrivals.length)html+=note('План выезда, с · '+arrivals.map(q=>seconds(q.at)+' '+label(q)).join(' → '));
   if(boss)html+=note('После шести танков. Корпус · '+ENEMIES.boss.maxHp+' HP')+note(armorHint())+
     note('Зелёное кольцо после рывка открывает весь корпус для двойного урона.');
   if(escort)html+=note('Поддержка по очереди · '+directionLabel(escort.lane)+' → '+directionLabel(escort.otherLane))+
@@ -6055,7 +6113,7 @@ function renderObjectMenu(view,id,selectedWeaponId){
   if(!id||view.screen||run.paused||!['prep','deployment'].includes(run.phase))return '';
   if(id.startsWith('gate:')){
     const lane=id.slice(5);
-    return Object.hasOwn(arena.gates,lane)?gateMenu(attack,lane,view.launch.step==='scout'):'';
+    return Object.hasOwn(arena.gates,lane)?gateMenu(attack,lane):'';
   }
   const model=workshopModel(run);
   if(id==='storage')return storageMenu(model);
@@ -6157,21 +6215,11 @@ module.exports={renderObjectMenu,previewText,barricadeWarning,moves,gunName,repa
 },
 "ui/choices.js":function(module,exports,require){
 'use strict';
-const {escape,origin,button,scrapMark}=require('./dom.js');
+const {escape,origin,button}=require('./dom.js');
 const {directionLabel,weaponLabel,locationLabel,reasonLabel}=require('./model.js');
 const {icon}=require('./art.js');
 const {weaponsFor}=require('../domain/run/upgrades.js');
-const {ECONOMY}=require('../content/economy.js');
-function reward(card){
-  const carrier=card.types.find(t=>t.includes(':'))?.split(':')[1];
-  const scrap=card.types.filter(t=>t==='light').length*ECONOMY.lightKill;
-  const rewards=[];
-  if(carrier)rewards.push(icon(carrier)+' '+weaponLabel(carrier)+' за носителя');
-  if(scrap)rewards.push(scrapMark(scrap)+' за лёгких');
-  return rewards.join(' · ');
-}
 const symbols={range:'aim','opening-shot':'cannon',turret:'tank',acceleration:'up',retarget:'compass',barricade:'shield'};
-const unitNames={light:'лёгкий',medium:'средний',heavy:'тяжёлый',boss:'сверхтяж'};
 function upgradeRecipient(card,run){
   if(card.available===false)return card.disabledReason==='weapon-unavailable'?'Нет подходящих орудий':reasonLabel(card.disabledReason);
   if(!card.weaponId)return card.targetLabel;
@@ -6179,25 +6227,8 @@ function upgradeRecipient(card,run){
   if(!weapon)return 'Ствол недоступен';
   return `${weaponLabel(weapon.type)} · ${locationLabel(weapon.location)} · ${origin(weapon)}`;
 }
-function compositionIcons(types){
-  const kinds=types.map(t=>t.split(':')[0]);
-  return [...new Set(kinds)].map(kind=>{
-    const count=kinds.filter(t=>t===kind).length;
-    return `<span>${icon(kind)} ${count>1?count+' × ':''}${unitNames[kind]}</span>`;
-  }).join('');
-}
-function renderChoices(view,step){
-  const {run,scoutChoices,upgradeOffers}=view;
-  if(step==='scout')return `<section class="choice-section">
-    <div class="scout-lead">${icon('compass')} Выберите дополнительных врагов${run.wave===6?' · резерв в 5,8–8,8 с. Задержка при вызове сапёра на этой дороге.':''}</div>
-    ${scoutChoices.map((card,i)=>`<button type="button" class="choice-card${scoutChoices[0].lane===scoutChoices[1]?.lane?(i?' pair-last':' pair-first'):''}" data-scout="${card.id}" data-lane="${card.lane}" aria-pressed="${run.choices[run.wave]===card.id}">
-      <small>${icon('pin')} ${directionLabel(card.lane)}</small>
-      <strong>${escape(card.title)}</strong>
-      <span class="units">${compositionIcons(card.types)}</span>
-      <span>${escape(card.risk)}</span><b>${reward(card)}</b>
-    </button>`).join('')}
-    ${button('Осмотреть карту','inspect',{className:'inspect',symbol:'pin'})}
-    </section>`;
+function renderChoices(view){
+  const {run,upgradeOffers}=view;
   if(!upgradeOffers.length||run.upgradeChosen)return '';
   return `
     <div class="upgrade-options">${upgradeOffers.map(card=>{
@@ -6213,12 +6244,11 @@ function renderChoices(view,step){
     <div class="upgrade-reserve"></div>
     <div class="upgrade-links">
       ${button('Осмотреть карту','inspect',{className:'quiet'})}
-      ${scoutChoices.length?button('Сменить отряд','choose-scout',{className:'quiet'}):''}
     </div>`;
 }
 function attackSummary(attack){
   if(!attack)return '';
-  if(attack.groups.some(g=>g.whileBossAlive))
+  if(attack.duration||attack.groups.some(g=>g.whileBossAlive))
     return `<div class="attack-summary">${icon('compass')}<span>${escape(attack.warning)}</span></div>`;
   const lanes=[...new Set(attack.groups.map(g=>g.lane))];
   return `<div class="attack-summary">${icon('compass')}<span>Атака · ${lanes.map(directionLabel).join(', ')}${attack.queue?` · ${attack.queue.length} враг${attack.queue.length===1?'':attack.queue.length<5?'а':'ов'}`:''}</span></div>${attack.warning?`<p class="forecast">${escape(attack.warning)}</p>`:''}`;
@@ -6537,7 +6567,7 @@ function createGuide(storage){
     if(run.mode!=='run'||!enabled||screen||run.paused)return null;
     if(run.phase==='battle'){
       if(run.wave===1)complete('move','aim','defend');
-      if(run.wave===8)complete('boss');
+      if(run.wave===15)complete('boss');
       return null;
     }
     if(!['deployment','prep'].includes(run.phase))return null;
@@ -6554,11 +6584,11 @@ function createGuide(storage){
       if(dummy)
         return lesson('aim',dummy.id,'aim','Сбейте мишень','Щёлкните по красной мишени.');
       if(!seen.has('defend'))
-        return lesson('defend','base','shield','Защитите штаб','Удержите штаб 8 волн.');
+        return lesson('defend','base','shield','Защитите штаб','Удержите штаб 15 волн.');
       return null;
     }
     if(run.wave===4&&run.upgradeChosen)complete('upgrade');
-    if(run.wave===8&&!seen.has('boss')){
+    if(run.wave===15&&!seen.has('boss')){
       const lane=view.attack.groups.find(g=>g.id==='boss').lane;
       return lesson('boss','gate:'+lane,'flag','Сверхтяж · '+directionLabel(lane),'Сначала шесть танков с двух сторон. Красная полоса — таран до 90 HP. Каждое минное поле остановит босса один раз. Перехват танком стоит до 55 HP. Бейте в корму или разбейте пластину. Зелёное кольцо — двойной урон.');
     }
@@ -6606,8 +6636,8 @@ function renderHangar(view,selection){
   const vehicleTips=selectedArena==='mill-crossing'
     ? {tracks:'90 HP · срезают путь через пойму',wheels:'60 HP · быстрее на сухой дороге'}
     : {tracks:'90 HP · устойчивы на камнях',wheels:'60 HP · быстрее на дороге'};
-  const records=Object.entries(profile.records).map(([key,record])=>{const [arenaId,vehicleId]=key.split(':');return `<li><strong>${escape(arenas.find(arena=>arena.id===arenaId).name)} · ${vehicleLabel(vehicleId)}</strong><span>${record.won?'Победа':`Волна ${record.wave}`} · ${formatTime(record.battleTime)} · ${record.kills} целей</span></li>`;}).join('');
-  return `<section class="hangar" aria-labelledby="hangar-title"><span class="eyebrow">Трофейная оборона</span><h2 id="hangar-title">Ангар</h2><div class="arena-grid">${arenas.map(arena=>`<label class="arena-card${arena.id===selectedArena?' selected':''}"><input type="radio" name="arena" value="${escape(arena.id)}"${arena.id===selectedArena?' checked':''}>${arenaMap(arena)}<strong>${escape(arena.name)}</strong><span>${escape(arena.summary)}</span></label>`).join('')}</div><fieldset><legend>Платформа</legend><div class="vehicle-grid">${['tracks','wheels'].map(id=>{const open=profile.vehicles.includes(id);return `<label class="vehicle-card${vehicle===id?' selected':''}${open?'':' locked'}"><input type="radio" name="vehicle" value="${id}"${vehicle===id?' checked':''}${open?'':' disabled'}><strong>${id==='tracks'?'▰':'◉'} ${vehicleLabel(id)}</strong><span>${vehicleTips[id]}</span>${open?'':'<small>Открываются после первого боя.</small>'}</label>`;}).join('')}</div></fieldset><label class="field">Стартовое орудие<select data-role="hangar-weapon">${['cannon','flame','tesla'].map(type=>`<option value="${type}"${weapon===type?' selected':''}${profile.weapons.includes(type)?'':' disabled'}>${weaponLabel(type)}${profile.weapons.includes(type)?'':' — попадите из трофея по врагу'}</option>`).join('')}</select></label><details><summary>Личные результаты и мастерство</summary><ul class="record-list">${records||'<li>Первый результат ещё впереди.</li>'}</ul><p class="muted">Победите на колёсах. Попадите по врагам из одного трофейного орудия на танке и на турели за один забег.</p>${profile.mastery?.length?`<p class="reward">Выполнено: ${escape(profile.mastery.map(id=>({'victory-wheels':'Победа на колёсах','gun-tank-and-point':'Один ствол на танке и точке'}[id]||id)).join(', '))}</p>`:''}</details></section>`;
+  const records=Object.entries(profile.records).map(([key,record])=>{const [arenaId,vehicleId,route]=key.split(':');return `<li><strong>${escape(arenas.find(arena=>arena.id===arenaId).name)} · ${vehicleLabel(vehicleId)} · ${escape(route)}</strong><span>${record.won?'Победа':`Волна ${record.wave}`} · ${formatTime(record.battleTime)} · ${record.kills} целей</span></li>`;}).join('');
+  return `<section class="hangar" aria-labelledby="hangar-title"><span class="eyebrow">Трофейная оборона</span><h2 id="hangar-title">Ангар</h2><div class="arena-grid">${arenas.map(arena=>`<label class="arena-card${arena.id===selectedArena?' selected':''}"><input type="radio" name="arena" value="${escape(arena.id)}"${arena.id===selectedArena?' checked':''}>${arenaMap(arena)}<strong>${escape(arena.name)}</strong><span>${escape(arena.summary)}</span></label>`).join('')}</div><fieldset><legend>Платформа</legend><div class="vehicle-grid">${['tracks','wheels'].map(id=>{const open=profile.vehicles.includes(id);return `<label class="vehicle-card${vehicle===id?' selected':''}${open?'':' locked'}"><input type="radio" name="vehicle" value="${id}"${vehicle===id?' checked':''}${open?'':' disabled'}><strong>${id==='tracks'?'▰':'◉'} ${vehicleLabel(id)}</strong><span>${vehicleTips[id]}</span>${open?'':'<small>Открываются после первого боя.</small>'}</label>`;}).join('')}</div></fieldset><label class="field">Стартовое орудие<select data-role="hangar-weapon">${['cannon','flame','tesla'].map(type=>`<option value="${type}"${weapon===type?' selected':''}${profile.weapons.includes(type)?'':' disabled'}>${weaponLabel(type)}${profile.weapons.includes(type)?'':' — попадите из трофея по врагу'}</option>`).join('')}</select></label><details><summary>Личные результаты и мастерство</summary><p class="muted">15 волн · две буквы обозначают волну 5 и волну 10. M — мини-босс, T — оборона по времени. При равных победах учитывается время боя.</p><ul class="record-list">${records||'<li>Первый результат ещё впереди.</li>'}</ul><p class="muted">Победите на колёсах. Попадите по врагам из одного трофейного орудия на танке и на турели за один забег.</p>${profile.mastery?.length?`<p class="reward">Выполнено: ${escape(profile.mastery.map(id=>({'victory-wheels':'Победа на колёсах','gun-tank-and-point':'Один ствол на танке и точке'}[id]||id)).join(', '))}</p>`:''}</details></section>`;
 }
 module.exports={renderHangar,arenaMap};
 
@@ -6623,8 +6653,8 @@ function renderResult(view,retryVehicle){
   const barricades=result.barricadeSlow?`<p>${barricadeReport(result.barricadeSlow)}</p>`:'';
   const outcomeDetails=barricades+(won?`<p class="hint">${escape(result.highlight||'Попробуйте оставить следующий корпус у другого подхода и сравнить вклад точки.')}</p>`:`<p class="hint breach-detail">${escape(defeatDescription)}</p>${result.lastPoint?`<p class="muted last-point">${escape(result.lastPoint)}</p>`:''}${result.highlight?`<p class="muted trophy-highlight">${escape(result.highlight)}</p>`:''}`);
   const retryLabel=vehicle==='wheels'&&result.retryVehicle==='wheels'?'Повторить на колёсах':'Повторить расклад';
-  const nextRunControls=training?button('Вернуться к своему забегу','training-exit',{className:'primary large'}):`<label class="field">Платформа для повтора<select data-role="retry-vehicle">${view.profile.vehicles.map(id=>`<option value="${id}"${vehicle===id?' selected':''}>${vehicleLabel(id)}</option>`).join('')}</select></label>${button(retryLabel,'retry',{className:'primary large'})}${button('Новый забег','new-run',{className:'secondary large'})}<p class="muted">Повтор сохраняет расклад. Ветки разведки можно выбрать заново.</p>`;
-  return `<section class="result" aria-labelledby="result-title"><span class="eyebrow">Забег ${view.run.id} · ${escape(view.arena.name)}</span><h2 id="result-title">${won?'Штаб устоял':'Штаб потерян'}</h2><p class="result-intro">${training?'Вернитесь к своему забегу. Его оборона сохранена.':won?'Сверхтяж уничтожен. Все восемь волн отбиты.':'Штаб не выдержал атаку.'}</p><div class="result-stats"><div><strong>${result.wave}/${training?3:8}</strong><span>волна</span></div><div><strong>${result.time}</strong><span>в бою</span></div><div><strong>${result.kills}</strong><span>уничтожено</span></div></div>${nextRunControls}${result.unlocks.length?`<div class="unlock"><h3>Открыто для следующего выезда</h3>${result.unlocks.map(unlock=>`<p>✦ ${escape(unlockLabel(unlock))}</p>`).join('')}${result.retryVehicle==='wheels'?'<p class="muted">Колёса быстрее на дороге, но берегите их прочность.</p>':''}</div>`:''}${outcomeDetails}${won&&result.lastPoint?`<p class="muted last-point">${escape(result.lastPoint)}</p>`:''}<div class="action-row">${!won&&result.breach?button('Место прорыва','breach',{symbol:'pin'}):''}${button('Выгрузить журнал','export-journal',{className:'quiet'})}${button('Скачать игру','download',{className:'quiet'})}</div></section>`;
+  const nextRunControls=training?button('Вернуться к своему забегу','training-exit',{className:'primary large'}):`<label class="field">Платформа для повтора<select data-role="retry-vehicle">${view.profile.vehicles.map(id=>`<option value="${id}"${vehicle===id?' selected':''}>${vehicleLabel(id)}</option>`).join('')}</select></label>${button(retryLabel,'retry',{className:'primary large'})}${button('Новый забег','new-run',{className:'secondary large'})}<p class="muted">При повторе состав и направления атак сохранятся.</p>`;
+  return `<section class="result" aria-labelledby="result-title"><span class="eyebrow">Забег ${view.run.id} · ${escape(view.arena.name)}</span><h2 id="result-title">${won?'Штаб устоял':'Штаб потерян'}</h2><p class="result-intro">${training?'Вернитесь к своему забегу. Его оборона сохранена.':won?'Сверхтяж уничтожен. Все 15 волн отбиты.':'Штаб не выдержал атаку.'}</p><div class="result-stats"><div><strong>${result.wave}/${training?3:15}</strong><span>волна</span></div><div><strong>${result.time}</strong><span>в бою</span></div><div><strong>${result.kills}</strong><span>уничтожено</span></div></div>${nextRunControls}${result.unlocks.length?`<div class="unlock"><h3>Открыто для следующего выезда</h3>${result.unlocks.map(unlock=>`<p>✦ ${escape(unlockLabel(unlock))}</p>`).join('')}${result.retryVehicle==='wheels'?'<p class="muted">Колёса быстрее на дороге, но берегите их прочность.</p>':''}</div>`:''}${outcomeDetails}${won&&result.lastPoint?`<p class="muted last-point">${escape(result.lastPoint)}</p>`:''}<div class="action-row">${!won&&result.breach?button('Место прорыва','breach',{symbol:'pin'}):''}${button('Выгрузить журнал','export-journal',{className:'quiet'})}${button('Скачать игру','download',{className:'quiet'})}</div></section>`;
 }
 module.exports={renderResult};
 
@@ -6670,7 +6700,7 @@ module.exports={createAudio};
 'use strict';
 const {icon,landscape}=require('./art.js');
 const {button,escape,scrapMark}=require('./dom.js');
-const {armorHint,workshopModel,weaponLabel,directionLabel,barricadeReport}=require('./model.js');
+const {formatTime,armorHint,workshopModel,weaponLabel,directionLabel,barricadeReport}=require('./model.js');
 const {BATTLE}=require('../content/vehicles.js');
 const {ECONOMY,ARMOR}=require('../content/economy.js');
 const {renderChoices,attackSummary}=require('./choices.js');
@@ -6723,12 +6753,16 @@ function finalPreparation(view){
   }
   if(lethal&&amount)suggest({type:'repair',amount},`ремонт +${amount} HP`);
   if(lethal&&!base.fortified)suggest({type:'fortify',pointId:'base'},`броня +${ARMOR.base.hp} HP`);
+  const repair=amount?'ремонт +'+amount+' HP':'ремонт недоступен';
+  const armor=!base.fortified&&run.scrap>=ARMOR.base.cost?
+    ' · броня +'+ARMOR.base.hp+' HP'+(base.hp+ARMOR.base.hp<=structureDamage?' (таран останется смертельным)':''):'';
   const mine=run.world.mines.some(m=>m.charges>0);
   const canMine=!mine&&run.world.wrecks.some(w=>w.type==='medium'&&view.quote({type:'build',kind:'mine',wreckId:w.id}).ok);
   const outcome=lethal?'штаб падёт. Нужно ещё '+(Math.floor(structureDamage-base.hp)+1)+' HP':
     'у штаба останется '+Math.ceil(base.hp-structureDamage)+' HP без другого урона';
   return `<div class="final-prep${lethal?' danger':''}">
     <small>${escape(view.attack.warning)}</small>
+    <small>Штаб · ${Math.ceil(base.hp)} HP · ${repair}${armor}</small>
     <small>Разбейте пластину на лбу или борту. Эта сторона останется открытой до конца боя.</small>
     <strong>Таран с разгона ${String(runUp).replace('.',',')} кл. · −${structureDamage} HP — ${outcome}</strong>
     ${options.join(' или ')}
@@ -6767,7 +6801,7 @@ function undoControl(view){
   const {run}=view,last=run.history.at(-1);
   if(!last)return '';
   const delta=last.scrap-run.scrap;
-  const kept=[view.chosenUpgrade?'Бонус':'',run.choices[run.wave]?(view.chosenUpgrade?'отряд':'Отряд'):''].filter(Boolean);
+  const kept=view.chosenUpgrade?['Бонус']:[];
   return `<button type="button" class="undo-key square" data-action="undo"
     aria-label="Отменить ${undoLabel(last)}" aria-describedby="undo-effect">${icon('undo')}
     <span class="tip" id="undo-effect">Отменить ${undoLabel(last)} ${delta?scrapMark(delta):''}
@@ -6775,21 +6809,24 @@ function undoControl(view){
     Вернётся и позиция танка. ${kept.length?kept.join(' и ')+' остан'+(kept.length>1?'утся':'ется')+'.':''}</span></button>`;
 }
 function waveKey(view,step){
-  const {run}=view,total=run.mode==='training'?3:8;
+  const {run}=view,total=run.mode==='training'?3:15;
   const number=`${Math.min(run.wave,total)}/${total}`;
-  if(run.phase==='battle')return `<span data-role="battle-wave">${icon('flag')} Волна ${number}</span>`;
+  if(run.phase==='battle')return `<span data-role="battle-wave">${icon('flag')} Волна ${number}${run.world.duration?' · '+formatTime(Math.ceil(run.world.duration-run.world.waveTime-1e-8)):''}</span>`;
   const count=workshopModel(run).reserve.length;
   const noTarget=step==='upgrade'&&view.upgradeOffers.length&&view.upgradeOffers.every(o=>o.available===false);
   const states={
-    scout:['show-choice','compass','Добавить врагов','Основная атака может измениться. Добавьте врагов.'],
     upgrade:['show-choice','up','Выбрать бонус',noTarget?'Отмените разбор орудия, чтобы применить бонус.':'Выберите бесплатный бонус'],
     weapon:['equip-tank','tank','Вооружить танк','Установите орудие на танк'],
     overflow:['open-storage','reserve','Склад '+count+'/2','Установите в пустое место или разберите. Обмен не освободит место.'],
-    ready:['start-wave','play',run.wave===8?'Начать финал':'Начать волну','']
+    ready:['start-wave','play',run.wave===15?'Начать финал':'Начать волну','']
   };
   const [action,symbol,label,hint]=states[step]||states.ready;
+  const a=view.attack;
+  const note=a?.duration?'Оборона · '+formatTime(a.duration)+' · '+directionLabel(a.queue[0].lane):
+    a?.miniHp?'Мини-босс · '+a.miniHp+' HP':
+    run.wave===14?'Босс на 15-й · '+directionLabel(view.futureAttack?.queue.find(q=>q.type==='boss')?.lane):'';
   return `<div class="wave-key">
-    ${run.choices[run.wave]?button('Сменить отряд','choose-scout',{className:'reselect',symbol:'compass'}):''}
+    ${note?`<span class="wave-goal">${escape(note)}</span>`:''}
     <div>${view.receipt?`<button type="button" class="wave-number" data-action="receipt" aria-label="Волна ${number}. Итоги волны ${view.receipt.wave}" title="Итоги волны ${view.receipt.wave}">${number}</button>`:''}
     <button class="primary launch${noTarget?' armed':''}" data-action="${action}" type="button">${icon(symbol)}${label}${view.receipt?'':'<span class="counter">'+number+'</span>'}
     ${hint?`<span class="tip">${hint}</span>`:''}</button></div></div>`;
@@ -6802,8 +6839,8 @@ function dockContent(view,step,selectedWeapon,help,panel=''){
   if(run.mode==='training'&&(view.tutorial.canContinue||view.tutorial.complete||run.phase==='deployment'))
     return renderOnboarding(view);
   if(panel)return `<div class="decisions ${panel}">${renderChoices(view,panel)}</div>`;
-  const final=run.wave===8?`<div class="risk ${run.world.base.hp<=BATTLE.boss.structureDamage?'lethal':''}">
-    <button type="button" class="risk-key" data-action="risk" aria-expanded="false">Таран −${BATTLE.boss.structureDamage}</button>
+  const final=run.wave===15?`<div class="risk ${run.world.base.hp<=BATTLE.boss.structureDamage?'lethal':''}">
+    <button type="button" class="risk-key" data-action="risk" aria-expanded="false" title="Прочность штаба, ремонт и броня">Таран −${BATTLE.boss.structureDamage} ▾</button>
     <div hidden>${finalPreparation(view)}</div></div>`:'';
   return final+undoControl(view)+waveKey(view,step);
 }
@@ -6821,7 +6858,7 @@ function pausePanel(view){
 function helpPanel(view,guided){
   return `<section class="help"><span class="eyebrow">${icon('book')} Как играть</span>
     <h2>Защитите штаб</h2>
-    <p>Отбейте восемь волн и победите сверхтяжа. Если ваш танк подбит, он вернётся через 4 секунды. Потеря штаба завершает забег.</p>
+    <p>Отбейте 15 волн и победите сверхтяжа. Если ваш танк подбит, он вернётся через 4 секунды. Потеря штаба завершает забег.</p>
     ${view.run.mode==='run'?`<div class="action-row">${button(guided?'Повторить обучение':'Включить обучение','enable-guide',{symbol:'book'})}
       ${guided?button('Пропустить обучение','skip-guide',{className:'quiet'}):''}
       ${view.run.phase!=='battle'?button('Тренировка без сохранения','training',{symbol:'aim'}):''}</div>`:''}
@@ -6830,17 +6867,18 @@ function helpPanel(view,guided){
     <p>WASD или стрелки — движение. Мышь — прицел. ЛКМ или пробел — огонь. Круг у танка показывает перезарядку. Пауза — Esc или P.</p>
     <p>Лёгкие обходят с фланга. Средние прикрывают тяжей. Тяжи выбирают обход или пролом. Пунктир у ворот показывает путь при подготовке. Нажмите на ворота, чтобы узнать порядок выезда.</p>
     <p>Оранжевая полоса — разгон огнемётного тяжа. Уходите вбок, он не свернёт.</p>
-    <p>Перед Сверхтяжем выезжает прикрытие. Он идёт на штаб и ускоряет атаки. Пунктир показывает, куда полетит снаряд, если вы отъедете. Башня может добить штаб.</p>
+    <p>На волне по времени удержите штаб до нуля. Подкрепление идёт шестёрками. За выживание вы получите 6 лома и до трёх средних корпусов.</p>
+    <p>Перед Сверхтяжем выезжает прикрытие. Отвлеките его на свой танк и отойдите после сигнала. При 900 HP босс ставит до четырёх мин. Покиньте красную зону за 2 с, чтобы избежать удара на 20 HP. Пунктир показывает, куда полетит снаряд, если вы отъедете. Башня может добить штаб.</p>
     <p>${armorHint()} Трещины показывают износ пластин. Пока горит зелёное кольцо, попадания из ваших орудий обходят броню и наносят двойной урон корпусу.</p>
     <p>Сначала идут шесть танков, затем Сверхтяж. Предупреждение о таране длится 1,55 с, с 1200 HP — 1,4 с, с 600 HP — 1,25 с. Красная полоса — таран. Штаб теряет ${BATTLE.boss.structureDamage} HP. Каждое минное поле останавливает сверхтяжа один раз. Повторные подрывы только наносят урон. Можно встать на пути, если у танка больше ${BATTLE.boss.tankDamage} HP. С разгоном удар снимет ${BATTLE.boss.tankDamage} HP, а погибший танк не остановит босса. Сопровождение выходит до гибели сверхтяжа.</p>
     <h3>Между волнами</h3>
-    <p>Нажмите на корпус, танк, штаб, постройку или ворота. С клавиатуры используйте Tab и Enter. Наведение или фокус показывает результат. На сенсорном экране коснитесь действия для просмотра и нажмите ещё раз для подтверждения. Esc закроет меню. До старта можно отменить операции мастерской вместе с расстановкой. Отряд можно сменить отдельно, бонус останется.</p>
+    <p>Нажмите на корпус, танк, штаб, постройку или ворота. С клавиатуры используйте Tab и Enter. Наведение или фокус показывает результат. На сенсорном экране коснитесь действия для просмотра и нажмите ещё раз для подтверждения. Esc закроет меню. До старта можно отменить операции мастерской вместе с расстановкой. Состав атаки определяется автоматически. Если всё готово, Enter запускает волну.</p>
     <p>Из среднего корпуса получатся мины или баррикада. Перед покупкой поверните секции ежей и проверьте проходы. Броню штаба, турели и баррикады можно усилить за лом.</p>
     <p>С ${BATTLE.sapper.firstWave}-й волны танк может вызвать Сапёра, если видит на пути два поля с пятью зарядами в сумме или больше. Уничтожьте танк до конца отсчёта. Попытка одна на волну. Жёлтый Сапёр не стреляет и теряет ${BATTLE.sapper.cost} HP за каждый снятый заряд.</p>
     <p>Дайте носителю с золотой отделкой башни выехать из ворот. Подбейте его там, где хотите установить турель. Чтобы автоогонь не помешал, в меню турели или штаба прикажите орудию пропускать носителей. Трофей попадёт на склад даже при потере корпуса.</p>
     <p>Штаб → Склад. Поставьте трофей на танк, в штаб или на тяжёлый корпус. Первое подключение автоогня бесплатно. Зелёная область показывает зону автоогня.</p>
     <h3>Развитие</h3>
-    <p>Перед волнами 4, 6 и 8 выберите бесплатное улучшение на этот забег. Выберите бонус, затем орудие на карте или на складе. Проверьте эффект и нажмите «Применить». Esc — шаг назад. Бонус к орудию переезжает вместе с ним. Попадание из трофея открывает чертёж в ангаре.</p>
+    <p>Перед волнами 4, 8 и 12 выберите бесплатное улучшение на этот забег. Выберите бонус, затем орудие на карте или на складе. Проверьте эффект и нажмите «Применить». Esc — шаг назад. Бонус к орудию переезжает вместе с ним. Попадание из трофея открывает чертёж в ангаре.</p>
     <p>${controlHints({run:{phase:view.run.phase}})}</p>
     ${button('Назад','help',{className:'primary large'})}
   </section>`;
@@ -7297,7 +7335,10 @@ function createUI({root,onAction,onPreview,storage}){
   let expires=0,lastNotice='',destroyed=false,idleSince=Date.now(),lastChange=null;
   const navigation=preparationNavigation();
   const input=createInput({canvas,arena:()=>view?.arena||ARENAS.fork,
-    active:()=>!!view&&!sheetKind&&!navigation.panel(view)&&!field.id&&fieldInputActive(view),onPause:togglePause});
+    active:()=>!!view&&!sheetKind&&!navigation.panel(view)&&!field.id&&fieldInputActive(view),onPause:togglePause,onStart(){
+      if(!view.launch.ok)return false;
+      act('start-wave');return true;
+    }});
   function focusBoard(){
     input.clear();canvas.focus({preventScroll:true});
     const box=canvas.getBoundingClientRect();
@@ -7311,7 +7352,7 @@ function createUI({root,onAction,onPreview,storage}){
   }
   function inspectMap(){
     navigation.inspect();render(view);
-    const back=dock.querySelector('[data-action="show-choice"]')||dock.querySelector('[data-action="choose-scout"]');
+    const back=dock.querySelector('[data-action="show-choice"]');
     if(back)back.focus();else focusBoard();
   }
   function togglePause(key){
@@ -7348,7 +7389,6 @@ function createUI({root,onAction,onPreview,storage}){
     }
     if(type==='start-run')payload=hangarSelection;
     if(type==='retry')payload={vehicle:retryVehicle||resultModel(view).retryVehicle};
-    if(type==='scout')navigation.inspect();
     const previous=run.history.at(-1),scrap=run.scrap;
     const command=payload.command;
     const transfer=command&&(command.type==='swap'||command.kind==='point')?moves(run,command).split('\n').filter(line=>line.includes('→')).join(' · '):'';
@@ -7396,7 +7436,7 @@ function createUI({root,onAction,onPreview,storage}){
     if(data.action==='place-weapon'){field.enter('place',undefined,undefined,event.detail===0);return;}
     if(data.action==='risk'){toggleRisk(target.getAttribute('aria-expanded')!=='true');return;}
     if(get('.risk-key[aria-expanded=true]'))toggleRisk(false);
-    if(data.command||data.scout||data.upgrade||data.upgradeTarget||['undo','apply-upgrade','start-wave'].includes(data.action))
+    if(data.command||data.upgrade||data.upgradeTarget||['undo','apply-upgrade','start-wave'].includes(data.action))
       lastChange={time:event.timeStamp,x:event.clientX,y:event.clientY};
     if(data.action==='defend'){
       navigation.inspect();render(view);
@@ -7419,7 +7459,6 @@ function createUI({root,onAction,onPreview,storage}){
       return;
     }
     if(data.command){act('workshop',{command:JSON.parse(data.command)});return;}
-    if(data.scout){act('scout',{id:data.scout});return;}
     switch(data.action){
       case 'close-popup':field.back(event.detail===0);break;
       case 'breach':showingBreach=true;render(view);get('[data-action="results"]').focus();break;
@@ -7449,7 +7488,6 @@ function createUI({root,onAction,onPreview,storage}){
       case 'pause-toggle':field.close();togglePause();break;
       case 'show-choice':navigation.reset();render(view);break;
       case 'inspect':inspectMap();break;
-      case 'choose-scout':navigation.scout();render(view);break;
       case 'new-run': act('hangar');break;
       default:if(data.action)act(data.action);
     }
@@ -7591,7 +7629,7 @@ function createUI({root,onAction,onPreview,storage}){
     lastNotice=view.notice;
     if(expires&&Date.now()>expires)announce('');
     if(run.phase==='prep'&&!run.weapons[selectedWeapon])selectedWeapon=preferredWeapon(run);
-    const signature=[key,modal,step,panel,run.history.length,run.choices[run.wave],run.scrap,view.tutorial?.step,
+    const signature=[key,modal,step,panel,run.history.length,world.duration?Math.ceil(world.duration-world.waveTime-1e-8):'',run.scrap,view.tutorial?.step,
       world.enemies.some(e=>e.kind==='target'),run.upgradeChosen].join('/');
     if(signature!==dockKey){
       dockKey=signature;
@@ -7599,7 +7637,6 @@ function createUI({root,onAction,onPreview,storage}){
       dock.classList.toggle('upgrade-dock',picking);
       dock.classList.toggle('preparing',!modal&&run.phase==='prep');
       html(dock,modal?'':dockContent(view,step,selectedWeapon,help,panel));
-      if(panel==='scout')(dock.querySelector('[data-scout][aria-pressed=true]')||dock.querySelector('[data-scout]'))?.focus();
     }
     const trainingDone=run.mode==='training'&&(view.tutorial.complete||view.tutorial.canContinue);
     const tip=panel||modal?null:guide.show(view);
@@ -7673,18 +7710,18 @@ module.exports={bootstrap,serializeStandalone,initialSeed};
 "application/diagnostic-scene.js":function(module,exports,require){
 'use strict';
 const {ARENAS}=require('../content/arenas.js');
+const {ECONOMY}=require('../content/economy.js');
 const {createRun}=require('../domain/run/state.js');
 const {createWeapon}=require('../domain/run/equipment.js');
 const {command}=require('../domain/run/workshop.js');
-const {offerUpgrades}=require('../domain/run/upgrades.js');
-const {upgradeOrder}=require('../domain/run/waves.js');
 const {createGeometry}=require('../adapters/tank-core.js');
 const {createProfileStore}=require('../adapters/profile-store.js');
 const DIAGNOSTIC_SCENES=Object.values(ARENAS).flatMap(arena=>[
  {id:`${arena.id}-difficult-preparation`,arenaId:arena.id,kind:'difficult-preparation',seed:1,title:`${arena.name} · сложная подготовка`,description:'Штаб повреждён. Доступно 35 HP ремонта. На карте стоит турель, на складе два орудия. Проверьте демонтаж, переполнение, траты и отмену перед продолжением.'},
- {id:`${arena.id}-second-scout`,arenaId:arena.id,kind:'second-scout',seed:1,title:`${arena.name} · второй носитель с востока`,description:'Перед шестой волной выберите дополнительный отряд и бонус. Проверьте маршруты на карте и наметьте место для новой турели.'},
- {id:`${arena.id}-second-scout-opposite`,arenaId:arena.id,kind:'second-scout',seed:696,title:`${arena.name} · второй носитель с запада`,description:'Та же арена и та же позиция турели. Подходы противника поменялись местами. Состав и время групп, оснащение, здоровье, лом и пара улучшений сохранены.'},
- {id:`${arena.id}-finale`,arenaId:arena.id,kind:'finale',seed:17,title:`${arena.name} · таран и 74 HP`,description:'Финальная подготовка. Сравните дальность орудий на карте и на складе. Проверьте ремонт, мины и перехват на восьмой волне с сопровождением.'},
+ {id:`${arena.id}-second-scout`,arenaId:arena.id,kind:'second-scout',seed:14,title:`${arena.name} · третий носитель с востока`,description:'Девятая волна. Подготовьте оборону против колонны огнемётного тяжа с востока.'},
+ {id:`${arena.id}-second-scout-opposite`,arenaId:arena.id,kind:'second-scout',seed:6,title:`${arena.name} · третий носитель с запада`,description:'Девятая волна. Сравните атаку с противоположного направления при одинаковой обороне.'},
+ {id:`${arena.id}-survival`,arenaId:arena.id,kind:'survival',seed:2,title:`${arena.name} · две тройки`,description:'Пятая волна. Удержите штаб с Теслой 90 секунд против лёгких танков.'},
+ {id:`${arena.id}-finale`,arenaId:arena.id,kind:'finale',seed:17,title:`${arena.name} · таран и 74 HP`,description:'Финальная подготовка. Сравните дальность орудий на карте и на складе. Проверьте ремонт, мины и перехват на пятнадцатой волне с сопровождением.'},
  {id:`${arena.id}-open-hangar`,arenaId:arena.id,kind:'open-hangar',seed:1,title:`${arena.name} · открытый ангар`,description:'Все стартовые платформы и стволы доступны в отдельном профиле в памяти. Можно проверить новый замысел после знакомства с игрой. Обычный сохранённый профиль не читается.'}
 ]);
 DIAGNOSTIC_SCENES.push({
@@ -7693,7 +7730,7 @@ DIAGNOSTIC_SCENES.push({
 });
 function validateDiagnosticRun(run,geometry){
  if(run.mode!=='diagnostic'||!Number.isSafeInteger(run.id)||run.id<1||!Object.hasOwn(ARENAS,run.arenaId))throw new Error('Invalid diagnostic run identity');
- if(!['deployment','prep'].includes(run.phase)||!Number.isInteger(run.wave)||run.wave<1||run.wave>8)throw new Error('Invalid diagnostic start phase');
+ if(!['deployment','prep'].includes(run.phase)||!Number.isInteger(run.wave)||run.wave<1||run.wave>15)throw new Error('Invalid diagnostic start phase');
  for(const field of ['enemies','wrecks','emplacements','mines','projectiles','effects','queue'])if(!Array.isArray(run.world[field]))throw new Error('Missing world array: '+field);
  if(run.world.enemies.length||run.world.queue.length||run.world.projectiles.length||run.world.effects.length)throw new Error('Diagnostic scene must start outside combat');
  for(const value of [run.scrap,run.repairAvailable,run.world.base.hp,run.world.player.hp])if(!Number.isFinite(value)||value<0)throw new Error('Invalid diagnostic resource');
@@ -7723,26 +7760,34 @@ function createDiagnosticScene(sceneId,{core}={}){
  const mill=arena.id==='mill-crossing';
  const place=(x,y)=>mill?{x,y}:{x:x*arena.width/30,y:y*arena.height/22};
  if(scene.kind==='finale'){
-  run.phase='prep';run.wave=8;run.choices={4:'tesla',6:'carrier'};
-  run.world.base.hp=74;run.repairAvailable=20;run.scrap=14;run.carrierClaimed=true;
+  run.phase='prep';run.wave=15;
+  run.world.base.hp=74;run.repairAvailable=20;run.carrierClaimed=true;
+  // Leave enough scrap for the full repair after mounting both guns and placing a mine.
+  run.scrap=2*ECONOMY.connection+ECONOMY.mine+Math.ceil(run.repairAvailable/ECONOMY.repairHpPerScrap);
   const trophy=(type,wave)=>createWeapon(run,type,{kind:'reserve'},{runId:run.id,wave,enemyId:'playtest:carrier-'+wave});
   const tesla=trophy('tesla',4),flame=trophy('flame',2);
-  trophy('flame',6);
+  trophy('flame',9);
   const bodies=mill?[['point','heavy',25.8,17.2],['mine','medium',30,27.85],['spare','medium',22,25]]:
    [['point','heavy',13,6],['mine','medium',15,7],['spare','medium',11,11.5]];
   for(const [id,type,x,y] of bodies){
    const hp=type==='heavy'?75:45;
-   run.world.wrecks.push({id,kind:'wreck',type,...place(x,y),r:.45,hp,maxHp:hp,expiresAfterWave:8});
+   run.world.wrecks.push({id,kind:'wreck',type,...place(x,y),r:.45,hp,maxHp:hp,expiresAfterWave:15});
   }
   for(const action of [{type:'build',kind:'point',wreckId:'point',weaponId:tesla.id},
     {type:'swap',target:{kind:'base'},weaponId:flame.id},{type:'build',kind:'mine',wreckId:'mine'}]){
    const result=command(run,action,geometry);
    if(!result.ok)throw new Error('Final preparation: '+result.reason);
   }
-  run.history=[];run.upgradeChosen=false;
-  offerUpgrades(run,upgradeOrder(run),geometry);
+  run.history=[];
+  run.weapons[run.world.player.weaponId].upgrades.push('range');
+ }else if(scene.kind==='survival'){
+  run.phase='prep';run.wave=5;run.carrierClaimed=true;run.freeConnections=1;
+  const gun=createWeapon(run,'tesla',{kind:'reserve'},{runId:run.id,wave:4,enemyId:'playtest:tesla-carrier'});
+  const mounted=command(run,{type:'swap',target:{kind:'base'},weaponId:gun.id},geometry);
+  if(!mounted.ok)throw new Error('Survival preparation: '+mounted.reason);
+  run.history=[];
  }else if(scene.kind==='bridge'){
-  run.phase='prep';run.wave=4;run.scrap=6;run.choices={4:'tesla'};
+  run.phase='prep';run.wave=4;run.scrap=6;
   for(const [id,x] of [['west',26.55],['middle',27.75],['test',28.75]]){
    run.world.wrecks.push({id,kind:'wreck',type:'medium',x,y:12.5,r:.45,hp:45,maxHp:45,expiresAfterWave:4});
    if(id==='test')continue;
@@ -7751,8 +7796,8 @@ function createDiagnosticScene(sceneId,{core}={}){
   }
   run.history=[];
  }else if(scene.kind!=='open-hangar'){
-  run.phase='prep';run.wave=6;run.scrap=13;run.repairAvailable=35;run.world.base.hp=100;
-  const foundation={id:'playtest:foundation',kind:'wreck',type:'heavy',...(mill?{x:21.75,y:27.85}:place(8,7.8)),r:.45,hp:75,maxHp:75,expiresAfterWave:8};
+  run.phase='prep';run.wave=scene.kind==='second-scout'?9:6;run.scrap=13;run.repairAvailable=35;run.world.base.hp=100;
+  const foundation={id:'playtest:foundation',kind:'wreck',type:'heavy',...(mill?{x:21.75,y:27.85}:place(8,7.8)),r:.45,hp:75,maxHp:75,expiresAfterWave:run.wave};
   run.world.wrecks.push(foundation);
   const gun=createWeapon(run,'flame',{kind:'reserve'},{runId:run.id,wave:2,enemyId:'playtest:first-carrier'});
   const built=command(run,{type:'build',kind:'point',wreckId:foundation.id,weaponId:gun.id},geometry);
@@ -7761,14 +7806,11 @@ function createDiagnosticScene(sceneId,{core}={}){
   createWeapon(run,'tesla',{kind:'reserve'},{runId:run.id,wave:4,enemyId:'playtest:tesla-carrier'});
   if(scene.kind==='difficult-preparation')createWeapon(run,'flame',{kind:'reserve'},{runId:run.id,wave:5,enemyId:'playtest:overflow-example'});
   run.history=[];
-  if(scene.kind==='second-scout'){
-   run.upgradeChosen=false;run.upgradeOffers=[];
-   offerUpgrades(run,upgradeOrder(run),geometry);
-  }
+
  }
  validateDiagnosticRun(run,geometry);
  const store=createProfileStore(null);
- store.save({version:1,vehicles:['tracks','wheels'],weapons:['cannon','flame','tesla'],records:{},mastery:[]});
+ store.save({version:2,vehicles:['tracks','wheels'],weapons:['cannon','flame','tesla'],records:{},mastery:[]});
  store.status.message='Профиль сцены хранится только до её перезапуска. Обычные сохранения не читаются.';
  return {initialRun:run,store,sceneId:scene.id};
 }

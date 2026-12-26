@@ -1,4 +1,4 @@
-function createProfile() {return {version:1,vehicles:['tracks'],weapons:['cannon'],records:{},mastery:[]};}
+function createProfile() {return {version:2,vehicles:['tracks'],weapons:['cannon'],records:{},mastery:[]};}
 function installation(run,event) {
   if(event.mountId==='player'||event.mountId==='tank') return 'tank';
   if(event.mountId==='base') return 'base';
@@ -9,7 +9,6 @@ function better(record,previous) {
   if(!previous) return true;
   if(record.won!==previous.won) return record.won;
   if(record.wave!==previous.wave) return record.wave>previous.wave;
-  if(record.kills!==previous.kills) return record.kills>previous.kills;
   return record.won&&record.battleTime<previous.battleTime;
 }
 function applyProfileEvents(profile,events,run) {
@@ -38,7 +37,8 @@ function applyProfileEvents(profile,events,run) {
     if(event.type==='run-result'&&['won','lost'].includes(event.outcome)) {
       const vehicle=event.vehicle??run.vehicle;
       if(event.outcome==='won'&&vehicle==='wheels') unlock('mastery','victory-wheels','mastery');
-      const key=`${event.arenaId??run.arenaId}:${vehicle}`;
+      const route=[5,10].map(n=>run.choices[n]==='timer'?'T':'M').join('');
+      const key=`${event.arenaId??run.arenaId}:${vehicle}:${route}`;
       const record={wave:event.wave??run.wave,won:event.outcome==='won',kills:event.kills??run.stats.kills,battleTime:event.battleTime??run.time};
       if(better(record,profile.records[key])) {
         profile.records[key]=record;

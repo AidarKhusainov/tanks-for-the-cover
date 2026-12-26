@@ -176,27 +176,23 @@ function wreckMenu(view,model,body,selectedId){
     stack(actions+purchase(view,'Разобрать',{type:'scrap-wreck',wreckId:body.id},'salvage','Убрать корпус и открыть проход.',true));
 }
 
-function gateMenu(attack,lane,pending){
+function gateMenu(attack,lane){
   const units={light:'лёгкий',medium:'средний',heavy:'тяжёлый',boss:'сверхтяж'};
   const escort=attack.groups.find(g=>g.whileBossAlive && (g.lane===lane || g.otherLane===lane));
   const arrivals=attack.queue.filter(q=>q.lane===lane && !q.escort);
   const boss=arrivals.some(q=>q.type==='boss');
-  const label=q=>units[q.type]+(q.carrier?' · '+weaponLabel(q.weaponType):'');
+  const label=q=>q.miniHp?'мини-босс · '+q.miniHp+' HP':units[q.type]+(q.carrier?' · '+weaponLabel(q.weaponType):'');
   const seconds=t=>String(Number(t.toFixed(1))).replace('.',',');
   let html=heading((boss?'Сверхтяж':'Ворота')+' · '+directionLabel(lane),'compass');
-  if(pending)html+=note('Основной отряд до выбора разведки.');
-  if(!arrivals.length && !escort)return html+note(pending?'Основных сил здесь нет.':'В этой волне атаки отсюда не будет.');
-  if(attack.wave===2 || attack.wave===6)html+=note(attack.warning);
-  const reserve=arrivals.find(q=>q.trigger);
-  const fixed=arrivals.filter(q=>q.groupId!==reserve?.groupId);
-  if(fixed.length)html+=note('План выезда, с · '+fixed.map(q=>seconds(q.at)+' '+label(q)).join(' → '));
-  if(reserve){
-    const group=arrivals.filter(q=>q.groupId===reserve.groupId);
-    html+=note('Резерв · '+seconds(reserve.at)+'–'+seconds(reserve.trigger.deadline)+' с. '+
-      (reserve.trigger.kind==='clear'?'Через 2,5 с после уничтожения пары и её последних снарядов.':
-       'Если здесь вызван сапёр, отряд ждёт прохода, срыва вызова, гибели или ухода сапёра.'));
-    html+=note(group.map((q,i)=>(i?'+'+seconds(q.gap)+' с ':'')+label(q)).join(' → '));
+  if(!arrivals.length&&!escort)return html+note('В этой волне атаки отсюда не будет.');
+  if(attack.duration){
+    const packs=attack.groups.filter(g=>g.lane===lane&&g.pack<3);
+    html+=note(attack.warning)+note('Первые три группы · самое раннее время выезда');
+    for(const g of packs)html+=note(seconds(g.start)+' с · '+g.types.map(t=>units[t]).join(' → '));
+    return html+note('Пополнение после сигнала. На поле до шести боевых машин.');
   }
+  if([2,6,14].includes(attack.wave))html+=note(attack.warning);
+  if(arrivals.length)html+=note('План выезда, с · '+arrivals.map(q=>seconds(q.at)+' '+label(q)).join(' → '));
   if(boss)html+=note('После шести танков. Корпус · '+ENEMIES.boss.maxHp+' HP')+note(armorHint())+
     note('Зелёное кольцо после рывка открывает весь корпус для двойного урона.');
   if(escort)html+=note('Поддержка по очереди · '+directionLabel(escort.lane)+' → '+directionLabel(escort.otherLane))+
@@ -211,7 +207,7 @@ function renderObjectMenu(view,id,selectedWeaponId){
   if(!id||view.screen||run.paused||!['prep','deployment'].includes(run.phase))return '';
   if(id.startsWith('gate:')){
     const lane=id.slice(5);
-    return Object.hasOwn(arena.gates,lane)?gateMenu(attack,lane,view.launch.step==='scout'):'';
+    return Object.hasOwn(arena.gates,lane)?gateMenu(attack,lane):'';
   }
   const model=workshopModel(run);
   if(id==='storage')return storageMenu(model);

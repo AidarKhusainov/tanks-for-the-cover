@@ -1,4 +1,4 @@
-const ECONOMY=Object.freeze({lightKill:1,wave:2,connection:4,barricade:1,mine:2,repairHpPerScrap:5,scrapWeapon:2,scrapWreck:Object.freeze({medium:2,heavy:3})});
+const ECONOMY=Object.freeze({lightKill:1,wave:2,connection:4,barricade:1,mine:3,repairHpPerScrap:5,scrapWeapon:2,scrapWreck:Object.freeze({medium:2,heavy:3})});
 const DEFENSES=Object.freeze({
   point:Object.freeze({hp:100}),
   barricade:Object.freeze({hp:190,extraPause:1.2,width:2.7,depth:1.8,speed:.4}),

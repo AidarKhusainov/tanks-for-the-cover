@@ -28,18 +28,16 @@ function preferredWeapon(run){
   return (reserve.find(w=>w.source?.wave===run.wave-1)||reserve[0])?.id||run.world.player.weaponId;
 }
 function preparationStep(view){return view.launch.step;}
-// Browsing the map or reopening scouting must never replace a start requirement.
+// Browsing the map must never replace a start requirement.
 function preparationNavigation(){
   let intent='auto';
   return {
     reset(){intent='auto';},
-    scout(){intent='scout';},
     inspect(){intent='inspect';},
     panel(view){
       if(intent==='inspect'||view.run.phase!=='prep')return '';
-      if(intent==='scout')return 'scout';
       const step=preparationStep(view);
-      return ['scout','upgrade'].includes(step)?step:'';
+      return step==='upgrade'?step:'';
     }
   };
 }

@@ -117,7 +117,7 @@ test('large arena starts from the hangar and keeps the practice shot in reach fo
 test('large arena preserves the first arena wave composition and timing',()=>{
  const {createRun}=require('../experiments/tank-roguelite/src/domain/run/state.js');
  const {planWave}=require('../experiments/tank-roguelite/src/domain/run/waves.js');
- for(const seed of [1,696,12345])for(let wave=1;wave<=8;wave++){
+ for(const seed of [1,2,9,30,696,12345])for(let wave=1;wave<=15;wave++){
   const first=createRun({id:1,seed,arenaId:'fork'}),large=createRun({id:1,seed,arenaId:'fork-large'});
   first.wave=large.wave=wave;
   assert.deepEqual(planWave(large),planWave(first),`seed ${seed} wave ${wave}`);

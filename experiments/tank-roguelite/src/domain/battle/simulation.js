@@ -6,10 +6,10 @@ const { fireWeapon, stepProjectiles } = require('./weapons.js');
 const { stepEmplacements } = require('./emplacements.js');
 const { assignRoles } = require('./tactics.js');
 const { stepEnemy } = require('./targets.js');
-const { stepBoss, pauseBoss } = require('./boss.js');
+const { stepBoss, pauseBoss, stepBossMines } = require('./boss.js');
 const { stepMines } = require('./defenses.js');
 const { driveWithBarricades, recordBarricadeSlowdown } = require('./barricade-movement.js');
-const { callForSapper, resolveCalls, stepSapper, releaseSupport, reportedMines, clearPassage } = require('./sapper.js');
+const { callForSapper, resolveCalls, stepSapper, releaseSupport } = require('./sapper.js');
 
 function updateTimers(run, dt) {
   run.world.time += dt;
@@ -84,35 +84,18 @@ function driveIn(run, enemy, dt, geometry, emit) {
   }
 }
 
-// Record the decision separately from entering the gate. A late clear
-// shortens the break, but a blocked lane never overrides collision checks.
-function releaseReserve(run,geometry,emit) {
-  const w=run.world, item=w.queue.find(q=>q.trigger && q.readyAt==null);
-  if(!item)return;
-  const {kind,deadline,rest}=item.trigger;
-  if(w.waveTime+1e-8>=deadline)item.readyAt=deadline;
-  else if(kind==='clear'){
-    if(w.queue.some(q=>q.groupId==='patrol') || w.enemies.some(e=>e.alive && e.hp>0) ||
-       w.projectiles.some(p=>p.source.side==='enemy'))return;
-    item.readyAt=Math.min(deadline,Math.max(item.at,w.waveTime+rest));
-  } else {
-    if(w.waveTime+1e-8<item.at)return;
-    const fields=reportedMines(run,item);
-    if(fields.length){
-      const lead={...geometry.spawn(item.lane),id:item.id,type:item.type,r:ENEMIES[item.type].r};
-      const {axis,across,lip,gate,halfWidth}=entryLine(lead,item.lane,geometry.arena);
-      const slot=geometry.entrySlots(run,lead,axis,lip,gate[across],halfWidth).find(value=>{
-        const start={...lead,[across]:value};
-        return clearPassage(run,start,{...start,[axis]:lip},fields,geometry);
-      });
-      if(slot==null)return;
-      // The followers use the same reported opening, with normal physical
-      // fallback if another hull blocks it by the time they reach the gate.
-      for(const q of w.queue)if(q.groupId===item.groupId)q.passageSlot=slot;
-    }
-    item.readyAt=w.waveTime;
-  }
-  emit('reserve-ready',{waveTime:w.waveTime,groupId:item.groupId,lane:item.lane,kind,readyAt:item.readyAt});
+// The first entry of each batch is the only one that can request a refill.
+// While waiting for a slot, keep the same telegraph and queue order.
+function announceRefill(w,emit) {
+  if(!w.duration||w.refill||w.waveTime+1e-8>=w.duration)return;
+  const item=w.queue.find(q=>q.type!=='sapper');
+  if(!item?.refill||item.precededAt==null)return;
+  if(w.waveTime+1e-8<item.precededAt+6 && w.enemies.filter(e=>e.type!=='sapper'&&e.alive).length>=3)return;
+  item.readyAt=w.waveTime+2;
+  if(item.readyAt+1e-8>=w.duration)return;
+  const lanes=[...new Set(w.queue.filter(e=>e.pack===item.pack).map(e=>e.lane))];
+  w.refill={lanes,readyAt:item.readyAt};
+  emit('reserve-ready',{waveTime:w.waveTime,groupId:item.groupId,lane:item.lane,lanes,readyAt:item.readyAt});
 }
 
 function entryDue(world, item, geometry) {
@@ -120,7 +103,7 @@ function entryDue(world, item, geometry) {
   // A blocked predecessor delays its followers too. Death is different from
   // a missed slot: wait briefly for another living guard, then risk the gap.
   if (item.precededAt == null) return Infinity;
-  if (item.trigger && (item.readyAt==null || world.waveTime<=item.precededAt)) return Infinity;
+  if (item.refill && item.readyAt==null) return Infinity;
   const due = Math.max(item.readyAt ?? item.at, item.precededAt + item.gap);
   if (item.id !== item.columnId) return due;
   const gate = geometry.spawn(item.lane);
@@ -130,10 +113,12 @@ function entryDue(world, item, geometry) {
 }
 
 function spawnDue(run, geometry, emit) {
-  releaseReserve(run,geometry,emit);
+  const w=run.world;
+  if(w.duration && w.waveTime+1e-8>=w.duration)return;
+  announceRefill(w,emit);
   // A delayed sixth vehicle must have begun entry on a previous tick,
   // even when it comes from the opposite gate.
-  const vanguardPending=run.wave===8 && run.world.queue.some(q=>q.type!=='boss' && q.type!=='sapper' && !q.escort);
+  const vanguardPending=run.world.queue.some(q=>q.type!=='boss' && q.type!=='sapper' && !q.escort);
   const pending = [];
   for (const item of run.world.queue) {
     if (item.type==='sapper' && !run.world.mines.some(m=>item.fields.includes(m.id))) continue;
@@ -149,12 +134,18 @@ function spawnDue(run, geometry, emit) {
       const helpers=run.world.enemies.filter(e=>e.alive && e.hp>0 && e.type!=='boss' && e.type!=='sapper');
       if(helpers.length>=item.escort.limit){pending.push(item);continue;}
     }
+    if(w.duration && item.type!=='sapper' && (item.after && item.precededAt==null ||
+        w.enemies.filter(e=>e.type!=='sapper'&&e.alive).length>=6)){
+      pending.push(item);continue;
+    }
     const due = entryDue(run.world, item, geometry);
     if (due > run.world.waveTime + 1e-8) { pending.push(item); continue; }
     const spec = ENEMIES[item.type], spot = geometry.spawn(item.lane);
     const heading = ({ west: 0, east: Math.PI, north: Math.PI / 2 })[item.lane];
     const enemy = { id: item.id, kind: 'enemy', side: 'enemy', type: item.type, weaponType: item.weaponType || spec.weaponType, carrier: !!item.carrier, ...spot, r: spec.r, hp: spec.maxHp, maxHp: spec.maxHp, speed: spec.speed, alive: true, angle: heading, bodyAngle: heading, cooldown: .8, stuckTime: 0 };
     if (!beginEntry(run, enemy, item, geometry, due)) { pending.push(item); continue; }
+    if(item.miniHp)Object.assign(enemy,{miniBoss:true,hp:item.miniHp,maxHp:item.miniHp});
+    if(item.refill)w.refill=null;
     enemy.entryLane=item.lane;
     enemy.enteredAt=run.world.waveTime;
     enemy.groupId=item.groupId;
@@ -167,7 +158,7 @@ function spawnDue(run, geometry, emit) {
       Object.assign(enemy,{cooldown:3.2,plates:bossPlates()});
     }
     run.world.enemies.push(enemy);
-    emit('enemy-spawned', { waveTime:enemy.enteredAt, dueAt:due, duty:item.duty, groupId:item.groupId, columnId:item.columnId, enemyId: enemy.id, enemyType: enemy.type, weaponType: enemy.weaponType, carrier: enemy.carrier, lane: item.lane, x: enemy.x, y: enemy.y });
+    emit('enemy-spawned', { waveTime:enemy.enteredAt, dueAt:due, duty:item.duty, groupId:item.groupId, columnId:item.columnId, enemyId: enemy.id, enemyType: enemy.type, miniHp:item.miniHp, weaponType: enemy.weaponType, carrier: enemy.carrier, lane: item.lane, x: enemy.x, y: enemy.y });
     if (item.escort) {
       const {types,interval,lanes=[item.lane]}=item.escort, index=item.escort.index+1;
       pending.push({...item,id:`${run.id}:${run.wave}:${item.groupId}:${index}`,type:types[index%types.length],
@@ -183,6 +174,11 @@ function finish(run) {
   if (run.world.bossDefeated) {
     run.world.enemies = []; run.world.queue = []; run.world.projectiles = [];
     return { outcome: 'won' };
+  }
+  if(run.world.duration){
+    if(run.world.waveTime+1e-8<run.world.duration)return {outcome:null};
+    Object.assign(run.world,{enemies:[],queue:[],projectiles:[],refill:null,sapperCalls:[]});
+    return {outcome:'cleared'};
   }
   if (!run.world.queue.length && !run.world.enemies.some(e => e.alive && e.hp > 0) && !run.world.projectiles.length) return { outcome: 'cleared' };
   return { outcome: null };
@@ -208,7 +204,9 @@ function stepBattle(run, dt, input, geometry, emit) {
   if (run.world.base.hp <= 0 || run.world.bossDefeated) return finish(run);
   updateTimers(run, dt);
   run.world.waveTime = (run.world.waveTime || 0) + dt;
+  const previousPlayer=run.world.player.alive?{x:run.world.player.x,y:run.world.player.y}:null;
   updatePlayer(run, dt, input, geometry, emit);
+  stepBossMines(run,previousPlayer,dt,geometry,emit);
   playerFire(run, input, geometry, emit);
   if (!run.world.bossDefeated) stepEmplacements(run, dt, geometry, emit);
   // New arrivals must move onto the board before they can be targeted.
@@ -230,8 +228,7 @@ function stepBattle(run, dt, input, geometry, emit) {
   resolveCalls(run,emit);
   run.world.enemies = run.world.enemies.filter(enemy => enemy.alive && enemy.hp > 0);
   releaseSupport(run.world,emit);
-  // Start the break at the end of the exact tick of the last hit.
-  if (!run.world.bossDefeated && run.world.base.hp>0) releaseReserve(run,geometry,emit);
+  if(run.world.base.hp>0)announceRefill(run.world,emit);
   return finish(run);
 }
 

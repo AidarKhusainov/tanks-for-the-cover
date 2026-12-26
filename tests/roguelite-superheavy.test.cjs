@@ -10,7 +10,7 @@ const { dockContent } = require('../experiments/tank-roguelite/src/ui/layout.js'
 
 function finale(arenaId = 'fork') {
   const s = diagnosticSession({ arenaId });
-  Object.assign(s.run, { wave: 8, phase: 'battle' });
+  Object.assign(s.run, { wave: 15, phase: 'battle' });
   Object.assign(s.run.world, { enemies: [], queue: [{ id: 'B', at: 0, lane: 'north', type: 'boss' }] });
   return s;
 }
@@ -246,5 +246,6 @@ test('armor that only brings HQ to the lethal threshold is not presented as a re
   Object.assign(s.run,{phase:'prep',repairAvailable:20,scrap:10});
   const message=dockContent(s.view(),'ready','',false);
   assert.match(message,/46 HP.*перехват/is);
-  assert.doesNotMatch(message,/броня \+45/i);
+  assert.match(message,/броня \+45 HP \(таран останется смертельным\)/i);
+  assert.doesNotMatch(message,/data-action="defend"[^>]*fortify/i);
 });

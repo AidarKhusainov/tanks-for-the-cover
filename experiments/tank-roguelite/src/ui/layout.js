@@ -1,7 +1,7 @@
 'use strict';
 const {icon,landscape}=require('./art.js');
 const {button,escape,scrapMark}=require('./dom.js');
-const {armorHint,workshopModel,weaponLabel,directionLabel,barricadeReport}=require('./model.js');
+const {formatTime,armorHint,workshopModel,weaponLabel,directionLabel,barricadeReport}=require('./model.js');
 const {BATTLE}=require('../content/vehicles.js');
 const {ECONOMY,ARMOR}=require('../content/economy.js');
 const {renderChoices,attackSummary}=require('./choices.js');
@@ -54,12 +54,16 @@ function finalPreparation(view){
   }
   if(lethal&&amount)suggest({type:'repair',amount},`ремонт +${amount} HP`);
   if(lethal&&!base.fortified)suggest({type:'fortify',pointId:'base'},`броня +${ARMOR.base.hp} HP`);
+  const repair=amount?'ремонт +'+amount+' HP':'ремонт недоступен';
+  const armor=!base.fortified&&run.scrap>=ARMOR.base.cost?
+    ' · броня +'+ARMOR.base.hp+' HP'+(base.hp+ARMOR.base.hp<=structureDamage?' (таран останется смертельным)':''):'';
   const mine=run.world.mines.some(m=>m.charges>0);
   const canMine=!mine&&run.world.wrecks.some(w=>w.type==='medium'&&view.quote({type:'build',kind:'mine',wreckId:w.id}).ok);
   const outcome=lethal?'штаб падёт. Нужно ещё '+(Math.floor(structureDamage-base.hp)+1)+' HP':
     'у штаба останется '+Math.ceil(base.hp-structureDamage)+' HP без другого урона';
   return `<div class="final-prep${lethal?' danger':''}">
     <small>${escape(view.attack.warning)}</small>
+    <small>Штаб · ${Math.ceil(base.hp)} HP · ${repair}${armor}</small>
     <small>Разбейте пластину на лбу или борту. Эта сторона останется открытой до конца боя.</small>
     <strong>Таран с разгона ${String(runUp).replace('.',',')} кл. · −${structureDamage} HP — ${outcome}</strong>
     ${options.join(' или ')}
@@ -98,7 +102,7 @@ function undoControl(view){
   const {run}=view,last=run.history.at(-1);
   if(!last)return '';
   const delta=last.scrap-run.scrap;
-  const kept=[view.chosenUpgrade?'Бонус':'',run.choices[run.wave]?(view.chosenUpgrade?'отряд':'Отряд'):''].filter(Boolean);
+  const kept=view.chosenUpgrade?['Бонус']:[];
   return `<button type="button" class="undo-key square" data-action="undo"
     aria-label="Отменить ${undoLabel(last)}" aria-describedby="undo-effect">${icon('undo')}
     <span class="tip" id="undo-effect">Отменить ${undoLabel(last)} ${delta?scrapMark(delta):''}
@@ -106,21 +110,24 @@ function undoControl(view){
     Вернётся и позиция танка. ${kept.length?kept.join(' и ')+' остан'+(kept.length>1?'утся':'ется')+'.':''}</span></button>`;
 }
 function waveKey(view,step){
-  const {run}=view,total=run.mode==='training'?3:8;
+  const {run}=view,total=run.mode==='training'?3:15;
   const number=`${Math.min(run.wave,total)}/${total}`;
-  if(run.phase==='battle')return `<span data-role="battle-wave">${icon('flag')} Волна ${number}</span>`;
+  if(run.phase==='battle')return `<span data-role="battle-wave">${icon('flag')} Волна ${number}${run.world.duration?' · '+formatTime(Math.ceil(run.world.duration-run.world.waveTime-1e-8)):''}</span>`;
   const count=workshopModel(run).reserve.length;
   const noTarget=step==='upgrade'&&view.upgradeOffers.length&&view.upgradeOffers.every(o=>o.available===false);
   const states={
-    scout:['show-choice','compass','Добавить врагов','Основная атака может измениться. Добавьте врагов.'],
     upgrade:['show-choice','up','Выбрать бонус',noTarget?'Отмените разбор орудия, чтобы применить бонус.':'Выберите бесплатный бонус'],
     weapon:['equip-tank','tank','Вооружить танк','Установите орудие на танк'],
     overflow:['open-storage','reserve','Склад '+count+'/2','Установите в пустое место или разберите. Обмен не освободит место.'],
-    ready:['start-wave','play',run.wave===8?'Начать финал':'Начать волну','']
+    ready:['start-wave','play',run.wave===15?'Начать финал':'Начать волну','']
   };
   const [action,symbol,label,hint]=states[step]||states.ready;
+  const a=view.attack;
+  const note=a?.duration?'Оборона · '+formatTime(a.duration)+' · '+directionLabel(a.queue[0].lane):
+    a?.miniHp?'Мини-босс · '+a.miniHp+' HP':
+    run.wave===14?'Босс на 15-й · '+directionLabel(view.futureAttack?.queue.find(q=>q.type==='boss')?.lane):'';
   return `<div class="wave-key">
-    ${run.choices[run.wave]?button('Сменить отряд','choose-scout',{className:'reselect',symbol:'compass'}):''}
+    ${note?`<span class="wave-goal">${escape(note)}</span>`:''}
     <div>${view.receipt?`<button type="button" class="wave-number" data-action="receipt" aria-label="Волна ${number}. Итоги волны ${view.receipt.wave}" title="Итоги волны ${view.receipt.wave}">${number}</button>`:''}
     <button class="primary launch${noTarget?' armed':''}" data-action="${action}" type="button">${icon(symbol)}${label}${view.receipt?'':'<span class="counter">'+number+'</span>'}
     ${hint?`<span class="tip">${hint}</span>`:''}</button></div></div>`;
@@ -133,8 +140,8 @@ function dockContent(view,step,selectedWeapon,help,panel=''){
   if(run.mode==='training'&&(view.tutorial.canContinue||view.tutorial.complete||run.phase==='deployment'))
     return renderOnboarding(view);
   if(panel)return `<div class="decisions ${panel}">${renderChoices(view,panel)}</div>`;
-  const final=run.wave===8?`<div class="risk ${run.world.base.hp<=BATTLE.boss.structureDamage?'lethal':''}">
-    <button type="button" class="risk-key" data-action="risk" aria-expanded="false">Таран −${BATTLE.boss.structureDamage}</button>
+  const final=run.wave===15?`<div class="risk ${run.world.base.hp<=BATTLE.boss.structureDamage?'lethal':''}">
+    <button type="button" class="risk-key" data-action="risk" aria-expanded="false" title="Прочность штаба, ремонт и броня">Таран −${BATTLE.boss.structureDamage} ▾</button>
     <div hidden>${finalPreparation(view)}</div></div>`:'';
   return final+undoControl(view)+waveKey(view,step);
 }
@@ -152,7 +159,7 @@ function pausePanel(view){
 function helpPanel(view,guided){
   return `<section class="help"><span class="eyebrow">${icon('book')} Как играть</span>
     <h2>Защитите штаб</h2>
-    <p>Отбейте восемь волн и победите сверхтяжа. Если ваш танк подбит, он вернётся через 4 секунды. Потеря штаба завершает забег.</p>
+    <p>Отбейте 15 волн и победите сверхтяжа. Если ваш танк подбит, он вернётся через 4 секунды. Потеря штаба завершает забег.</p>
     ${view.run.mode==='run'?`<div class="action-row">${button(guided?'Повторить обучение':'Включить обучение','enable-guide',{symbol:'book'})}
       ${guided?button('Пропустить обучение','skip-guide',{className:'quiet'}):''}
       ${view.run.phase!=='battle'?button('Тренировка без сохранения','training',{symbol:'aim'}):''}</div>`:''}
@@ -161,17 +168,18 @@ function helpPanel(view,guided){
     <p>WASD или стрелки — движение. Мышь — прицел. ЛКМ или пробел — огонь. Круг у танка показывает перезарядку. Пауза — Esc или P.</p>
     <p>Лёгкие обходят с фланга. Средние прикрывают тяжей. Тяжи выбирают обход или пролом. Пунктир у ворот показывает путь при подготовке. Нажмите на ворота, чтобы узнать порядок выезда.</p>
     <p>Оранжевая полоса — разгон огнемётного тяжа. Уходите вбок, он не свернёт.</p>
-    <p>Перед Сверхтяжем выезжает прикрытие. Он идёт на штаб и ускоряет атаки. Пунктир показывает, куда полетит снаряд, если вы отъедете. Башня может добить штаб.</p>
+    <p>На волне по времени удержите штаб до нуля. Подкрепление идёт шестёрками. За выживание вы получите 6 лома и до трёх средних корпусов.</p>
+    <p>Перед Сверхтяжем выезжает прикрытие. Отвлеките его на свой танк и отойдите после сигнала. При 900 HP босс ставит до четырёх мин. Покиньте красную зону за 2 с, чтобы избежать удара на 20 HP. Пунктир показывает, куда полетит снаряд, если вы отъедете. Башня может добить штаб.</p>
     <p>${armorHint()} Трещины показывают износ пластин. Пока горит зелёное кольцо, попадания из ваших орудий обходят броню и наносят двойной урон корпусу.</p>
     <p>Сначала идут шесть танков, затем Сверхтяж. Предупреждение о таране длится 1,55 с, с 1200 HP — 1,4 с, с 600 HP — 1,25 с. Красная полоса — таран. Штаб теряет ${BATTLE.boss.structureDamage} HP. Каждое минное поле останавливает сверхтяжа один раз. Повторные подрывы только наносят урон. Можно встать на пути, если у танка больше ${BATTLE.boss.tankDamage} HP. С разгоном удар снимет ${BATTLE.boss.tankDamage} HP, а погибший танк не остановит босса. Сопровождение выходит до гибели сверхтяжа.</p>
     <h3>Между волнами</h3>
-    <p>Нажмите на корпус, танк, штаб, постройку или ворота. С клавиатуры используйте Tab и Enter. Наведение или фокус показывает результат. На сенсорном экране коснитесь действия для просмотра и нажмите ещё раз для подтверждения. Esc закроет меню. До старта можно отменить операции мастерской вместе с расстановкой. Отряд можно сменить отдельно, бонус останется.</p>
+    <p>Нажмите на корпус, танк, штаб, постройку или ворота. С клавиатуры используйте Tab и Enter. Наведение или фокус показывает результат. На сенсорном экране коснитесь действия для просмотра и нажмите ещё раз для подтверждения. Esc закроет меню. До старта можно отменить операции мастерской вместе с расстановкой. Состав атаки определяется автоматически. Если всё готово, Enter запускает волну.</p>
     <p>Из среднего корпуса получатся мины или баррикада. Перед покупкой поверните секции ежей и проверьте проходы. Броню штаба, турели и баррикады можно усилить за лом.</p>
     <p>С ${BATTLE.sapper.firstWave}-й волны танк может вызвать Сапёра, если видит на пути два поля с пятью зарядами в сумме или больше. Уничтожьте танк до конца отсчёта. Попытка одна на волну. Жёлтый Сапёр не стреляет и теряет ${BATTLE.sapper.cost} HP за каждый снятый заряд.</p>
     <p>Дайте носителю с золотой отделкой башни выехать из ворот. Подбейте его там, где хотите установить турель. Чтобы автоогонь не помешал, в меню турели или штаба прикажите орудию пропускать носителей. Трофей попадёт на склад даже при потере корпуса.</p>
     <p>Штаб → Склад. Поставьте трофей на танк, в штаб или на тяжёлый корпус. Первое подключение автоогня бесплатно. Зелёная область показывает зону автоогня.</p>
     <h3>Развитие</h3>
-    <p>Перед волнами 4, 6 и 8 выберите бесплатное улучшение на этот забег. Выберите бонус, затем орудие на карте или на складе. Проверьте эффект и нажмите «Применить». Esc — шаг назад. Бонус к орудию переезжает вместе с ним. Попадание из трофея открывает чертёж в ангаре.</p>
+    <p>Перед волнами 4, 8 и 12 выберите бесплатное улучшение на этот забег. Выберите бонус, затем орудие на карте или на складе. Проверьте эффект и нажмите «Применить». Esc — шаг назад. Бонус к орудию переезжает вместе с ним. Попадание из трофея открывает чертёж в ангаре.</p>
     <p>${controlHints({run:{phase:view.run.phase}})}</p>
     ${button('Назад','help',{className:'primary large'})}
   </section>`;

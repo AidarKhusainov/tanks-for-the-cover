@@ -32,30 +32,30 @@ test('barricade slowdown is reported per wave and the next wave resets the count
   assert.deepEqual(s.view().result.barricadeSlow,{enemies:0,seconds:0});
 });
 
-test('Esc closes repeated scouting without overriding actual readiness or spending a second bonus',()=>{
+test('inspecting the map leaves a single upgrade requirement and no squad selection',()=>{
   const s=scene('second-scout'),nav=preparationNavigation();
-  assert.equal(nav.panel(s.view()),'scout');
-  assert.match(plain(dock(s)),/основная атака/i);
-  assert.match(plain(renderObjectMenu(s.view(),'gate:west')),/отряд/i);
-  assert.ok(s.action('scout',{id:'raid'}).ok);
+  assert.equal(s.run.wave,9);
+  assert.equal(nav.panel(s.view()),'');
+  const carrier=s.view().attack.queue.find(e=>e.carrier);
+  assert.equal(carrier.lane,'east');
+  assert.equal(s.action('scout',{id:'raid'}).ok,false);
+  Object.assign(s.run,{wave:8,upgradeChosen:false,upgradeOffers:[{id:'turret'}]});
   assert.equal(nav.panel(s.view()),'upgrade');
   nav.inspect();
-  assert.match(plain(dock(s)),/бесплатн.*бонус/i);
-  assert.ok(s.action('upgrade',{id:'retarget'}).ok);
-  nav.scout();
-  assert.equal(nav.panel(s.view()),'scout');
-  nav.inspect();
+  assert.equal(nav.panel(s.view()),'');
+  assert.equal(s.action('start-wave').ok,false);
+  assert.ok(s.action('upgrade',{id:'turret'}).ok);
+  assert.equal(s.action('upgrade',{id:'turret'}).ok,false);
+  nav.reset();
   assert.equal(nav.panel(s.view()),'');
   assert.equal(preparationStep(s.view()),'ready');
   assert.match(dock(s),/data-action="start-wave"/);
-  assert.equal(s.run.choices[6],'raid');
   assert.ok(s.action('start-wave').ok);
-  assert.ok(s.run.world.queue.some(e=>e.groupId==='scout-raid'));
+  assert.equal(s.run.world.duration,90);
 });
 
 test('blocked start gives a remedy, warns before overflow and clears on undo',()=>{
   const s=scene('difficult-preparation'),r=s.run;
-  s.action('scout',{id:'carrier'});
   const id=r.world.emplacements[0].id;
   assert.match(plain(renderObjectMenu(s.view(),id)),/3\/2.*старт/i);
   assert.match(plain(renderObjectMenu(s.view(),id)),/для новой турели нужен тяжёлый корпус/i);
@@ -97,17 +97,21 @@ test('same-name swap shows both individual moves without hover and carries its u
 test('undo after repair then bonus names repair and leaves the bonus on its recipient',()=>{
   const s=scene('finale'),r=s.run,id=r.world.player.weaponId;
   assert.match(plain(dock(s)),/17 HP.*ремонт \+20.*−4/i);
+  Object.assign(r,{wave:12,upgradeChosen:false,upgradeOffers:[{id:'range'},{id:'opening-shot'}]});
+  r.weapons[id].upgrades=[];
   apply(s,{type:'repair',amount:20});
   assert.ok(s.action('upgrade',{id:'range',weaponId:id}).ok);
   assert.match(dock(s),/aria-label="Отменить ремонт штаба" aria-describedby="undo-effect"/);
   assert.match(plain(dock(s)),/отменить.*ремонт.*бонус.*ост/i);
-  assert.match(plain(dock(s)),/останется 4 HP/i);
+  assert.equal(r.world.base.hp,94);
   assert.ok(s.action('undo').ok);
   assert.equal(r.world.base.hp,74);
   assert.equal(r.scrap,4);
   assert.equal(r.repairAvailable,20);
   assert.deepEqual(r.weapons[id].upgrades,['range']);
   assert.equal(preparationStep(s.view()),'ready');
+  r.wave=15;
+  assert.match(plain(dock(s)),/ремонт \+20/i);
   r.repairAvailable=0;
   r.world.base.hp=90;
   assert.match(plain(dock(s)),/штаб падёт.*1 HP/i);
@@ -149,14 +153,12 @@ test('training stops on its own episode boundary, never on a fourth-wave scoutin
   assert.match(dock(s),/data-action="training-exit"/);
 });
 
-test('wave four keeps a clear northern route through scouting and launch on both maps',()=>{
-  for(const arenaId of ['fork','courtyard'])for(const id of ['tesla','scrap']){
+test('wave four keeps a clear northern route from preview to launch on both maps',()=>{
+  for(const arenaId of ['fork','courtyard'])for(const seed of [1,2]){
     const s=createHeadlessSession({arenaId}),r=s.run;
-    Object.assign(r,{phase:'prep',wave:4,upgradeChosen:true});
+    Object.assign(r,{phase:'prep',wave:4,seed,upgradeChosen:true});
     r.world.enemies=[];
-    assert.equal(s.view().attack.groups.length,1);
     assert.equal(s.view().paths[0].decision,'advance');
-    assert.ok(s.action('scout',{id}).ok);
     const {paths,attack}=s.view();
     assert.equal(attack.groups.length,2);
     assert.deepEqual(r.world.wrecks,[]);
@@ -181,7 +183,6 @@ test('the fourth wave only breaches a surviving hull or a barricade built on it'
     const wreck=s.drainEvents().find(e=>e.type==='enemy-killed').wreck;
     assert.equal(r.wave,4);
     Object.assign(player,s.view().arena.playerStart);
-    assert.ok(s.action('scout',{id:'scrap'}).ok);
     assert.ok(s.action('upgrade',s.view().upgradeOffers[0]).ok);
     const north=view=>view.paths.find(p=>p.lane==='north');
     assert.equal(north(s.view()).targetId,wreck.id);
@@ -269,4 +270,3 @@ test('settled amounts are historical even after spending the free connection and
   assert.match(html,/добавлено.*платн.*ремонт.*10 HP/i);
   assert.doesNotMatch(html,/можно оплатить ремонт/i);
 });
-

@@ -16,9 +16,8 @@ test('game starts on the map with one menu and no global health tracks',()=>{
   assert.match(html,/data-action="pause-toggle"/);
   assert.match(controls(createHeadlessSession()),/data-action="start-wave"/);
 });
-test('battle keeps only the wave index and no advance forecast, even during scouting waves',()=>{
-  const s=scene('second-scout');
-  s.action('scout',{id:'raid'});s.action('upgrade',{id:'retarget'});
+test('battle keeps only the wave index and no advance forecast, even with a known next attack',()=>{
+  const s=scene('difficult-preparation');
   assert.ok(s.action('start-wave').ok);
   const v=s.view();
   assert.ok(v.futureAttack);
@@ -36,12 +35,14 @@ test('HQ opens storage independently of its installed gun',()=>{
   assert.match(storage,/data-reserve=/);
   assert.match(storage,/Склад/);
 });
-test('both extra squads stay selectable when they share a gate',()=>{
-  const s=scene('second-scout'),v=s.view(),html=renderChoices(v,'scout');
-  assert.equal(new Set(v.scoutChoices.map(c=>c.lane)).size,1);
-  assert.equal((html.match(/data-lane=/g)||[]).length,2);
-  assert.equal((html.match(/data-scout=/g)||[]).length,2);
-  assert.match(html,/data-action="inspect"/);
+test('survival starts immediately and counts down only in battle',()=>{
+  const s=scene('survival');
+  assert.match(controls(s),/1:30/);
+  assert.doesNotMatch(controls(s),/data-scout/);
+  assert.ok(s.action('start-wave').ok);
+  assert.match(controls(s),/5\/15 · 1:30/);
+  for(let i=0;i<10;i++)s.step(.1);
+  assert.match(controls(s),/5\/15 · 1:29/);
 });
 test('radial buttons fit even at corners and leave the selected object uncovered',()=>{
   for(const [w,h] of [[1366,768],[640,560],[390,680],[568,310],[320,450]]){
@@ -72,7 +73,8 @@ test('HQ actions keep the nearby turret, wreck and player clear in portrait mode
 test('scrapping the last upgrade recipient points to undo and the same offers return',()=>{
   const s=scene('finale'),r=s.run;
   const apply=command=>assert.ok(s.action('workshop',{command}).ok);
-  r.weapons[r.world.player.weaponId].upgrades.push('range','opening-shot');
+  Object.assign(r,{wave:12,upgradeChosen:false,upgradeOffers:[{id:'range'},{id:'opening-shot'}]});
+  r.weapons[r.world.player.weaponId].upgrades.push('opening-shot');
   for(const site of [r.world.base,...r.world.emplacements.filter(p=>p.kind==='point')])
     apply({type:'dismantle',pointId:site.id});
   for(const gun of Object.values(r.weapons).filter(g=>g.location.kind==='reserve'))

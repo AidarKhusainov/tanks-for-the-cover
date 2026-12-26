@@ -12,7 +12,7 @@ test('fortress settings and forecast match the tested formations',()=>{
   assert.deepEqual([scene().b.maxHp,spec.frontPlateHp,spec.plateHp,spec.frontalDamage,spec.sideDamage,spec.pauseMultiplier],[1800,430,180,.1,.2,2]);
   const orders=new Set();
   for(let seed=1;seed<=64;seed++){
-    const {groups}=planWave({id:1,wave:8,seed,choices:{}});
+    const {groups}=planWave({id:1,wave:15,seed,choices:{}});
     const boss=groups.find(g=>g.id==='boss'),escort=groups.find(g=>g.whileBossAlive);
     assert.notEqual(escort.lane,boss.lane);
     assert.equal(escort.firstDelay,5);
@@ -20,12 +20,12 @@ test('fortress settings and forecast match the tested formations',()=>{
     assert.deepEqual(escort.types,['light','light','medium']);
     orders.add(escort.lane+'/'+escort.otherLane);
   }
-  assert.deepEqual(orders,new Set(['north/west','west/north']));
+  assert.deepEqual(orders,new Set(['north/west','west/north','north/east','east/north']));
 });
 function scene(){
   const r=makeRun(),w=r.world,g=makeGeometry(),events=[];
   const emit=(type,e)=>events.push({type,...e});
-  r.wave=8;w.waveTime=0;
+  r.wave=15;w.waveTime=0;
   w.queue=[{id:'heavy',type:'boss',at:0,lane:'east'}];
   stepBattle(r,1/60,{},g,emit);
   const b=w.enemies[0];
@@ -145,7 +145,7 @@ test('fractional armour damage cannot leave a defeated boss alive for one extra 
 });
 test('the first escort has its own lead time measured from actual arrival',()=>{
   const r=makeRun(),w=r.world,g=makeGeometry(),spawn=[];
-  r.wave=8;w.waveTime=10;
+  r.wave=15;w.waveTime=10;
   w.queue=[{id:'heavy',type:'boss',at:2,lane:'east'},
     {id:'escort:0',groupId:'escort',type:'light',at:4,lane:'north',
       escort:{firstDelay:2,interval:4,index:0,types:['light','medium']}}];

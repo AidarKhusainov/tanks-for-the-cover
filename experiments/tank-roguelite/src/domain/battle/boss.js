@@ -131,7 +131,8 @@ function beginWarning(run,boss,end,intent,geometry,emit) {
   boss.waitingLane=null;
   boss.waitingSince=null;
   boss.probed=true;
-  boss.firedBeforeRam=false;
+  boss.firedBeforeRam=intent==='decoy';
+  boss.aimUntil=null;
   const phaseTime=spec.warningSeconds-(boss.stage-1)*.15;
   const a=bearing(boss,end);
   Object.assign(boss,{bossPhase:'warning',phaseTime,intent,chargeStart:{x:boss.x,y:boss.y},
@@ -163,7 +164,7 @@ function charge(run,boss,dt,geometry,emit) {
   } else if (to===end) pauseBoss(boss,'lane-end',emit);
 }
 
-// A clear, lethal run takes precedence over a fresh lock on the player.
+// Compare the final shot and ram once the player has spent a distraction.
 // Estimate time to contact, including hull rotation and acceleration.
 function finishingRam(run,boss,geometry) {
   const {base,time}=run.world;
@@ -191,7 +192,17 @@ function aimGun(run,boss,dt,geometry,emit) {
   const aim=baseAim(run,boss,geometry,vehicle);
   const gun=weaponStats(run,boss);
   const finish=decisiveShot(run,boss,aim,geometry,gun);
-  const ram=finishingRam(run,boss,geometry);
+  // A single distraction per approach. Take a snapshot of the target
+  // before warning, then commit to the HQ route even if the player returns.
+  const bait=!disabled&&visible&&!boss.firedBeforeRam&&!boss.gunLock;
+  if(bait && boss.bossPhase==='move' && boss.cooldown>0 && !(boss.retry>0) &&
+     !(run.world.time<boss.nextRam) && distance(boss,player)>=spec.runUp+boss.r+player.r){
+    const end=point(boss,bearing(boss,player),Math.min(spec.chargeLength,distance(boss,player)));
+    boss.waypoint=null;
+    beginWarning(run,boss,end,'decoy',geometry,emit);
+    return true;
+  }
+  const ram=!bait&&finishingRam(run,boss,geometry);
   if(ram){
     const turnTime=aim && Math.abs(angleDifference(boss.angle,bearing(boss,aim)))/vehicle.turretTurnRate;
     const shot=finish?Math.max(boss.cooldown,turnTime)+spec.lockSeconds+gap(boss,base)/gun.speed:Infinity;
@@ -205,13 +216,12 @@ function aimGun(run,boss,dt,geometry,emit) {
   observe(run,boss,geometry);
   const turret=threateningPoint(run,boss,geometry);
   const direct=aim && {...aim,id:base.id,kind:'base'};
-  const inLane=visible && segmentDistance(boss,base,player)<=boss.r+player.r;
-  // Even the end of a reload belongs to the first shot of this approach.
-  // A tank that stays in the lane must still get a separate ram warning.
-  const suppress=boss.stage===2 && inLane && !disabled && !boss.firedBeforeRam;
+  // Limit tracking time: circling the turret cannot freeze the hull.
+  if(bait && boss.cooldown<=0)boss.aimUntil??=run.world.time+Math.PI/vehicle.turretTurnRate;
+  const suppress=bait&&boss.cooldown<=0&&run.world.time<=boss.aimUntil;
   // In the last third take the open line instead of starting another
   // non-lethal lock. There is no new wind-up during committed actions.
-  if(boss.stage===3 && !disabled && !boss.gunLock && !finish && boss.bossPhase==='move' &&
+  if(!suppress && boss.stage===3 && !disabled && !boss.gunLock && !finish && boss.bossPhase==='move' &&
      !(run.world.time<boss.nextRam) && !(boss.retry>0)){
     const lane=sweep(run,boss,base,geometry,[player.id]);
     const d=distance(boss,lane.end);
@@ -221,7 +231,7 @@ function aimGun(run,boss,dt,geometry,emit) {
       return true;
     }
   }
-  const target=finish?direct:suppress?player:siege || turret || (visible?player:null) || direct;
+  const target=suppress?player:finish?direct:siege || turret || direct;
   if (disabled) boss.gunLock=null;
   const sight=boss.gunLock||target||base;
   const aligned=turn(boss,'angle',bearing(boss,sight),vehicle.turretTurnRate*dt);
@@ -240,7 +250,7 @@ function aimGun(run,boss,dt,geometry,emit) {
         return;
       }
       fireWeapon(run,boss,boss.gunLock,geometry,emit);
-      if(boss.gunLock.kind==='player' && boss.stage===2)boss.firedBeforeRam=true;
+      if(boss.gunLock.kind==='player')boss.firedBeforeRam=true;
       boss.cooldown-=.35*(boss.stage-1);
       boss.nextRam=run.world.time+.45;
       boss.gunLock=null;
@@ -438,4 +448,17 @@ function stepBoss(run,boss,dt,geometry,emit) {
   lock.end=point(boss,bearing(boss,lock),vehicle.range*(beyond?.t??1));
 }
 
-module.exports={stepBoss,pauseBoss,openingBlocker};
+function stepBossMines(run,from,dt,geometry,emit) {
+  const w=run.world,p=w.player;
+  if(!w.bossMines?.length||!p.alive)return;
+  w.bossMines=w.bossMines.filter(m=>{
+    if(!p.alive||w.time+1e-8<m.armAt)return true;
+    // Respawning is a teleport. Only sweep live movement since arming.
+    const f=from?Math.min(1,Math.max(0,(w.time-m.armAt)/dt)):0;
+    const start=f?{x:p.x+(from.x-p.x)*f,y:p.y+(from.y-p.y)*f}:p;
+    if(segmentDistance(start,p,m)>m.r)return true;
+    applyDamage(run,p,20,{ownerId:m.owner,mountId:m.owner,side:'enemy',weaponType:'boss-mine'},geometry,emit);
+    return false;
+  });
+}
+module.exports={stepBoss,pauseBoss,openingBlocker,stepBossMines};

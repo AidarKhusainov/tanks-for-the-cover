@@ -48,7 +48,7 @@ test('the book persists skip and restart, keeping progress on movement, upgrades
   Object.assign(s.run,{phase:'prep',wave:4,upgradeChosen:false});
   g.show(s.view());assert.equal(g.seen('upgrade'),false);
   s.run.upgradeChosen=true;g.show(s.view());assert.equal(createGuide(storage).seen('upgrade'),true);
-  s.run.wave=8;assert.match(g.show(s.view()).text,/двойной урон/);
+  s.run.wave=15;assert.match(g.show(s.view()).text,/двойной урон/);
   s.run.phase='battle';g.show(s.view());
   s.run.phase='prep';assert.equal(createGuide(storage).show(s.view()),null);
 });
@@ -99,7 +99,7 @@ test('closing the hangar returns to the previous pause state, including after a 
   assert.equal(s.run.paused,true);
 });
 test('camping in the exact entrance cannot indefinitely stop a normal wave or boss', () => {
-  for(const [wave,lane] of [[1,'north'],[8,'east']]){
+  for(const [wave,lane] of [[1,'west'],[15,'east']]){
     const s = createHeadlessSession(), r=s.run;
     r.wave=wave;
     Object.assign(r.world.player,s.simulation.geometry.spawn(lane));
@@ -108,7 +108,7 @@ test('camping in the exact entrance cannot indefinitely stop a normal wave or bo
     const spawn=s.drainEvents().find(e=>e.type==='enemy-spawned'&&e.lane===lane&&(wave===1||e.enemyType==='boss'));
     assert.ok(spawn);
     assert.ok(s.simulation.geometry.inGate(spawn.x,spawn.y));
-    assert.ok(Math.hypot(spawn.x-r.world.player.x,spawn.y-r.world.player.y)>=.45+(wave===8?.85:.45));
+    assert.ok(Math.hypot(spawn.x-r.world.player.x,spawn.y-r.world.player.y)>=.45+(wave===15?.85:.45));
   }
 });
 test('workshop never offers to shred the only tank weapon, swap with itself or repair zero', () => {
@@ -132,8 +132,7 @@ test('first trophy is selected over an older reserve, showing free installation 
 });
 test('next required step matches the start rules and only leads to workshop after choices', () => {
   const s=createHeadlessSession(),r=s.run;r.phase='prep';r.wave=4;r.upgradeChosen=false;
-  assert.equal(preparationStep(s.view()),'scout');
-  assert.ok(s.action('scout',{id:'tesla'}).ok);
+  assert.equal(s.action('scout',{id:'tesla'}).ok,false);
   assert.equal(preparationStep(s.view()),'upgrade');
   r.upgradeChosen=true;
   assert.equal(preparationStep(s.view()),'ready');
@@ -143,10 +142,10 @@ test('next required step matches the start rules and only leads to workshop afte
 test('second wave names the actual entrance separately from the later warning', () => {
   const s=createHeadlessSession();s.run.wave=2;
   const html=visible(attackSummary(s.view().attack));
-  assert.match(html,/запад.*Третья волна/i);
+  assert.match(html,/восток.*Третья волна/i);
 });
 test('a structure just outside the gate leaves a path for the wider boss', () => {
-  const s=createHeadlessSession(),r=s.run;r.wave=8;
+  const s=createHeadlessSession(),r=s.run;r.wave=15;
   r.world.emplacements.push({id:'gate-wall',kind:'barricade',side:'player',hp:100,r:.45,x:27.4,y:10.5});
   assert.ok(s.action('start-wave').ok);
   for(let i=0;i<40;i++)s.step(.25);
@@ -174,7 +173,7 @@ test('a later choice reports the selected upgrade, not a pre-existing one', () =
 test('starting wave four leaves a player on the northern approach free to move', () => {
   for(const arenaId of ['fork','courtyard']){
     const s=createHeadlessSession({arenaId}),r=s.run;
-    r.phase='prep';r.wave=4;r.choices[4]='tesla';r.world.enemies=[];
+    r.phase='prep';r.wave=4;r.world.enemies=[];
     const p=r.world.player;
     Object.assign(p,{x:r.world.base.x,y:r.world.base.y-4.2});
     assert.ok(s.action('start-wave').ok);

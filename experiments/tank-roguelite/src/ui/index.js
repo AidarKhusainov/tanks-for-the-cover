@@ -28,7 +28,10 @@ function createUI({root,onAction,onPreview,storage}){
   let expires=0,lastNotice='',destroyed=false,idleSince=Date.now(),lastChange=null;
   const navigation=preparationNavigation();
   const input=createInput({canvas,arena:()=>view?.arena||ARENAS.fork,
-    active:()=>!!view&&!sheetKind&&!navigation.panel(view)&&!field.id&&fieldInputActive(view),onPause:togglePause});
+    active:()=>!!view&&!sheetKind&&!navigation.panel(view)&&!field.id&&fieldInputActive(view),onPause:togglePause,onStart(){
+      if(!view.launch.ok)return false;
+      act('start-wave');return true;
+    }});
   function focusBoard(){
     input.clear();canvas.focus({preventScroll:true});
     const box=canvas.getBoundingClientRect();
@@ -42,7 +45,7 @@ function createUI({root,onAction,onPreview,storage}){
   }
   function inspectMap(){
     navigation.inspect();render(view);
-    const back=dock.querySelector('[data-action="show-choice"]')||dock.querySelector('[data-action="choose-scout"]');
+    const back=dock.querySelector('[data-action="show-choice"]');
     if(back)back.focus();else focusBoard();
   }
   function togglePause(key){
@@ -79,7 +82,6 @@ function createUI({root,onAction,onPreview,storage}){
     }
     if(type==='start-run')payload=hangarSelection;
     if(type==='retry')payload={vehicle:retryVehicle||resultModel(view).retryVehicle};
-    if(type==='scout')navigation.inspect();
     const previous=run.history.at(-1),scrap=run.scrap;
     const command=payload.command;
     const transfer=command&&(command.type==='swap'||command.kind==='point')?moves(run,command).split('\n').filter(line=>line.includes('→')).join(' · '):'';
@@ -127,7 +129,7 @@ function createUI({root,onAction,onPreview,storage}){
     if(data.action==='place-weapon'){field.enter('place',undefined,undefined,event.detail===0);return;}
     if(data.action==='risk'){toggleRisk(target.getAttribute('aria-expanded')!=='true');return;}
     if(get('.risk-key[aria-expanded=true]'))toggleRisk(false);
-    if(data.command||data.scout||data.upgrade||data.upgradeTarget||['undo','apply-upgrade','start-wave'].includes(data.action))
+    if(data.command||data.upgrade||data.upgradeTarget||['undo','apply-upgrade','start-wave'].includes(data.action))
       lastChange={time:event.timeStamp,x:event.clientX,y:event.clientY};
     if(data.action==='defend'){
       navigation.inspect();render(view);
@@ -150,7 +152,6 @@ function createUI({root,onAction,onPreview,storage}){
       return;
     }
     if(data.command){act('workshop',{command:JSON.parse(data.command)});return;}
-    if(data.scout){act('scout',{id:data.scout});return;}
     switch(data.action){
       case 'close-popup':field.back(event.detail===0);break;
       case 'breach':showingBreach=true;render(view);get('[data-action="results"]').focus();break;
@@ -180,7 +181,6 @@ function createUI({root,onAction,onPreview,storage}){
       case 'pause-toggle':field.close();togglePause();break;
       case 'show-choice':navigation.reset();render(view);break;
       case 'inspect':inspectMap();break;
-      case 'choose-scout':navigation.scout();render(view);break;
       case 'new-run': act('hangar');break;
       default:if(data.action)act(data.action);
     }
@@ -322,7 +322,7 @@ function createUI({root,onAction,onPreview,storage}){
     lastNotice=view.notice;
     if(expires&&Date.now()>expires)announce('');
     if(run.phase==='prep'&&!run.weapons[selectedWeapon])selectedWeapon=preferredWeapon(run);
-    const signature=[key,modal,step,panel,run.history.length,run.choices[run.wave],run.scrap,view.tutorial?.step,
+    const signature=[key,modal,step,panel,run.history.length,world.duration?Math.ceil(world.duration-world.waveTime-1e-8):'',run.scrap,view.tutorial?.step,
       world.enemies.some(e=>e.kind==='target'),run.upgradeChosen].join('/');
     if(signature!==dockKey){
       dockKey=signature;
@@ -330,7 +330,6 @@ function createUI({root,onAction,onPreview,storage}){
       dock.classList.toggle('upgrade-dock',picking);
       dock.classList.toggle('preparing',!modal&&run.phase==='prep');
       html(dock,modal?'':dockContent(view,step,selectedWeapon,help,panel));
-      if(panel==='scout')(dock.querySelector('[data-scout][aria-pressed=true]')||dock.querySelector('[data-scout]'))?.focus();
     }
     const trainingDone=run.mode==='training'&&(view.tutorial.complete||view.tutorial.canContinue);
     const tip=panel||modal?null:guide.show(view);

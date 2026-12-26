@@ -23,7 +23,7 @@ test('named playtest scenes are canonical isolated starts and reject arbitrary n
   const before=JSON.stringify(options.store.load());
   const session=createSession({core,...options,sessionId:'playtest-'+scene.id});
   assert.equal(session.run.mode,'diagnostic');
-  session.action('scout',{id:'carrier'});
+  assert.equal(session.action('scout',{id:'carrier'}).ok,false);
   assert.equal(JSON.stringify(options.store.load()),before);
   assert.equal(session.exportJournal().events.find(event=>event.type==='run-start').sceneId,scene.id);
  }
@@ -43,7 +43,7 @@ test('opposing approaches preserve the arena and working point and use real wave
   assert.equal(normal.freeConnections,0);
   assert.notEqual(normal.seed,opposite.seed);
   assert.deepEqual(normal.upgradeOffers,opposite.upgradeOffers);
-  for(const run of [normal,opposite])run.choices[6]='carrier';
+  assert.equal(normal.wave,9);
   const a=planWave(normal),b=planWave(opposite);
   const carrierA=a.queue.find(enemy=>enemy.carrier),carrierB=b.queue.find(enemy=>enemy.carrier);
   assert.ok(carrierA&&carrierB);assert.notEqual(carrierA.lane,carrierB.lane);
@@ -79,9 +79,8 @@ test('playtest is a deterministic offline artifact excluded from the ordinary bu
 test('a played diagnostic battle retains its isolated profile through a real outcome',()=>{
  const options=scenes.createDiagnosticScene('fork-second-scout',{core});
  const session=createSession({core,...options,sessionId:'playtest-battle'}),before=JSON.stringify(session.profile);
- const card=session.view().upgradeOffers.find(offer=>offer.available);
- assert.equal(session.action('upgrade',{id:card.id,...(card.weaponId?{weaponId:card.weaponId}:{})}).ok,true);
- assert.equal(session.action('scout',{id:'carrier'}).ok,true);
+ assert.equal(session.view().upgradeOffers.length,0);
+ assert.equal(session.action('scout',{id:'carrier'}).ok,false);
  assert.equal(session.action('start-wave').ok,true);
  for(let tick=0;tick<600&&!session.run.result;tick++)session.step(.1,{});
  assert.ok(session.run.result,'the actual scene reaches an outcome without state edits');
@@ -96,14 +95,13 @@ test('all final preparations use real grants, affordable repair and the authored
   const session=createSession({core,...scenes.createDiagnosticScene(id,{core})});
   const run=session.run;
   assert.equal(run.world.base.hp,74);
-  const card=session.view().upgradeOffers.find(offer=>offer.id==='range');
-  assert.ok(card);
-  assert.equal(session.action('upgrade',{id:card.id,weaponId:run.world.player.weaponId}).ok,true);
+  assert.ok(run.weapons[run.world.player.weaponId].upgrades.includes('range'));
+  assert.equal(run.wave,15);
   assert.equal(session.action('workshop',{command:{type:'repair',amount:20}}).ok,true);
   assert.equal(session.run.world.base.hp,94);
   assert.equal(session.action('start-wave').ok,true);
   assert.deepEqual(session.run.world.queue,planWave(session.run).queue);
-  assert.equal(session.run.world.queue[0].groupId,'vanguard');
+  assert.equal(session.run.world.queue[0].groupId,'main');
   const escorts=session.run.world.queue.filter(e=>e.escort);
   assert.equal(escorts.length,1);
   assert.deepEqual(escorts[0].escort.types,planWave(run).groups.find(g=>g.id==='escort').types);
@@ -142,12 +140,12 @@ test('the Mill Crossing bridge warns and the northern column resumes after the f
  assert.equal(barricadeWarning(result.warning,true),'Мост перекрыт. Можно начать волну.');
  assert.equal(session.action('start-wave').ok,true);
  const northern=session.run.world.queue.filter(item=>item.lane==='north');
- assert.deepEqual(northern.map(item=>item.type),['medium','heavy']);
- assert.equal(northern[0].columnId,northern[1].id);
- // Isolate the real northern group from the independent eastern scouting group.
+ assert.deepEqual(northern.map(item=>item.type),['light','medium','heavy']);
+ assert.ok(northern.every(e=>e.columnId===northern[2].id));
+ // Isolate the real northern group from the independent eastern group.
  session.run.world.queue=northern;
  const passed=new Set(),events=[];
- for(let i=0;i<400&&passed.size<2;i++){
+ for(let i=0;i<400&&passed.size<3;i++){
   session.step(.1,{});
   events.push(...session.drainEvents());
   for(const enemy of session.run.world.enemies){
@@ -208,7 +206,7 @@ for(const [side,centers] of [
  test(`the northern column takes the ${side} gap on a passable Mill Crossing bridge`,()=>{
   const core=browserCore();
   const initialRun=createRun({id:1,arenaId:'mill-crossing',mode:'diagnostic',seed:1});
-  Object.assign(initialRun,{phase:'prep',wave:4,choices:{4:'tesla'},scrap:12});
+  Object.assign(initialRun,{phase:'prep',wave:4,scrap:12});
   const session=createSession({core,initialRun});
   for(const [i,x] of centers.entries()){
    const id='gap-'+i;
@@ -217,19 +215,19 @@ for(const [side,centers] of [
   }
   const geometry=session.simulation.geometry,{bridge}=geometry.arena;
   const forecast=geometry.previewPaths(session.run,planWave(session.run)).filter(route=>route.lane==='north');
-  assert.deepEqual(forecast.map(route=>[route.type,route.decision]),[['heavy','advance'],['medium','advance']]);
+  assert.deepEqual(forecast.map(route=>[route.type,route.decision]),[['heavy','advance'],['light','advance'],['medium','advance']]);
   assert.equal(session.action('start-wave').ok,true);
   session.run.world.queue=session.run.world.queue.filter(item=>item.lane==='north');
 
   const passed=new Set();
-  for(let i=0;i<55*60&&passed.size<2;i++){
+  for(let i=0;i<55*60&&passed.size<3;i++){
    session.step(1/60,{});
    for(const enemy of session.run.world.enemies){
     if(enemy.y>bridge.y+bridge.h+enemy.r)passed.add(enemy.type);
    }
   }
   const positions=session.run.world.enemies.map(e=>({type:e.type,x:e.x,y:e.y,stuck:e.stuckTime}));
-  assert.deepEqual([...passed].sort(),['heavy','medium'],JSON.stringify(positions));
+  assert.deepEqual([...passed].sort(),['heavy','light','medium'],JSON.stringify(positions));
   assert.deepEqual(session.run.world.emplacements.map(point=>point.hp),[190,190,190]);
  });
 }

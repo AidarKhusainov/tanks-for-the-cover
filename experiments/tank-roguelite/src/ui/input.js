@@ -14,7 +14,7 @@ function movement(keys) {
   const length=Math.hypot(x,y); if(length>1){x/=length;y/=length;}
   return {x,y};
 }
-function createInput({canvas,arena,active,onPause}) {
+function createInput({canvas,arena,active,onPause,onStart}) {
   const doc=canvas.ownerDocument, win=doc.defaultView, keys=new Set(), listeners=[];
   let aim={x:arena().width/2,y:arena().height/2}, firing=false, tap=false;
   const listen=(target,type,fn)=>{target.addEventListener(type,fn);listeners.push(()=>target.removeEventListener(type,fn));};
@@ -27,6 +27,9 @@ function createInput({canvas,arena,active,onPause}) {
     if(menuTarget(event.target)&&event.code!=='Escape'&&!fromButton)return;
     if(event.code==='Escape'||event.code==='KeyP'){event.preventDefault();if(!event.repeat){clear();onPause(event.code);}return;}
     if(!active())return;
+    if((event.code==='Enter'||event.code==='NumpadEnter')&&!event.repeat&&!event.defaultPrevented&&onStart?.()){
+      event.preventDefault();clear();return;
+    }
     if(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(event.code)){event.preventDefault();keys.add(event.code);}
   });
   listen(doc,'keyup',event=>keys.delete(event.code));

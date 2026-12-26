@@ -56,7 +56,7 @@ test('guidance waits for a real surviving hull, repair, and first reserve trophy
   assert.match(g.show(s.view()).title,/Огнемёт на складе/);
   g.dismiss();w.base.hp=100;s.run.repairAvailable=30;
   assert.equal(g.show(s.view()).target,'base');
-  g.dismiss();s.run.wave=8;
+  g.dismiss();s.run.wave=15;
   assert.equal(g.show(s.view()).id,'boss');
 });
 test('the guided run is skippable and repeatable, without sharing profile data with diagnostics',()=>{

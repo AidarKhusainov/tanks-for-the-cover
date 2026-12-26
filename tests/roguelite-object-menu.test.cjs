@@ -18,13 +18,13 @@ function setup(){
   return {s,r,weapon,menu:(id,gun)=>renderObjectMenu(s.view(),id,gun?.id)};
 }
 
-test('gate shows the actual lane, selected scouting branch, carrier and boss',()=>{
+test('gate shows the actual lane, seeded formation, carrier and boss',()=>{
   const {menu,r}=setup();
-  Object.assign(r,{wave:4,choices:{4:'tesla'}});
-  assert.match(text(menu('gate:east')),/Тесла/);
-  assert.doesNotMatch(text(menu('gate:north')),/Тесла/);
+  r.wave=4;
+  assert.match(text(menu('gate:north')),/Тесла/);
+  assert.doesNotMatch(text(menu('gate:east')),/Тесла/);
   assert.match(text(menu('gate:west')),/нет|не будет/);
-  r.wave=8;
+  r.wave=15;
   assert.match(text(menu('gate:east')),/сверхтяж/i);
   r.phase='battle';
   assert.equal(menu('gate:north'),'');
@@ -151,13 +151,14 @@ test('dismantling a loaded HQ warns about overflow and reconnection without spen
 
 test('hovered repairs and construction cannot spend the last scrap until committed',()=>{
   const {s,r,menu}=setup();
-  r.scrap=2;
+  r.scrap=3;
   const action=commands(menu('box')).find(c=>c.kind==='mine');
   assert.match(previewText(s.preview(action),action,r),/Остаток: 0/);
-  assert.equal(r.scrap,2);
-  r.scrap=1;
+  assert.equal(r.scrap,3);
+  r.scrap=2;
   assert.match(text(menu('box')),/не хватает|нужно/i);
   assert.match(previewText(s.preview(action),action,r),/не хватает/i);
+  r.scrap=1;
   r.world.base.hp=151;r.repairAvailable=5;
   const repair=commands(menu('base')).find(c=>c.type==='repair');
   assert.match(previewText(s.preview(repair),repair,r),/5 HP/);
@@ -236,7 +237,7 @@ test('the large fork preview compares only routes that reach HQ before and after
 
 test('a boss aiming to ram the new center gets a qualitative forecast',()=>{
   const {s,r}=setup();
-  Object.assign(r,{wave:8,choices:{4:'scrap',6:'raid'}});
+  r.wave=15;
   r.world.wrecks=[{id:'donor',kind:'wreck',type:'medium',x:22,y:10.7,r:.45,hp:45,maxHp:45}];
   const action={type:'build',kind:'barricade',wreckId:'donor'};
   const before=s.simulation.geometry.previewPaths(r,planWave(r),{allTypes:true});

@@ -97,7 +97,7 @@ test('weapons and mines work through sections and the hard center blocks both si
     const {run,simulation:{geometry}}=session;
     assert.ok(session.action('workshop',{command:build}).ok);
     run.world.wrecks.push({id:'mine-donor',kind:'wreck',type:'medium',x:13.18,y:11,r:.45,hp:45,maxHp:45});
-    run.scrap=2;
+    run.scrap=3;
     assert.ok(session.action('workshop',{command:{type:'build',kind:'mine',wreckId:'mine-donor'}}).ok);
     const [center]=run.world.emplacements;
     assert.equal(run.world.mines.length,1);

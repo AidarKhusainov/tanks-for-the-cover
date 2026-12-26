@@ -5,7 +5,7 @@ const { makeRun, enemy, makeGeometry, advance } = require('./roguelite-battle-ut
 const { stepBattle } = require('../experiments/tank-roguelite/src/domain/battle/simulation.js');
 
 function scene() {
-  const run = makeRun(); run.wave = 8; run.world.player.x = 20; run.world.player.y = 20;
+  const run = makeRun(); run.wave = 15; run.world.player.x = 20; run.world.player.y = 20;
   run.world.enemies = [enemy({ id: 'boss', type: 'boss', x: 4, y: 12, r: .85, hp: 600, maxHp: 600, cooldown: 0 })];
   return run;
 }
@@ -22,7 +22,7 @@ test('boss warns, keeps its marked direction and pauses at the end of the lane',
 });
 
 test('a surviving tank stops one charge after one hit; a mine interrupts before contact', () => {
-  const run = scene(), events = []; run.world.player.x = 7; run.world.player.y = 12;
+  const run = scene(), events = []; run.world.enemies[0].firedBeforeRam = true; run.world.player.x = 7; run.world.player.y = 12;
   advance(run, 2, makeGeometry(), {}, events);
   assert.ok(run.world.player.hp > 0 && run.world.player.hp < 90);
   assert.equal(events.filter(e => e.type === 'weapon-hit' && e.targetId === 'player').length, 1);
@@ -43,7 +43,7 @@ test('boss death ends before escort cleanup, while zero HQ wins simultaneous def
 });
 
 test('destroyed tank frees the marked charge path and a barricade absorbs one impact', () => {
-  const run = scene(), events = []; run.world.player.x = 7; run.world.player.y = 12; run.world.player.hp = 10;
+  const run = scene(), events = []; run.world.enemies[0].firedBeforeRam = true; run.world.player.x = 7; run.world.player.y = 12; run.world.player.hp = 10;
   run.world.emplacements.push({ id: 'b', kind: 'barricade', side: 'player', x: 10, y: 12, r: .6, hp: 140, maxHp: 140 });
   advance(run, 2.5, makeGeometry(), {}, events);
   assert.equal(run.world.player.alive, false); assert.ok(run.world.enemies[0].x > 7);
@@ -89,10 +89,11 @@ for (const arenaId of ['fork', 'courtyard']) {
     const { BATTLE } = require('../experiments/tank-roguelite/src/content/vehicles.js');
     const session = diagnosticSession({ arenaId });
     const { run } = session;
-    run.wave = 8;
+    run.wave = 15;
     run.phase = 'battle';
     run.world.enemies = [];
-    Object.assign(run.world.player, { x: 7, y: 7 });
+    // Stay out of the player's decoy range to measure the HQ charge.
+    Object.assign(run.world.player, { x: 15, y: 16.5 });
     run.world.queue = [{ id: 'real-boss', at: .1, lane: 'west', type: 'boss', weaponType: 'cannon' }];
     const step = 1 / 60;
     let warning, pause, moves = 0;
