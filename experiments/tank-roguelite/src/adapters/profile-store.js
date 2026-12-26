@@ -1,18 +1,20 @@
 const {createProfile}=require('../domain/profile.js');
 const {ARENAS}=require('../content/arenas.js');
-const PROFILE_KEY='tanks-for-the-cover:roguelite:profile:v1';
+const LEGACY_KEY='tanks-for-the-cover:roguelite:profile:v1';
+const PROFILE_KEY='tanks-for-the-cover:roguelite:profile:v2';
 const clone=value=>JSON.parse(JSON.stringify(value));
 const knownValues={vehicles:['tracks','wheels'],weapons:['cannon','flame','tesla'],mastery:['victory-wheels','gun-tank-and-point']};
 const recordKeys=new Set(Object.keys(ARENAS).flatMap(arenaId=>knownValues.vehicles.map(vehicle=>`${arenaId}:${vehicle}`)));
-function valid(profile) {
-  return profile&&typeof profile==='object'&&!Array.isArray(profile)&&profile.version===1
+const campaignKeys=new Set([...recordKeys].flatMap(key=>['MM','MT','TM','TT'].map(route=>key+':'+route)));
+function valid(profile,version=2) {
+  return profile&&typeof profile==='object'&&!Array.isArray(profile)&&profile.version===version
     && Object.keys(profile).every(k=>['version','vehicles','weapons','records','mastery'].includes(k))
     && ['vehicles','weapons','mastery'].every(k=>Array.isArray(profile[k])&&profile[k].every(id=>knownValues[k].includes(id)))
     && profile.vehicles.includes('tracks')&&profile.weapons.includes('cannon')
     && profile.records&&typeof profile.records==='object'&&!Array.isArray(profile.records)
-    && Object.entries(profile.records).every(([key,r])=>recordKeys.has(key)&&r&&typeof r==='object'&&!Array.isArray(r)
+    && Object.entries(profile.records).every(([key,r])=>(version===1?recordKeys:campaignKeys).has(key)&&r&&typeof r==='object'&&!Array.isArray(r)
       && Object.keys(r).every(field=>['wave','won','kills','battleTime'].includes(field))
-      && Number.isInteger(r.wave)&&r.wave>=1&&r.wave<=8&&typeof r.won==='boolean'
+      && Number.isInteger(r.wave)&&r.wave>=1&&r.wave<=(version===1?8:15)&&typeof r.won==='boolean'
       && Number.isInteger(r.kills)&&r.kills>=0&&Number.isFinite(r.battleTime)&&r.battleTime>=0);
 }
 function createProfileStore(storage) {
@@ -27,12 +29,15 @@ function createProfileStore(storage) {
       loaded=true;
       if(storage) {
         try {
-          const text=storage.getItem(PROFILE_KEY);
+          const latest=storage.getItem(PROFILE_KEY);
+          // The original key remains an untouched archive, including records.
+          const version=latest===null?1:2;
+          const text=latest??storage.getItem(LEGACY_KEY);
           if(text!==null) {
             let parsed;
             try {parsed=JSON.parse(text);} catch {limited('invalid-data');return clone(memory);}
-            if(valid(parsed)) memory=parsed;
-            else limited(parsed?.version!==1?'unknown-format':'invalid-data');
+            if(valid(parsed,version)) memory=version===2?parsed:{...parsed,version:2,records:{}};
+            else limited(parsed?.version!==version?'unknown-format':'invalid-data');
           }
         } catch {limited('blocked');}
       }

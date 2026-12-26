@@ -65,6 +65,26 @@ test('two scrap repairs ten headquarters HP and refuses an eleventh HP atomicall
   const result=command(run,{type:'repair',amount:10},geometry);
   assert.equal(result.ok,true);assert.equal(result.cost,2);assert.equal(run.scrap,0);assert.equal(run.world.base.hp,110);
 });
+test('mines cost three scrap in preview and purchase',()=>{
+  const run=makeRun();
+  run.world.wrecks=[wreck('mine','medium')];
+  const buildMine={type:'build',kind:'mine',wreckId:'mine'};
+  run.scrap=2;
+  const before=JSON.stringify(run);
+  const refused=command(run,buildMine,geometry);
+  assert.equal(refused.reason,'insufficient-scrap');
+  assert.equal(refused.required,3);
+  assert.equal(JSON.stringify(run),before);
+  run.scrap=3;
+  const preview=command(run,buildMine,geometry,{preview:true});
+  assert.equal(preview.cost,3);
+  assert.equal(preview.state.scrap,0);
+  assert.equal(run.scrap,3);
+  const paid=command(run,buildMine,geometry);
+  assert.equal(paid.cost,3);
+  assert.equal(run.scrap,0);
+  assert.equal(run.world.mines.length,1);
+});
 test('constructed defenses survive ordinary attacks and retain finite mine charges',()=>{
   const run=makeRun();run.scrap=10;run.freeConnections=1;
   const gun=createWeapon(run,'flame',{kind:'reserve'});

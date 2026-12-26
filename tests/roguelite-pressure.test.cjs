@@ -11,16 +11,16 @@ const {attackSummary}=require('../experiments/tank-roguelite/src/ui/choices.js')
 const {createWeapon}=require('../experiments/tank-roguelite/src/domain/run/equipment.js');
 const {DEFENSES}=require('../experiments/tank-roguelite/src/content/economy.js');
 const {makeRun,makeGeometry,enemy}=require('./roguelite-battle-utils.cjs');
-const plan=(seed,wave,choice='carrier')=>planWave({id:1,seed,wave,choices:{4:'tesla',6:choice}});
+const plan=(seed,wave)=>planWave({id:1,seed,wave});
 
 test('gate, help and tutorial identify the actual boss and repeating escort before launch',()=>{
   const s=diagnosticSession(),r=s.run;
-  Object.assign(r,{mode:'run',phase:'prep',wave:8,upgradeChosen:true});
+  Object.assign(r,{mode:'run',phase:'prep',wave:15,upgradeChosen:true});
   const lanes=new Set();
   for(let seed=1;seed<25;seed++){
     r.seed=seed;
     const view=s.view(),boss=view.attack.groups.find(g=>g.id==='boss'),escort=view.attack.groups.find(g=>g.whileBossAlive);
-    lanes.add(escort.lane);assert.equal(boss.lane,'east');
+    lanes.add(escort.lane);assert.ok(['east','west'].includes(boss.lane));
     const tip=createGuide(null).show(view);
     assert.equal(tip.target,'gate:'+boss.lane);
     assert.match(tip.title,new RegExp({west:'запад',east:'восток',north:'север'}[boss.lane]));
@@ -38,15 +38,15 @@ test('gate, help and tutorial identify the actual boss and repeating escort befo
     assert.doesNotMatch(attackSummary(view.attack),/\d+ враг/);
     assert.equal(view.paths[0].lane,boss.lane);
     assert.deepEqual(view.paths.map(p=>p.lane).sort(),['east','north','west']);
-    assert.match(renderObjectMenu(view,'gate:west'),/1,5 лёгкий.*2,7 средний.*Поддержка/);
+    assert.match(renderObjectMenu(view,boss.lane==='east'?'gate:west':'gate:east'),/1,5 лёгкий.*2,7 средний.*Поддержка/);
   }
-  assert.deepEqual(lanes,new Set(['north','west']));
+  assert.deepEqual(lanes,new Set(['north','west','east']));
 });
 
 test('blocked entrances delay the first and following escorts without a backlog',()=>{
   const {stepBattle}=require('../experiments/tank-roguelite/src/domain/battle/simulation.js');
   const r=makeRun(),w=r.world,events=[];
-  r.wave=8;w.queue=plan(1,8).queue;w.waveTime=0;
+  r.wave=15;w.queue=plan(1,15).queue;w.waveTime=0;
   const geom=makeGeometry({positionFree:(_run,e)=>e.type==='boss'?w.waveTime>=12:events.length!==8||w.waveTime>=25});
   const until=t=>{while(w.waveTime<t-1e-8){
     stepBattle(r,1/60,{},geom,(type,e)=>{if(type==='enemy-spawned')events.push([e.enemyType,w.waveTime]);});
@@ -62,24 +62,24 @@ test('blocked entrances delay the first and following escorts without a backlog'
   assert.ok(Math.abs(events[9][1]-events[8][1]-5)<1/60);
 });
 
-test('preview never permutes short and long approaches or reacts to remaining HP',()=>{
+test('preview anchors the first two approaches and never reacts to remaining HP',()=>{
   for(let seed=1;seed<=96;seed++){
-    const expected=['north','east','west','east','east','east','west','east'];
-    for(let wave=1;wave<=8;wave++){
+    const expected=['west','east'];
+    for(let wave=1;wave<=15;wave++){
       const preview=plan(seed,wave);
-      assert.equal(preview.queue[0].lane,expected[wave-1]);
-      assert.deepEqual(planWave({id:1,seed,wave,choices:{4:'tesla',6:'carrier'},
+      if(wave<=2)assert.equal(preview.queue[0].lane,expected[wave-1]);
+      assert.deepEqual(planWave({id:1,seed,wave,
         world:{player:{hp:1},base:{hp:1},emplacements:[{kind:'point'}]}}),preview);
     }
   }
 });
 
-test('both scouting options and seventh wave create overlapping threats at three gates',()=>{
-  for(let seed=1;seed<=64;seed++)for(const wave of [6,7])for(const choice of ['raid','carrier']){
-    const {queue}=plan(seed,wave,choice);
-    assert.deepEqual([...new Set(queue.map(g=>g.lane))].sort(),['east','north','west']);
-    assert.equal(queue.find(e=>e.lane==='north').at,wave===6?6.6:5.2);
-    assert.equal(queue.filter(e=>e.type==='heavy').length,wave===6 && choice==='raid'?0:1);
+test('sixth and seventh waves create overlapping threats at two and three distinct gates',()=>{
+  for(let seed=1;seed<=64;seed++)for(const wave of [6,7]){
+    const {queue}=plan(seed,wave);
+    const lanes=[...new Set(queue.map(e=>e.lane))];
+    assert.deepEqual(lanes.map(lane=>queue.find(e=>e.lane===lane).at),wave===6?[.5,3.5]:[.5,3,5.5]);
+    assert.equal(queue.filter(e=>e.type==='heavy').length,1);
   }
 });
 
@@ -104,7 +104,7 @@ test('a field stops the boss once, still deals damage on re-entry and never prom
 
 test('a fortified Tesla HQ and five fields no longer win the introductory finale with an idle tank',()=>{
   const s=diagnosticSession(),r=s.run,w=r.world;
-  Object.assign(r,{phase:'prep',wave:8,upgradeChosen:true,upgrades:['turret','retarget']});
+  Object.assign(r,{phase:'prep',wave:15,upgradeChosen:true,upgrades:['turret','retarget']});
   const tesla=createWeapon(r,'tesla',{kind:'base'});
   tesla.upgrades.push('opening-shot');
   Object.assign(w.base,{hp:175,maxHp:215,fortified:true,weaponId:tesla.id});
@@ -126,13 +126,13 @@ test('a fortified Tesla HQ and five fields no longer win the introductory finale
   assert.equal(13-w.mines.reduce((n,m)=>n+m.charges,0),spent.length);
   assert.ok(events.some(e=>e.type==='boss-charge' && e.enemyId===boss.enemyId));
   assert.equal(pauses.length,2);
-  assert.ok(events.some(e=>e.type==='base-damaged'&&e.source.mountId.includes(':guard:')));
+  assert.ok(events.some(e=>e.type==='base-damaged'&&e.source.mountId.includes(':main:')));
   assert.equal(pauses.length,new Set(hits.map(e=>e.mineId)).size);
 });
 
 test('escort repeats while the boss lives, even after its first cycle, and ends with the boss',()=>{
   const s=diagnosticSession(), r=s.run,w=r.world;
-  Object.assign(r,{phase:'prep',wave:8,upgradeChosen:true});
+  Object.assign(r,{phase:'prep',wave:15,upgradeChosen:true});
   const preview=s.view().attack;
   assert.ok(s.action('start-wave').ok);
   const escorts=[],dt=1/60;

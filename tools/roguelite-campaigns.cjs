@@ -10,19 +10,18 @@ const { fullyOpenProfile } = require('../tests/roguelite-fixtures.cjs');
 
 const starters = ['tracks', 'wheels'].flatMap(vehicle =>
   ['cannon', 'tesla', 'flame'].map(weaponType => ({vehicle, weaponType})));
-const routes = ['scrap', 'tesla'].flatMap(fourth =>
-  ['raid', 'carrier'].map(sixth => ({4: fourth, 6: sixth})));
+const {ARENAS}=require("../experiments/tank-roguelite/src/content/arenas.js");
 
 function completed(run) {
   const actual = run.observed;
   if (!actual || actual.vehicle !== run.startingVehicle || actual.weaponType !== run.startingWeapon ||
       actual.seed !== run.seed || actual.arenaId !== run.arenaId ||
-      ![4,6].every(wave=>actual.branches[wave]===run.branches[wave])) return false;
+      ![5,10].every(wave=>actual.branches[wave]===run.branches[wave])) return false;
   return run.mode === 'run' && run.outcome === 'won' && run.baseHp > 0 &&
     run.bossDefeated && run.bossDamage > 0 && run.keyboard && run.forcedChanges === 0 &&
-    run.waves.length === 8 && run.clearedWaves.length === 8 &&
+    run.waves.length === 15 && run.clearedWaves.length === 15 &&
     Number.isFinite(run.finale?.seconds) && run.finale.seconds > 0 &&
-    run.finale.weaponId === run.waves[7].weaponId && run.finale.weaponType === run.waves[7].weapon &&
+    run.finale.weaponId === run.waves[14].weaponId && run.finale.weaponType === run.waves[14].weapon &&
     run.waves.every((wave, i) => wave.wave === i+1 && run.clearedWaves[i] === i+1);
 }
 
@@ -35,14 +34,14 @@ function passed(run) {
 }
 
 function passedWithSwap(run) {
-  if (!completed(run) || !run.waves.slice(0,7).every(wave=>originalWeapon(run,wave))) return false;
-  const last = run.waves[7];
-  return last.weaponId !== run.observed.weaponId && run.actions.some(({wave,command})=>wave===8 &&
+  if (!completed(run) || !run.waves.slice(0,14).every(wave=>originalWeapon(run,wave))) return false;
+  const last = run.waves[14];
+  return last.weaponId !== run.observed.weaponId && run.actions.some(({wave,command})=>wave===15 &&
       command?.type==='swap' && command.target?.kind==='tank' && command.weaponId===last.weaponId);
 }
 
 function play(options) {
-  return runCampaign({...options, profile:fullyOpenProfile(), keyboard:true, maxWallMilliseconds:150000});
+  return runCampaign({...options, profile:fullyOpenProfile(), keyboard:true, maxWallMilliseconds:1200000});
 }
 
 function batch(jobs) {
@@ -52,7 +51,7 @@ function batch(jobs) {
     worker.on('message', row => {
       results.push(row);
       const {arenaId,seed,startingVehicle,startingWeapon,branches,outcome,wave,baseHp,deaths} = row;
-      console.log(seed,arenaId,startingVehicle,startingWeapon,branches[4],branches[6],outcome,wave,baseHp,deaths,
+      console.log(seed,arenaId,startingVehicle,startingWeapon,branches[5],branches[10],outcome,wave,baseHp,deaths,
         row.finale && {weapon:row.finale.weaponType,seconds:row.finale.seconds,charges:row.finale.charges,shots:row.finale.turretShots});
     });
     worker.on('error',reject);
@@ -108,8 +107,8 @@ async function main(args) {
   if(seeds.some(n => !Number.isInteger(n) || n<0 || n>0xffffffff)) throw new Error('Expected unsigned 32-bit seeds');
   const html = build({write:false});
   const buildId = html.match(/name="roguelite-build" content="([^"]+)"/)[1];
-  const jobs = seeds.flatMap(seed => ['fork','courtyard'].flatMap(arenaId =>
-    starters.flatMap(loadout=>routes.map(branches=>({seed,arenaId,...loadout,branches,swapForFinale,finalMines})))));
+  const jobs = seeds.flatMap(seed => Object.keys(ARENAS).flatMap(arenaId =>
+    starters.map(loadout=>({seed,arenaId,...loadout,swapForFinale,finalMines}))));
   const concurrency = Math.min(6,availableParallelism());
   const batches = Array.from({length:concurrency},(_,i)=>jobs.filter((_,j)=>j%concurrency===i));
   const runs = (await Promise.all(batches.map(batch))).flat();

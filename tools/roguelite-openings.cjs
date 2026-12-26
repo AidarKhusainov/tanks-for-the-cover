@@ -24,6 +24,7 @@ function runOpening({arenaId, seed, vehicle, weaponType}) {
   const report = {arenaId, seed, lane, vehicle, weaponType, waves: [], trophies: 0};
   const starter = player().weaponId;
   const flame = weaponType === 'flame';
+  const cannon = weaponType === 'cannon';
   const geometry = session.simulation.geometry;
   const {base} = geometry.arena;
   const policy=createPolicy(session);
@@ -37,13 +38,6 @@ function runOpening({arenaId, seed, vehicle, weaponType}) {
         report.carrier = {playerHp: player().hp, byPlayer: e.source.mountId === player().id, hull: !!e.wreck};
       }
     }
-  }
-  function drive(axis, goal) {
-    const dir = Math.sign(goal - player()[axis]);
-    const key = axis === 'x' ? (dir > 0 ? 'D' : 'A') : (dir > 0 ? 'S' : 'W');
-    for (let i = 0; i < 180 && dir * (goal - player()[axis]) > .065; i++) step(key, null, false, .05);
-    step();
-    if (Math.abs(player()[axis] - goal) > .35) throw new Error('Blocked staging route: ' + axis + '=' + goal);
   }
   // With two live approaches, leave a shell's path instead of trying to
   // face both guns. Only issue a legal direction with room for the hull.
@@ -73,11 +67,7 @@ function runOpening({arenaId, seed, vehicle, weaponType}) {
       // Clear the practice target, leave the starting niche and use the cross street.
       const target = world().enemies.find(e => e.kind === 'target');
       for (let i = 0; i < 5; i++) step('', target, true);
-      // Wave one now starts due north. Go round HQ before turning
-      // back towards the gate, staying on the carrier's side for wave two.
-      drive('y',base.y+1.6);
-      drive('x',gate.x+(lane==='west'?-2:2));
-      drive('y',gate.y+1.6);
+      travel({id:'west',x:gate.x+.4,y:gate.y-(flame?1.8:cannon&&arenaId==='courtyard'?6:4)});
     } else {
       const gun = Object.values(session.run.weapons).find(g => g.location.kind === 'reserve');
       const hull = world().wrecks.find(o => o.type === 'heavy');
@@ -85,26 +75,24 @@ function runOpening({arenaId, seed, vehicle, weaponType}) {
         if (wreck !== hull) action('workshop', {command: {type: 'scrap-wreck', wreckId: wreck.id}});
       }
       if (wave === 2) {
-        // Cross above the buildings, then head down the long street.
-        drive('y',gate.y-8);
-        drive('x',flame ? gate.x + (west ? -.8 : .8) : gate.x);
-        drive('y',gate.y-(flame?1.5:4));
+        travel({id:'east',x:flame?gate.x+.8:gate.x,y:gate.y-(flame?1.5:cannon?6:4)});
       } else {
         if (!gun) throw new Error('Second-wave trophy missing');
         action('workshop', {command: hull ?
           {type: 'build', kind: 'point', wreckId: hull.id, weaponId: gun.id} :
           {type: 'swap', target: {kind: 'base'}, weaponId: gun.id}});
         report.defense = hull ? 'point' : 'base';
-        // A gun on the carrier's road cannot cover the north. Stop
-        // the northern pair first, then return to the side street.
-        const north=geometry.spawn('north');
-        travel({id:'north',x:north.x+(west?-2:2),y:north.y+2});
+        // Cover the approach that the captured turret cannot reach.
+        const approach = planWave(session.run).groups.find(g=>g.lane==='north')?'north':'west';
+        const post=geometry.spawn(approach);
+        travel({id:approach,x:post.x+(approach==='north'?(flame?-2:2):1),y:post.y+(approach==='north'?(weaponType==='tesla'?4:2):-2)});
       }
     }
     for (let i = 0; i < 12; i++) step('', gate);
   }
   for (let wave = 1; wave <= 3; wave++) {
     const [first] = planWave(session.run).queue;
+    if(wave===3)report.third=first.lane;
     const west = first.lane === 'west', gate = geometry.spawn(first.lane);
     const inward = west ? 'D' : 'A';
     prepare(wave, gate, west);
@@ -164,7 +152,7 @@ function runOpening({arenaId, seed, vehicle, weaponType}) {
           }
         }
       }
-      step(wave===2 && !target?.carrier ? avoid(keys[key]) : key, target || gate, fire);
+      step((cannon && (wave===2 || arenaId==='courtyard')) || (wave===2 && !target?.carrier) ? avoid(keys[key]) : key, target || gate, fire);
     }
     row.cleared = session.run.phase === 'prep' && session.run.wave === wave + 1;
     row.baseHp = world().base.hp;
@@ -179,13 +167,13 @@ function runOpening({arenaId, seed, vehicle, weaponType}) {
 
 function runOpeningMatrix() {
   const results = [];
-  // The carrier changes sides between the two runs; the first pair stays north.
-  for (const [seed, lane] of [[1, 'east'], [696, 'west']]) {
+  // The first trophy is always east. Cover a split and a northern attack on wave three.
+  for (const [seed, third] of [[1, 'east'], [2, 'north']]) {
     for (const arenaId of ['fork', 'courtyard']) {
       for (const vehicle of ['tracks', 'wheels']) {
         for (const weaponType of ['cannon', 'tesla', 'flame']) {
           const result = runOpening({arenaId, seed, vehicle, weaponType});
-          if (result.lane !== lane) throw new Error('Seed ' + seed + ' no longer exercises ' + lane);
+          if (result.lane !== 'east' || result.third !== third) throw new Error('Unexpected opening on seed ' + seed);
           results.push(result);
         }
       }
@@ -197,7 +185,7 @@ function runOpeningMatrix() {
 if (require.main === module) {
   const results = runOpeningMatrix();
   console.table(results.map(r => ({
-    arena: r.arenaId, gate: r.lane, vehicle: r.vehicle, weapon: r.weaponType,
+    arena: r.arenaId, seed: r.seed, third: r.third, gate: r.lane, vehicle: r.vehicle, weapon: r.weaponType,
     minHpByWave: r.waves.map(w => w.minHp).join(' / '), afterHeavy: r.carrier?.playerHp,
     hq: r.baseHp, deaths: r.deaths, passed: r.passed
   })));

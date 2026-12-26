@@ -1,76 +1,129 @@
 'use strict';
-const {WAVES,SCOUTING}=require('../../content/waves.js');
+const {WAVES,TYPES,FINAL_WAVE}=require('../../content/waves.js');
+const gates=['west','east','north'];
+const sides={west:'запад',east:'восток',north:'север'};
 function random(seed){let n=Number(seed)>>>0;return()=>{n=(Math.imul(n,1664525)+1013904223)>>>0;return n/4294967296;};}
+function automaticSeed(profile,draw){return Object.keys(profile.records).length?draw():1;}
+function shuffle(input,rng){
+ const list=input.slice();
+ for(let i=list.length-1;i>0;i--){
+  const j=Math.floor(rng()*(i+1));
+  [list[i],list[j]]=[list[j],list[i]];
+ }
+ return list;
+}
+function upgradeOrder(run){
+ return shuffle(['turret','acceleration','range','opening-shot','retarget','barricade'],random(run.seed));
+}
 
-// Separate draws from the upgrade deck. The paired test keys mirror only
-// the two long streets; the short northern approach never swaps places.
-const MIRROR_KEY=696;
-function automaticSeed(profile,draw){
- if(!Object.keys(profile.records).length)return 1;
- const seed=draw();
- return seed===MIRROR_KEY?seed+1:seed;
+// The schedule uses its own Mulberry32 stream, independent of upgrades,
+// combat and the time taken to clear any particular group.
+function layout(seed,arenaId){
+ let state=seed>>>0;
+ function roll(){
+  state=(state+0x6D2B79F5)>>>0;
+  let z=Math.imul(state^(state>>>15),1|state);
+  z^=z+Math.imul(z^(z>>>7),61|z);
+  return ((z^(z>>>14))>>>0)/4294967296;
+ }
+ const mix=list=>shuffle(list,roll);
+ const branches={5:roll()<WAVES[5].chance?'mini':'timer',10:roll()<WAVES[10].chance?'mini':'timer'};
+ const boss=roll()<.5?'west':'east',gun=roll()<.5?'F':'E';
+ const slots=mix(['L','L','L','S','S']);
+ const pairs=mix([['west','east'],['west','north'],['east','north']]);
+ pairs.push(pairs[roll()<.5?0:1]);
+ const lanes={1:['west'],2:['east'],3:mix(pairs[0]),4:mix(pairs[1])};
+ const first=arenaId==='mill-crossing'?'west':'north';
+ if(!lanes[3].includes('east')&&lanes[3][0]!==first)lanes[3].reverse();
+ for(const wave of [5,6,7,8,9,10,11,12,13,14]){
+  const spec=branches[wave]==='timer'?WAVES[wave].timer:WAVES[wave];
+  if(!spec.duration){
+   lanes[wave]=mix(wave===6?pairs[2]:wave===9?pairs[3]:gates);
+   continue;
+  }
+  const roads=lanes[wave]=[];
+  let resume;
+  // Generate the maximum number of batches. The fifth wave's split
+  // extension keeps the original nine draws for all subsequent waves.
+  for(let t=5;t<spec.duration*10;){
+   let block=mix(gates);
+   while(block[0]===roads.at(-1))block=mix(gates);
+   for(const lane of block){
+    if(t>=spec.duration*10)break;
+    t+=wave===5&&roads.length?51:5*spec.gap+20;
+    roads.push(lane);
+    if(wave===5&&roads.length===9)resume=state;
+   }
+  }
+  if(resume!==undefined)state=resume;
+ }
+ lanes[15]=[boss,boss==='west'?'east':'west','north'];
+ return {branches,lanes,slots,gun,escort:mix(lanes[15].slice(1))};
 }
-function layout(seed){
- const rng=random(seed);
- rng(); // Mix adjacent keys before drawing the three-way timing variant.
- if(seed===1 || seed===MIRROR_KEY)return {mirror:seed===MIRROR_KEY,delay:3.8};
- return {delay:[3.6,3.8,4.2][Math.floor(rng()*3)],northReserve:rng()<.5,
-  eastReserve:rng()<.5,westEscort:rng()<.5};
-}
-function place(group,pattern){
- const lane=id=>pattern.mirror?({west:'east',east:'west',north:'north'})[id]:id;
- return {...group,lane:lane(group.lane),types:group.types.slice(),
-  ...(group.otherLane?{otherLane:lane(group.otherLane)}:{})};
-}
-function formations(wave,pattern){
- const groups=WAVES[wave-1].map(g=>place(g,pattern));
- const reserve=groups.find(g=>g.id==='reserve');
- if(wave===2)groups.find(g=>g.id==='diversion').start=pattern.delay;
- if(wave===3 && pattern.northReserve)Object.assign(reserve,{lane:'north',start:8.5});
- if(wave===7 && pattern.eastReserve)reserve.lane='east';
- if(wave===8 && pattern.westEscort)Object.assign(groups.find(g=>g.whileBossAlive),{lane:'west',otherLane:'north'});
+
+function timerGroups(wave,spec,roads){
+ const groups=[];
+ let start=5;
+ for(const [pack,lane] of roads.entries()){
+  const split=wave===5&&pack>0;
+  const other=split&&gates.find(g=>g!==lane&&g!==roads[pack-1]);
+  for(let j=0;j<(split?2:1);j++){
+   const gap=split?13:spec.gap,at=start+j*5;
+   const types=[],positions=[];
+   for(let i=j;i<6;i+=split?2:1){
+    if(at+gap*types.length>=spec.duration*10)break;
+    const position=pack*6+i+1;
+    positions.push(position);
+    types.push(spec.cycle&&position%spec.cycle===0?'medium':'light');
+   }
+   if(types.length)groups.push({id:'pack-'+pack+'-'+j,lane:j?other:lane,pack,positions,types,start:at/10,interval:gap/10});
+  }
+  start+=(split?31:5*spec.gap)+20;
+ }
  return groups;
 }
-function scoutChoices(run,pattern=layout(run.seed)){
- return (SCOUTING[run.wave]||[]).map(group=>{
-  const card=place(group,pattern);
-  return {...card,gate:card.lane,composition:card.types.map(type=>type.replace(':',' / ')).join(', ')};
+
+function fixedGroups(wave,spec,pattern){
+ const lanes=pattern.lanes[wave];
+ const groups=spec.packs.map(([gate,at,code,offsets],i)=>{
+  const x=pattern.slots[[3,6,7,9,11].indexOf(wave)];
+  const types=[...code].map(t=>TYPES[t==='X'?x:t==='K'?pattern.gun:t]);
+  const id=code==='B'?'boss':['main','small','third'][i]||'group-'+i;
+  return {id,lane:lanes[gate],types,start:at/10,interval:spec.gap/10,
+   ...(offsets?{offsets:offsets.map(t=>t/10)}:{}),...(code.includes('M')?{miniHp:spec.miniHp}:{})};
  });
+ if(wave===FINAL_WAVE)groups.push({id:'escort',lane:pattern.escort[0],otherLane:pattern.escort[1],start:10.5,
+  types:['light','light','medium'],whileBossAlive:true,limit:2,interval:5,firstDelay:5});
+ return groups;
 }
-function upgradeOrder(run){const order=['turret','acceleration','range','opening-shot','retarget','barricade'],rng=random(run.seed);for(let i=order.length-1;i>0;i--){const j=Math.floor(rng()*(i+1));[order[i],order[j]]=[order[j],order[i]];}return order;}
-function warning(wave,pattern,groups){
- const side={west:'запад',east:'восток',north:'север'};
- if(wave===2){
-  const [main,small,reserve]=formations(3,pattern);
-  return `Третья волна: основной отряд — ${side[main.lane]}, малый — ${side[small.lane]}. Резерв — ${side[reserve.lane]}.`;
+
+function warning(wave,pattern,spec){
+ const {lanes,escort}=pattern;
+ if(spec.duration){
+  const ratio=spec.cycle?(spec.cycle-1)+' лёгких, затем средний':'только лёгкие, после первой шестёрки две тройки с разных сторон';
+  return 'Удержите штаб '+spec.duration+' с. По 6 машин, '+ratio+'. За выживание 6 лома.';
  }
- if(wave===5)return 'Второй заход через 2,5 с после зачистки и последних снарядов противника, в пределах 4,5–8 с.';
- if(wave===6){
-  const [first,second,third,reserve]=formations(7,pattern).map(g=>side[g.lane]);
-  return `Седьмая волна: ${first}, затем ${second} и ${third}. Резерв — ${reserve}.`;
- }
- if(wave===8){
-  const boss=groups.find(g=>g.id==='boss'),escort=groups.find(g=>g.whileBossAlive);
-  return `После шести машин Сверхтяж — ${side[boss.lane]}. Поддержка — ${side[escort.lane]} и ${side[escort.otherLane]} по очереди, не чаще раза в ${escort.interval} с, если осталось меньше двух бойцов.`;
- }
- return '';
+ if(wave===2)return 'Третья волна. Основной отряд — '+sides[lanes[3][0]]+', малый — '+sides[lanes[3][1]]+'.';
+ if(wave===6)return 'Седьмая волна. '+lanes[7].map(g=>sides[g]).join(' → ')+'.';
+ if(wave===14)return 'После трёх колонн выйдут средние. На 15-й Сверхтяж — '+sides[lanes[15][0]]+'.';
+ if(wave===FINAL_WAVE)return 'После шести машин Сверхтяж — '+sides[lanes[15][0]]+'. Поддержка — '+escort.map(g=>sides[g]).join(' и ')+' по очереди, не чаще раза в 5 с, если осталось меньше двух бойцов.';
+ return spec.miniHp?'Мини-босс · '+spec.miniHp+' HP. Уничтожьте весь отряд.':'';
 }
 function planWave(run){
- if(!Number.isInteger(run.wave)||run.wave<1||run.wave>8)throw new RangeError('Волна должна быть от 1 до 8');
- const pattern=layout(run.seed),groups=formations(run.wave,pattern);
- const selected=scoutChoices(run,pattern).find(g=>g.id===run.choices[run.wave]);
- if(selected)groups.push({...selected,id:'scout-'+selected.id});
+ const {wave}=run;
+ if(!Number.isInteger(wave)||wave<1||wave>FINAL_WAVE)throw new RangeError('Волна должна быть от 1 до '+FINAL_WAVE);
+ const pattern=layout(run.seed,run.arenaId);
+ const spec=pattern.branches[wave]==='timer'?WAVES[wave].timer:WAVES[wave];
+ const groups=spec.duration?timerGroups(wave,spec,pattern.lanes[wave]):fixedGroups(wave,spec,pattern);
  const queue=[];
  for(const g of groups){
   for(const [i,entry] of g.types.entries()){
    const [type,weaponType='cannon']=entry.split(':');
-   const at=Number((g.start+(g.offsets?.[i]??i*(g.interval||0))).toFixed(2));
-   const item={id:`${run.id}:${run.wave}:${g.id}:${i}`,groupId:g.id,at,lane:g.lane,type,weaponType,carrier:entry.includes(':')};
-   // The author marks flankers in larger groups. In a mixed pair the
-   // light normally distracts while the slower vehicle presses towards HQ.
-   const flanker=type==='light' && (g.flankers?.includes(i)??true);
-   item.duty=flanker?'flank':'advance';
-   if(g.trigger && i===0)item.trigger=g.trigger;
+   const at=Number((g.start+(g.offsets?.[i]??i*g.interval)).toFixed(2));
+   const item={id:run.id+':'+wave+':'+g.id+':'+i,groupId:g.id,at,lane:g.lane,type,weaponType,carrier:entry.includes(':')};
+   item.duty=type==='light'&&(!g.positions||g.positions[i]%2)?'flank':'advance';
+   if(g.positions)item.pack=g.pack;
+   if(g.miniHp&&type==='heavy')item.miniHp=g.miniHp;
    if(g.whileBossAlive){
     item.escort={firstDelay:g.firstDelay,interval:g.interval,types:g.types,lanes:[g.lane,g.otherLane],limit:g.limit,index:0};
     queue.push(item);
@@ -81,27 +134,25 @@ function planWave(run){
  }
  queue.sort((a,b)=>a.at-b.at||a.id.localeCompare(b.id));
  const lanes=new Map();
- for(const item of queue){
+ for(const [i,item] of queue.entries()){
   if(item.escort)continue;
   if(!lanes.has(item.lane))lanes.set(item.lane,[]);
-  const lane=lanes.get(item.lane),previous=lane.at(-1);
+  const lane=lanes.get(item.lane),previous=wave===14||spec.duration?queue[i-1]:lane.at(-1);
   if(previous){
    item.after=previous.id;
-   // Event reserves use their own clock. They still cannot pass an
-   // unentered predecessor or occupy an already reserved footprint.
-   item.gap=item.trigger?0:item.at-previous.at;
+   item.gap=wave===14?(i<9?1.1:2):Number((item.at-previous.at).toFixed(2));
+   if(spec.duration&&previous.pack!==item.pack)item.refill=true;
   }
   if(item.type==='heavy'||item.type==='boss'){
-   const {guards}=groups.find(g=>g.id===item.groupId);
    item.columnId=item.id;
    item.duty='breakthrough';
-   for(const guard of lane.slice(-guards)){
+   for(const guard of lane.slice(-2)){
     guard.columnId=item.id;
     if(guard.type==='medium')guard.duty='screen';
    }
   }
   lane.push(item);
  }
- return{wave:run.wave,groups,queue,warning:warning(run.wave,pattern,groups)};
+ return {wave,branches:pattern.branches,groups,queue,warning:warning(wave,pattern,spec),duration:spec.duration||0,miniHp:spec.miniHp||0};
 }
-module.exports={automaticSeed,planWave,scoutChoices,upgradeOrder,random};
+module.exports={automaticSeed,planWave,upgradeOrder,random};

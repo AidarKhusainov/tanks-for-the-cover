@@ -1,8 +1,9 @@
 'use strict';
+const {UPGRADES}=require('../content/waves.js');
 const {BATTLE}=require('../content/vehicles.js');
 const {ARENAS}=require('../content/arenas.js');
 const {createRun}=require('../domain/run/state.js');
-const {planWave,scoutChoices,upgradeOrder,automaticSeed}=require('../domain/run/waves.js');
+const {planWave,upgradeOrder,automaticSeed}=require('../domain/run/waves.js');
 const {handleEquipmentEvent}=require('../domain/run/equipment.js');
 const {handleEconomyEvent,settleWave}=require('../domain/run/settlement.js');
 const workshop=require('../domain/run/workshop.js');
@@ -12,7 +13,7 @@ const {createProfileStore}=require('../adapters/profile-store.js');
 const {createSimulation}=require('../adapters/tank-core.js');
 const {createJournal}=require('./journal.js');
 const {weaponStats,aimPreview}=require('../domain/battle/weapons.js');
-const followingAttack=run=>[2,6].includes(run.wave)?planWave({...run,wave:run.wave+1}):null;
+const followingAttack=run=>[2,6,14].includes(run.wave)?planWave({...run,wave:run.wave+1}):null;
 
 function barricadeSummary(run,opening){
  const slow=run.world.barricadeSlow;
@@ -66,7 +67,7 @@ function createSession({core,store=createProfileStore(null),seed=1,arenaId='fork
   return event;
  }
  function openRun(run,startingWeapon,scene){
-  session.run=run;opening=null;
+  session.run=run;opening=null;run.choices=planWave(run).branches;
   session.simulation=createSimulation(core,ARENAS[run.arenaId]);
   unlocksAtStart.set(run.id,[...session.profile.vehicles,...session.profile.weapons]);
   screen=null;notice='';pathKey='';
@@ -109,7 +110,6 @@ function createSession({core,store=createProfileStore(null),seed=1,arenaId='fork
    if(run.trainingComplete)return{ok:false,step:'training-exit',reason:'Учебная миссия пройдена. Вернитесь к своему забегу.'};
    if(trainingStep===1&&run.trainingStageCleared)return{ok:false,step:'training-next',reason:'Перейдите ко второму учебному эпизоду'};
   }
-  if(scoutChoices(run).length&&!run.choices[run.wave])return{ok:false,step:'scout',reason:'Выберите дополнительный отряд противника'};
   if(!run.upgradeChosen)return{ok:false,step:'upgrade',reason:'Выберите бесплатный бонус'};
   const result=workshop.canStart(run);
   return {...result,step:result.ok?'ready':result.reason==='reserve-overflow'?'overflow':'weapon'};
@@ -119,7 +119,7 @@ function createSession({core,store=createProfileStore(null),seed=1,arenaId='fork
   const dead=!run.world.player.alive,playerHp=run.world.player.hp;
   const result=settleWave(run,outcome);if(!result.ok)return;
   for(const event of result.events)publish(event.type,event);
-  if(outcome==='won'||run.wave===8){finish('won');return;}
+  if(outcome==='won'){finish('won');return;}
   run.wave++;run.phase='prep';run.history=[];run.world.effects=[];run.world.projectiles=[];
   if(dead){const spot=session.simulation.geometry.returnPosition(run);if(spot){Object.assign(run.world.player,spot,{alive:true,hp:run.world.player.maxHp,respawn:0});publish('player-return',{reason:'wave-transition'});}}
   else run.world.player.hp=run.world.player.maxHp;
@@ -141,7 +141,7 @@ function createSession({core,store=createProfileStore(null),seed=1,arenaId='fork
    });
    opening=null;
   }
-  run.upgradeOffers=[];run.upgradeChosen=![4,6,8].includes(run.wave);
+  run.upgradeOffers=[];run.upgradeChosen=!UPGRADES.includes(run.wave);
   if(run.mode==='training'){
    run.upgradeChosen=true;
    if(trainingStep===1)run.trainingStageCleared=true;
@@ -192,6 +192,7 @@ function createSession({core,store=createProfileStore(null),seed=1,arenaId='fork
    }
    const plan=planWave(run);
    refreshPaths(run,plan,followingAttack(run));
+   run.world.duration=plan.duration;run.world.refill=null;run.world.bossMines=[];
    run.world.queue=plan.queue.map(e=>({...e}));run.world.waveTime=0;run.world.sapperCalls=[];run.world.enemies=run.world.enemies.filter(e=>e.kind!=='target');run.waveDamage=0;run.phase='battle';run.history=[];
    run.world.barricadeSlow={enemyIds:[],seconds:0};
    publish('wave-start',{plan});return{ok:true};
@@ -202,10 +203,6 @@ function createSession({core,store=createProfileStore(null),seed=1,arenaId='fork
   }
   if(type==='undo'){
    const result=workshop.undo(run);if(result.ok){session.run=result.state;publish('preparation-undone');pathKey='';}return result;
-  }
-  if(type==='scout'){
-   if(run.phase!=='prep'||run.paused||!scoutChoices(run).some(c=>c.id===payload.id))return{ok:false,reason:'Сейчас нет такого выбора разведки'};
-   run.choices[run.wave]=payload.id;publish('scout-chosen',{choice:payload.id});pathKey='';return{ok:true};
   }
   if(type==='upgrade'){
    if(run.phase!=='prep'||run.paused)return{ok:false,reason:'Модернизация доступна в подготовке'};
@@ -222,11 +219,21 @@ function createSession({core,store=createProfileStore(null),seed=1,arenaId='fork
   const run=session.run;if(run.paused||hidden||screen||run.result||!Number.isFinite(dt)||dt<=0)return;
   dt=Math.min(dt,.25);
   const battle=run.phase==='battle';
-  if(battle)run.time+=dt;else run.preparationTime+=dt;
+  if(battle&&run.world.duration)dt=Math.min(dt,Math.max(0,run.world.duration-run.world.waveTime));
+  const before=run.world.waveTime||0;
+  if(!battle)run.preparationTime+=dt;
   const position={x:run.world.player.x,y:run.world.player.y};
-  if(battle)frameStart=run.time-dt-(run.world.waveTime||0);
+  if(battle)frameStart=run.time-before;
   let result;
-  try {result=session.simulation.step(run,dt,input,publish);}
+  try {
+   result=session.simulation.step(run,dt,input,publish);
+   if(battle){
+    // A terminal substep can leave part of a browser frame unused.
+    const after=run.world.waveTime||0;
+    dt=after-before;
+    run.time=frameStart+after;
+   }
+  }
   finally {frameStart=null;}
   if(run.phase==='deployment')run.world.enemies=run.world.enemies.filter(e=>e.alive);
   if(!run.firstMovement&&Math.hypot(run.world.player.x-position.x,run.world.player.y-position.y)>1e-5){run.firstMovement=true;publish('first-movement');}
@@ -283,7 +290,7 @@ function createSession({core,store=createProfileStore(null),seed=1,arenaId='fork
   }
  }
  session.view=()=>{
-  const run=session.run,attack=run.trainingComplete?null:planWave(run),futureAttack=followingAttack(run);
+  const run=session.run,attack=run.trainingComplete?null:planWave(run),futureAttack=followingAttack(run); // Same seed throughout preparation.
   // During battle expose the launch plans. Live hull changes refresh them in preparation.
   if(['prep','deployment'].includes(run.phase))refreshPaths(run,attack,futureAttack);
   const player=run.world.player;
@@ -291,8 +298,8 @@ function createSession({core,store=createProfileStore(null),seed=1,arenaId='fork
    ?aimPreview(run,player,session.simulation.geometry):null;
   const chosenUpgrade=run.chosenUpgrade?.wave===run.wave?run.chosenUpgrade:null;
   return{run,aim,chosenUpgrade,launch:launchStatus(run),receipt:run.phase==='prep'?receipts.get(run):null,
-   quote:action=>workshop.command(run,action,session.simulation.geometry,{preview:true}),arena:ARENAS[run.arenaId],arenas:Object.values(ARENAS),profile:session.profile,profileStatus:store.status,attack,futureAttack,futurePaths:cachedFuturePaths,paths:cachedPaths,sectors:run.phase==='prep'||futureAttack?sectors(run,true):[],scoutChoices:attack?scoutChoices(run):[],upgradeOffers:getUpgradeOffers(run),result:run.result,notice,screen,sessionId,
-   tutorial:run.mode==='training'?{step:trainingStep,title:run.trainingComplete?'Тренировка завершена':trainingStep===1?'Эпизод 1: движение и защита штаба':'Эпизод 2: выберите место корпуса',text:run.trainingComplete?'Три учебные волны отбиты. Награды и потери останутся в тренировке.':trainingStep===1?(run.trainingStageCleared?'Первая атака отбита. Переходите к выбору места для трофея.':'Выезжайте из ниши и защитите штаб от настоящей колонны. Противники двигаются и стреляют.'):(run.wave===2?'С востока идут лёгкий, средний и тяж с огнемётом. На западе ждите лёгкий танк. Подбейте тяжа за воротами, чтобы сохранить корпус.':'По желанию установите трофей на тяжёлый корпус, штаб или танк. Можно начать бой и без обмена.'),canStart:['deployment','prep'].includes(run.phase)&&!run.trainingComplete&&!(trainingStep===1&&run.trainingStageCleared),canContinue:trainingStep===1&&!!run.trainingStageCleared,complete:!!run.trainingComplete}:run.phase==='deployment'?{step:0,title:'Первый выезд',text:'WASD — движение. Мышь — прицел. ЛКМ или пробел — огонь. Спокойно попробуйте управление и начните волну.',canContinue:false}:null};
+   quote:action=>workshop.command(run,action,session.simulation.geometry,{preview:true}),arena:ARENAS[run.arenaId],arenas:Object.values(ARENAS),profile:session.profile,profileStatus:store.status,attack,futureAttack,futurePaths:cachedFuturePaths,paths:cachedPaths,sectors:run.phase==='prep'||futureAttack?sectors(run,true):[],scoutChoices:[],upgradeOffers:getUpgradeOffers(run),result:run.result,notice,screen,sessionId,
+   tutorial:run.mode==='training'?{step:trainingStep,title:run.trainingComplete?'Тренировка завершена':trainingStep===1?'Эпизод 1: движение и защита штаба':'Эпизод 2: выберите место корпуса',text:run.trainingComplete?'Три учебные волны отбиты. Награды и потери останутся в тренировке.':trainingStep===1?(run.trainingStageCleared?'Первая атака отбита. Переходите к выбору места для трофея.':'Выезжайте из ниши и защитите штаб от настоящей колонны. Противники двигаются и стреляют.'):(run.wave===2?'С востока идут лёгкий, средний и тяж с огнемётом. Замыкает колонну ещё один лёгкий танк. Подбейте тяжа за воротами, чтобы сохранить корпус.':'По желанию установите трофей на тяжёлый корпус, штаб или танк. Можно начать бой и без обмена.'),canStart:['deployment','prep'].includes(run.phase)&&!run.trainingComplete&&!(trainingStep===1&&run.trainingStageCleared),canContinue:trainingStep===1&&!!run.trainingStageCleared,complete:!!run.trainingComplete}:run.phase==='deployment'?{step:0,title:'Первый выезд',text:'WASD — движение. Мышь — прицел. ЛКМ или пробел — огонь. Спокойно попробуйте управление и начните волну.',canContinue:false}:null};
  };
  session.drainEvents=()=>{const events=pending;pending=[];return events;};
  session.exportJournal=()=>journal.export({run:session.run,profile:session.profile,screen});

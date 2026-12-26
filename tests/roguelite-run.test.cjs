@@ -1,13 +1,12 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict');
 const {runCampaign,runDiagnostic}=require('../tools/roguelite-scenes.cjs');
-for(const arenaId of ['fork','courtyard']) test(`ordinary starter cannon can win all eight waves with WASD on ${arenaId}`,()=>{
-  const branches=arenaId==='fork'?{4:'scrap',6:'raid'}:{4:'tesla',6:'carrier'};
+for(const arenaId of ['fork','courtyard']) test(`ordinary starter cannon can win all fifteen waves with WASD on ${arenaId}`,()=>{
   // Use the same discrete movement commands as the browser controls.
-  const result=runCampaign({arenaId,branches,keyboard:true,maxBattleTime:600});
-  assert.equal(result.outcome,'won',JSON.stringify(result));assert.equal(result.wave,8);
+  const result=runCampaign({arenaId,keyboard:true,maxBattleTime:1200});
+  assert.equal(result.outcome,'won',JSON.stringify(result));assert.equal(result.wave,15);
   assert.equal(result.forcedChanges,0);assert.equal(result.startingWeapon,'cannon');assert.ok(result.baseHp>0);
-  assert.equal(result.clearedWaves.length,8);
+  assert.equal(result.clearedWaves.length,15);
 });
 for(const weaponType of ['cannon','flame','tesla']) test(`diagnostic boss fight measures real ${weaponType} damage and a reachable win`,()=>{
   const result=runDiagnostic('boss',{weaponType});
@@ -18,19 +17,19 @@ for(const weaponType of ['cannon','flame','tesla']) test(`diagnostic boss fight 
 test('wheeled flame starter can save both courtyards through the boss with the original weapon', () => {
   const {fullyOpenProfile} = require('./roguelite-fixtures.cjs');
   const result = runCampaign({arenaId:'courtyard',vehicle:'wheels',weaponType:'flame',
-    branches:{4:'scrap',6:'raid'},keyboard:true,profile:fullyOpenProfile()});
+    keyboard:true,profile:fullyOpenProfile()});
   assert.equal(result.outcome,'won',JSON.stringify(result.remaining));
-  assert.equal(result.clearedWaves.length,8);
+  assert.equal(result.clearedWaves.length,15);
   assert.ok(result.baseHp>0 && result.waves.every(w=>w.weapon==='flame'));
   assert.ok(require('../tools/roguelite-campaigns.cjs').passed(result));
   const {finale,waves}=result;
   assert.equal(finale.weaponId,result.observed.weaponId);
   assert.equal(finale.weaponType,'flame');
-  assert.ok(finale.spawnedAt>=waves[7].startedAt+1.999);
+  assert.ok(finale.spawnedAt>=waves[14].startedAt+1.999);
   assert.ok(Math.abs(finale.seconds-(result.battleTime-finale.spawnedAt))<.001);
   assert.ok(finale.charges>0 && finale.warnings>=finale.charges);
   assert.equal(waves.reduce((n,w)=>n+w.deaths,0),result.deaths);
-  assert.ok(finale.deaths<=waves[7].deaths);
+  assert.ok(finale.deaths<=waves[14].deaths);
   assert.ok(finale.escortSpawned>0);
 });
 
@@ -64,12 +63,12 @@ test('boss clock starts on actual spawn, separating charges, shots and deaths fr
   const run={time:120,world:{player:{weaponId:'trophy'}},weapons:{trophy:{type:'tesla'}}};
   const events=[
     {type:'player-death',battleTime:99},
-    {type:'enemy-spawned',enemyType:'boss',enemyId:'b',battleTime:104.5,wave:8},
+    {type:'enemy-spawned',enemyType:'boss',enemyId:'b',battleTime:104.5,wave:15},
     {type:'boss-warning',enemyId:'b'},{type:'boss-warning',enemyId:'b'},{type:'boss-charge',enemyId:'b'},
-    {type:'enemy-spawned',enemyType:'medium',enemyId:'m',wave:8},
-    {type:'enemy-spawned',enemyType:'sapper',enemyId:'s',wave:8},
-    {type:'enemy-killed',enemyType:'sapper',enemyId:'s',wave:8},
-    {type:'boss-plate-broken',enemyId:'b',plate:'right',wave:8},
+    {type:'enemy-spawned',enemyType:'medium',enemyId:'m',wave:15},
+    {type:'enemy-spawned',enemyType:'sapper',enemyId:'s',wave:15},
+    {type:'enemy-killed',enemyType:'sapper',enemyId:'s',wave:15},
+    {type:'boss-plate-broken',enemyId:'b',plate:'right',wave:15},
     {type:'shot',mountId:'b'},{type:'shot',mountId:'m'},
     {type:'weapon-hit',mountId:'b',weaponType:'charge',targetKind:'player'},
     {type:'weapon-hit',mountId:'b',weaponType:'cannon',targetKind:'player'},
@@ -89,13 +88,13 @@ test('boss clock starts on actual spawn, separating charges, shots and deaths fr
   assert.equal(metrics.weaponId,'trophy');
 });
 
-test('a legal trophy switch in preparation eight cannot pass as a fixed-gun run',()=>{
+test('a legal trophy switch in preparation fifteen cannot pass as a fixed-gun run',()=>{
   const {passed,passedWithSwap}=require('../tools/roguelite-campaigns.cjs');
   const {fullyOpenProfile}=require('./roguelite-fixtures.cjs');
   const result=runCampaign({keyboard:true,profile:fullyOpenProfile(),swapForFinale:true});
-  assert.ok(result.waves.slice(0,7).every(w=>w.weaponId===result.observed.weaponId));
+  assert.ok(result.waves.slice(0,14).every(w=>w.weaponId===result.observed.weaponId));
   assert.notEqual(result.finale.weaponId,result.observed.weaponId);
-  assert.ok(result.actions.some(a=>a.wave===8&&a.command?.target?.kind==='tank'&&a.command.weaponId===result.finale.weaponId));
+  assert.ok(result.actions.some(a=>a.wave===15&&a.command?.target?.kind==='tank'&&a.command.weaponId===result.finale.weaponId));
   assert.ok(!passed(result));
   assert.ok(passedWithSwap(result));
   assert.ok(!passedWithSwap({...result,actions:[]}));
@@ -104,20 +103,20 @@ test('a legal trophy switch in preparation eight cannot pass as a fixed-gun run'
 
 test('campaign verification rejects a different weapon, missing boss hit or unchecked wave',()=>{
   const {passed,summarize}=require('../tools/roguelite-campaigns.cjs');
-  const clearedWaves=[1,2,3,4,5,6,7,8];
-  const observed={vehicle:'wheels',arenaId:'courtyard',seed:1000,weaponType:'tesla',weaponId:'1:starter',branches:{4:'scrap',6:'raid'}};
-  const proof={observed,startingVehicle:'wheels',arenaId:'courtyard',seed:1000,branches:{4:'scrap',6:'raid'},mode:'run',outcome:'won',baseHp:3,bossDefeated:true,bossDamage:32,keyboard:true,
+  const clearedWaves=Array.from({length:15},(_,i)=>i+1);
+  const observed={vehicle:'wheels',arenaId:'courtyard',seed:1000,weaponType:'tesla',weaponId:'1:starter',branches:{5:'mini',10:'timer'}};
+  const proof={observed,startingVehicle:'wheels',arenaId:'courtyard',seed:1000,branches:{5:'mini',10:'timer'},mode:'run',outcome:'won',baseHp:3,bossDefeated:true,bossDamage:32,keyboard:true,
     forcedChanges:0,startingWeapon:'tesla',deaths:0,clearedWaves,
     finale:{weaponType:'tesla',weaponId:'1:starter',seconds:31.2},
     waves:clearedWaves.map(wave=>({wave,weapon:'tesla',weaponId:'1:starter',samples:10,empty:wave<=2?4:0,multiple:2}))};
   assert.ok(passed(proof));
-  assert.deepEqual(summarize([proof]),{campaigns:1,victories:1,deathless:1,emptyFirstTwoPercent:40,emptyPercent:10,multiplePercent:20});
-  for(const delta of [{vehicle:'tracks'},{seed:1},{arenaId:'fork'},{weaponId:'other'},{weaponType:'cannon'},{branches:{4:'tesla',6:'raid'}}]) {
+  assert.deepEqual(summarize([proof]),{campaigns:1,victories:1,deathless:1,emptyFirstTwoPercent:40,emptyPercent:5.3,multiplePercent:20});
+  for(const delta of [{vehicle:'tracks'},{seed:1},{arenaId:'fork'},{weaponId:'other'},{weaponType:'cannon'},{branches:{5:'timer',10:'timer'}}]) {
     assert.equal(passed({...proof,observed:{...observed,...delta}}),false);
   }
   for(const delta of [{bossDamage:0},{bossDefeated:false},{baseHp:0},{outcome:'lost'},{keyboard:false},
     {finale:null},{finale:{...proof.finale,weaponId:'trophy'}},{finale:{...proof.finale,seconds:0}},
-    {clearedWaves:clearedWaves.slice(0,7)},{waves:proof.waves.map(w=>w.wave===8?{...w,weaponId:'trophy'}:w)}]) {
+    {clearedWaves:clearedWaves.slice(0,14)},{waves:proof.waves.map(w=>w.wave===15?{...w,weaponId:'trophy'}:w)}]) {
     assert.equal(passed({...proof,...delta}),false);
   }
 });

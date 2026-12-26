@@ -96,7 +96,7 @@ test('an off-bridge sprint or boss charge stops on the same bank as the movement
   assert.equal(unit.sprint, null);
   assert.ok(unit.y > y && unit.y <= arena.bridge.y - unit.r + 1e-6);
 
-  run.wave = 8;
+  run.wave = 15;
   const boss = enemy({
     id: 'boss', type: 'boss', x, y, r: ENEMIES.boss.r, hp: ENEMIES.boss.maxHp,
     maxHp: ENEMIES.boss.maxHp, bodyAngle: Math.PI / 2, bossPhase: 'warning', phaseTime: .3,
@@ -173,12 +173,24 @@ test('timed driving favors the dry bypass on wheels and the floodplain cut on tr
   assert.ok(wheelTimes[2] + .5 < trackTimes[2], `flanks wheels / tracks: ${wheelTimes[2]} / ${trackTimes[2]} s`);
 });
 
-test('mill crossing reuses the eight wave plans and their late reinforcement timings', () => {
+test('Mill Crossing keeps all 15 schedules, leading with west on the west/north pair', () => {
   assert.ok(ARENAS['mill-crossing']);
-  for (const seed of [1, 696, 12345]) for (let wave = 1; wave <= 8; wave++) {
+  for (const seed of [1, 2, 9, 30, 696, 12345]) for (let wave = 1; wave <= 15; wave++) {
     const previous = createRun({ id: 1, seed, arenaId: 'fork' });
     const crossing = createRun({ id: 1, seed, arenaId: 'mill-crossing' });
     previous.wave = crossing.wave = wave;
-    assert.deepEqual(planWave(crossing), planWave(previous), `seed ${seed}, wave ${wave}`);
+    const a=planWave(previous),b=planWave(crossing);
+    const pair=planWave({...previous,wave:3}).groups.map(g=>g.lane);
+    if(!pair.includes('east') && wave===2){
+      assert.match(a.warning,/Основной отряд — север/);
+      assert.match(b.warning,/Основной отряд — запад/);
+      a.warning=b.warning;
+    }
+    if(!pair.includes('east') && wave===3){
+      assert.deepEqual(pair,['north','west']);
+      assert.deepEqual(b.groups.map(g=>g.lane),['west','north']);
+      for(const row of [...a.groups,...a.queue])row.lane=row.lane==='west'?'north':'west';
+    }
+    assert.deepEqual(b,a,`seed ${seed}, wave ${wave}`);
   }
 });

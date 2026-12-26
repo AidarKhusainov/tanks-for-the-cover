@@ -67,7 +67,7 @@ test('second and sixth waves expose future paths before carrier death and defeat
  assert.doesNotMatch(s.run.result.breach.description,/восточн|западн|северн/,'no invented direction when the source has no entrance');
 });
 test('a passive first-wave defeat identifies the actual attacking gate on both maps',()=>{
- for(const arenaId of ['fork','courtyard'])for(const [seed,lane,label] of [[1,'north',/северн/],[1000,'north',/северн/]]){
+ for(const arenaId of ['fork','courtyard'])for(const [seed,lane,label] of [[1,'west',/западн/],[1000,'west',/западн/]]){
   const s=create({arenaId,seed});
   assert.ok(s.action('start-wave').ok);
   for(let i=0;i<600&&!s.run.result;i++)s.step(.1);

@@ -40,7 +40,7 @@ function createGuide(storage){
     if(run.mode!=='run'||!enabled||screen||run.paused)return null;
     if(run.phase==='battle'){
       if(run.wave===1)complete('move','aim','defend');
-      if(run.wave===8)complete('boss');
+      if(run.wave===15)complete('boss');
       return null;
     }
     if(!['deployment','prep'].includes(run.phase))return null;
@@ -57,11 +57,11 @@ function createGuide(storage){
       if(dummy)
         return lesson('aim',dummy.id,'aim','Сбейте мишень','Щёлкните по красной мишени.');
       if(!seen.has('defend'))
-        return lesson('defend','base','shield','Защитите штаб','Удержите штаб 8 волн.');
+        return lesson('defend','base','shield','Защитите штаб','Удержите штаб 15 волн.');
       return null;
     }
     if(run.wave===4&&run.upgradeChosen)complete('upgrade');
-    if(run.wave===8&&!seen.has('boss')){
+    if(run.wave===15&&!seen.has('boss')){
       const lane=view.attack.groups.find(g=>g.id==='boss').lane;
       return lesson('boss','gate:'+lane,'flag','Сверхтяж · '+directionLabel(lane),'Сначала шесть танков с двух сторон. Красная полоса — таран до 90 HP. Каждое минное поле остановит босса один раз. Перехват танком стоит до 55 HP. Бейте в корму или разбейте пластину. Зелёное кольцо — двойной урон.');
     }

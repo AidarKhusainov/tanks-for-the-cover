@@ -33,10 +33,10 @@ function killEnemy(run, enemy, source, geometry, emit) {
   const spec = ENEMIES[enemy.type], inGate = geometry.inGate(enemy.x, enemy.y);
   let wreck = null;
   if (spec.wreckHp && !inGate) {
-    wreck = { id: `${enemy.id}:wreck`, kind: 'wreck', type: enemy.type, x: enemy.x, y: enemy.y, r: enemy.r, hp: spec.wreckHp, maxHp: spec.wreckHp, expiresAfterWave: run.wave + spec.wreckWaves };
+    wreck = { id: `${enemy.id}:wreck`, kind: 'wreck', type: enemy.type, x: enemy.x, y: enemy.y, r: enemy.r, hp: spec.wreckHp, maxHp: spec.wreckHp, createdWave:run.wave, expiresAfterWave: run.wave + spec.wreckWaves };
     run.world.wrecks.push(wreck);
   }
-  if (enemy.type === 'boss') run.world.bossDefeated = true;
+  if (enemy.type === 'boss') {run.world.bossDefeated = true;run.world.bossMines=[];}
   emit('enemy-killed', { enemyId: enemy.id, enemyType: enemy.type, carrier: enemy.carrier, weaponType: enemy.weaponType, x: enemy.x, y: enemy.y, inGate, wreck: wreck && { ...wreck }, source: { ...source } });
 }
 
@@ -65,6 +65,17 @@ function bossDamage(boss,damage,source,time,emit) {
   return damage-absorbed;
 }
 
+function deployBossMines(world,boss,run,geometry,emit) {
+  boss.minesDropped=true;
+  world.bossMines=[];
+  for(const [dx,dy] of [[0,-3],[3,0],[0,3],[-3,0]]){
+    const x=boss.x+dx,y=boss.y+dy,marker={x,y,r:.25};
+    if(!geometry.positionFree(run,marker,x,y)||world.mines.some(m=>distance(marker,m)<=m.r+marker.r))continue;
+    world.bossMines.push({x,y,r:1,armAt:world.time+2,owner:boss.id});
+  }
+  emit('boss-mines',{enemyId:boss.id,seconds:2,positions:world.bossMines.map(({x,y})=>({x,y}))});
+}
+
 function applyDamage(run, target, damage, source, geometry, emit) {
   if (run.phase !== 'battle' && (run.phase !== 'deployment' || (target.kind !== 'target' && !(run.mode === 'training' && target.kind === 'enemy')))) return 0;
   if (!active(target) || !(damage > 0) || target.kind === 'wall' || target.kind === 'mine' || target.side === source.side) return 0;
@@ -75,6 +86,8 @@ function applyDamage(run, target, damage, source, geometry, emit) {
   if (target.type === 'boss' && Math.abs(target.hp-damage)<EPS) damage=target.hp;
   const amount = Math.min(target.hp, damage);
   target.hp = Math.max(0, target.hp - damage);
+  if(target.type==='boss'&&!target.minesDropped&&target.hp>0&&target.hp<=900&&target.hp+amount>900)
+    deployBossMines(run.world,target,run,geometry,emit);
   const targetKind = target.kind === 'barricade' ? 'point' : target.kind;
   emit('weapon-hit', { ...source, targetId: target.id, targetKind, damage: amount, x: target.x, y: target.y });
   if (source.weaponType !== 'mine') run.world.effects.push({ kind: 'hit', x: target.x, y: target.y, side: source.side, ttl: .16 });

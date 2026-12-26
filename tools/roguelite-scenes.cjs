@@ -3,9 +3,9 @@ const fs=require('node:fs');
 const path=require('node:path');
 const {createHeadlessSession,diagnosticSession,enemyFixture,fullyOpenProfile}=require('../tests/roguelite-fixtures.cjs');
 const {createRun}=require('../experiments/tank-roguelite/src/domain/run/state.js');
-const {planWave,scoutChoices,upgradeOrder}=require('../experiments/tank-roguelite/src/domain/run/waves.js');
+const {planWave}=require('../experiments/tank-roguelite/src/domain/run/waves.js');
 const {createWeapon}=require('../experiments/tank-roguelite/src/domain/run/equipment.js');
-const {offerUpgrades}=require('../experiments/tank-roguelite/src/domain/run/upgrades.js');
+const {ARENAS}=require('../experiments/tank-roguelite/src/content/arenas.js');
 const {canStart}=require('../experiments/tank-roguelite/src/domain/run/workshop.js');
 const {createProfileStore}=require('../experiments/tank-roguelite/src/adapters/profile-store.js');
 const {weaponStats,canReachTarget}=require('../experiments/tank-roguelite/src/domain/battle/weapons.js');
@@ -38,14 +38,13 @@ function interceptionPost(session,gate,swapForFinale) {
 
 function planMatrix() {
   const matrix=[];
-  for(const arenaId of ['fork','courtyard']) for(const fourth of ['scrap','tesla']) for(const sixth of ['raid','carrier']) {
+  for(const arenaId of Object.keys(ARENAS)) for(const seed of [1,2,9,30]) {
     function plans() {
-      const run=createRun({id:'matrix',arenaId,seed:1,vehicle:'tracks',weaponType:'cannon'});
-      run.choices={4:fourth,6:sixth};
-      return Array.from({length:8},(_,i)=>{run.wave=i+1;return planWave(run);});
+      const run=createRun({id:'matrix',arenaId,seed,vehicle:'tracks',weaponType:'cannon'});
+      return Array.from({length:15},(_,i)=>{run.wave=i+1;return planWave(run);});
     }
     const waves=plans(),ids=waves.flatMap(w=>w.queue.map(e=>e.id));
-    matrix.push({arenaId,branches:{4:fourth,6:sixth},waves,reproduced:JSON.stringify(waves)===JSON.stringify(plans()),uniqueIds:new Set(ids).size===ids.length,bossCount:waves.flatMap(w=>w.queue).filter(e=>e.type==='boss').length});
+    matrix.push({arenaId,seed,branches:waves[0].branches,waves,reproduced:JSON.stringify(waves)===JSON.stringify(plans()),uniqueIds:new Set(ids).size===ids.length,bossCount:waves.flatMap(w=>w.queue).filter(e=>e.type==='boss').length});
   }
   return matrix;
 }
@@ -189,17 +188,16 @@ function createPolicy(session,{intercept=true,circleBehind=false}={}) {
       return distance(player,goal)<5.5&&geometry.visible(run,player,goal)?{aimX:gate.x,aimY:gate.y}: {...movement(goal),aimX:gate.x,aimY:gate.y};
     },
     moveToward:movement,
-    prepare(branches={4:'tesla',6:'carrier'}) {
-      const actions=[];prepare(session,branches,actions);return actions;
+    prepare() {
+      const actions=[];prepare(session,actions);return actions;
     }
   };
 }
 
-function prepare(session,branches,actions,finalMines=false) {
+function prepare(session,actions,finalMines=false) {
   let run=session.run;
   const act=(type,payload)=>{const response=session.action(type,payload);if(response.ok)actions.push({wave:run.wave,type,...payload,cost:response.cost??0});return response;};
   if(run.phase==='prep') {
-    if([4,6].includes(run.wave))act('scout',{id:branches[run.wave]});
     if(run.upgradeOffers.length&&!run.upgradeChosen) {
       const priorities=['range','opening-shot','turret','acceleration','retarget','barricade'];
       const card=priorities.map(id=>run.upgradeOffers.find(c=>c.id===id)).find(Boolean);
@@ -212,13 +210,13 @@ function prepare(session,branches,actions,finalMines=false) {
     // Keep the original gun on the player's tank for every wave. Use trophies
     // on the map, so a good result cannot depend on a late loadout change.
     // Recover a remote turret for the last defence if HQ is still unarmed.
-    if(run.wave===8 && !run.world.base.weaponId && !reserve().length){
+    if(run.wave===15 && !run.world.base.weaponId && !reserve().length){
       const remote=run.world.emplacements.find(e=>e.kind==='point' && distance(e,run.world.base)>8);
       if(remote)act('workshop',{command:{type:'dismantle',pointId:remote.id}});
       run=session.run;
     }
     const tesla=reserve().find(w=>w.type==='tesla');
-    if(tesla&&run.world.base.weaponId) act('workshop',{command:{type:'swap',weaponId:tesla.id,target:{kind:'base'}}});
+    if(tesla&&run.weapons[run.world.base.weaponId]?.type!=='tesla') act('workshop',{command:{type:'swap',weaponId:tesla.id,target:{kind:'base'}}});
     run=session.run;
     for(const gun of reserve()) {
       const bodies=run.world.wrecks.filter(w=>w.type==='heavy'&&w.hp>0).sort((a,b)=>distance(a,run.world.base)-distance(b,run.world.base));
@@ -230,12 +228,13 @@ function prepare(session,branches,actions,finalMines=false) {
       if(!installed&&!session.run.world.base.weaponId) act('workshop',{command:{type:'swap',weaponId:gun.id,target:{kind:'base'}}});
       run=session.run;
     }
+    if(run.wave>=4&&!run.world.base.fortified)act('workshop',{command:{type:'fortify',pointId:'base'}});
     for(const body of [...run.world.wrecks]) {
-      if(body.type==='medium'&&run.wave>=4) {
+      if(body.type==='medium'&&run.wave>=4&&session.run.scrap>=3+Math.ceil(session.run.repairAvailable/5)&&session.run.world.mines.length<5) {
         const north=body.y<run.world.base.y&&Math.abs(body.x-run.world.base.x)<1.5;
         // Leave the road open to close in with the short flame cone.
         const needsAccess=run.weapons[run.world.player.weaponId].type==='flame';
-        const kind=north&&!needsAccess&&!(finalMines&&run.wave===8)?'barricade':'mine';
+        const kind=north&&!needsAccess&&!(finalMines&&run.wave===15)?'barricade':'mine';
         const command={type:'build',kind,wreckId:body.id};
         // Keep the sections along the northern approach for this interception plan.
         if(kind==='barricade')command.orientation=90;
@@ -267,7 +266,7 @@ function keyboardInput(session,input) {
   return {...input,...(next||{x:0,y:0})};
 }
 
-// Use the spawn event, not the scheduled gate time or the beginning of wave 8.
+// Use the spawn event, not the scheduled gate time or the beginning of wave 15.
 // The last step of a lost or unfinished battle also counts as active play.
 function finaleMetrics(run,events) {
   const index=events.findIndex(e=>e.type==='enemy-spawned'&&e.enemyType==='boss');
@@ -284,12 +283,13 @@ function finaleMetrics(run,events) {
     tankContacts:rams.filter(e=>e.targetKind==='player').length,
     hqContacts:rams.filter(e=>e.targetKind==='base').length,
     brokenPlates:battle.filter(e=>e.type==='boss-plate-broken'&&e.enemyId===enemyId).map(e=>e.plate),
-    escortSpawned:events.filter(e=>e.wave===8).filter(e=>e.type==='enemy-spawned'&&e.enemyId!==enemyId&&e.enemyType!=='sapper').length,
-    escortKilled:events.filter(e=>e.wave===8).filter(e=>e.type==='enemy-killed'&&e.enemyId!==enemyId&&e.enemyType!=='sapper').length
+    escortSpawned:events.filter(e=>e.wave===15).filter(e=>e.type==='enemy-spawned'&&e.enemyId!==enemyId&&e.enemyType!=='sapper').length,
+    escortKilled:events.filter(e=>e.wave===15).filter(e=>e.type==='enemy-killed'&&e.enemyId!==enemyId&&e.enemyType!=='sapper').length
   };
 }
 
-function runCampaign({keyboard=false,swapForFinale=false,finalMines=false,arenaId='fork',seed=1,branches={4:'tesla',6:'carrier'},vehicle='tracks',weaponType='cannon',profile,maxBattleTime=600,maxWaveBattleTime=120,maxWallMilliseconds=45000,stopBeforeWave=9,onProgress}={}) {
+function runCampaign({keyboard=false,swapForFinale=false,finalMines=false,arenaId='fork',seed=1,vehicle='tracks',weaponType='cannon',profile,maxBattleTime=1200,maxWaveBattleTime=240,maxWallMilliseconds=600000,stopBeforeWave=16,onProgress}={}) {
+  const branches=planWave({id:1,seed,arenaId,wave:1}).branches;
   const started=Date.now(),store=createProfileStore(null);
   if(profile)store.save(JSON.parse(JSON.stringify(profile)));
   const session=createHeadlessSession({arenaId,seed,store}),actions=[];
@@ -310,9 +310,9 @@ function runCampaign({keyboard=false,swapForFinale=false,finalMines=false,arenaI
     let run=session.run;
     if(run.phase==='deployment'||run.phase==='prep') {
       if(run.wave>=stopBeforeWave) break;
-      prepare(session,branches,actions,finalMines);
+      prepare(session,actions,finalMines);
       run=session.run;
-      if(swapForFinale&&run.wave===8) {
+      if(swapForFinale&&run.wave===15) {
         // Optional matched control. Only this final workshop action differs.
         // A second gun of the same type still has its own ID and upgrades.
         const trophies=Object.values(run.weapons).filter(w=>w.source);
@@ -331,7 +331,7 @@ function runCampaign({keyboard=false,swapForFinale=false,finalMines=false,arenaI
       }
       // The boss now arrives along a side street. Use its actual gate
       // for the original interception post five tiles out from HQ.
-      if(run.wave===8){
+      if(run.wave===15){
         const boss=plan.queue.find(e=>e.type==='boss');
         const gate=session.simulation.geometry.spawn(boss.lane);
         const post=interceptionPost(session,gate,swapForFinale);
@@ -396,14 +396,14 @@ function preparationScene(name,arenaId) {
     issue('undo');issue('undo');issue('undo');
     return {name,arenaId,seed:1,mode:run.mode,initialState,commands,finalState:clone(run),checks:{overflowAfterDismantle,undoRestored:JSON.stringify(initialState)===JSON.stringify(run)},profileUnchanged:profileBefore===JSON.stringify(session.profile)};
   }
-  run.upgradeChosen=false;run.upgradeOffers=[];offerUpgrades(run,upgradeOrder(run),session.simulation.geometry);
-  const initialState=clone(run),offers=JSON.stringify(run.upgradeOffers);
-  for(const choice of ['raid','carrier']) {
-    issue('scout',{id:choice});
-    const plan=planWave(run);
-    variants.push({choice,queue:plan.queue,groups:plan.groups,paths:session.simulation.geometry.previewPaths(run,plan),offers:clone(run.upgradeOffers)});
+  Object.assign(run,{wave:9,seed:14,upgradeChosen:true,upgradeOffers:[]});
+  const initialState=clone(run);
+  for(const seed of [14,6]) {
+    const plan=planWave({...run,seed});
+    variants.push({seed,queue:plan.queue,groups:plan.groups,paths:session.simulation.geometry.previewPaths(run,plan)});
   }
-  return {name,arenaId,seed:1,mode:run.mode,initialState,choices:scoutChoices(run),commands,variants,finalState:clone(run),checks:{sameUpgradeOffers:variants.every(v=>JSON.stringify(v.offers)===offers)},profileUnchanged:profileBefore===JSON.stringify(session.profile)};
+  const lanes=variants.map(v=>v.queue.find(e=>e.carrier)?.lane);
+  return {name,arenaId,seed:run.seed,mode:run.mode,initialState,commands,variants,finalState:clone(run),checks:{oppositeGates:lanes[0]==='east'&&lanes[1]==='west',unchanged:JSON.stringify(run)===JSON.stringify(initialState)},profileUnchanged:profileBefore===JSON.stringify(session.profile)};
 }
 
 function runDiagnostic(name,{arenaId='fork',weaponType='cannon'}={}) {
@@ -428,11 +428,11 @@ function runDiagnostic(name,{arenaId='fork',weaponType='cannon'}={}) {
     run.phase='battle';run.world.enemies=[enemyFixture({id:'diagnostic:point-target',carrier:false,type:'medium',weaponType:'cannon',x:west.x+.5,y:west.y-2.5,hp:65,maxHp:65})];
     for(let i=0;i<50&&!run.result;i++){session.step(STEP,{});events.push(...session.drainEvents());}
   } else if(name==='boss') {
-    run.wave=8;run.phase='prep';run.scrap=4;
-    run.world.wrecks=[4.8,7.2].map((y,i)=>({id:`diagnostic:barrier:${i}`,kind:'wreck',type:'medium',x:north.x,y,r:.45,hp:45,maxHp:45,expiresAfterWave:9}));
+    run.wave=15;run.phase='prep';run.scrap=4;
+    run.world.wrecks=[4.8,7.2].map((y,i)=>({id:`diagnostic:barrier:${i}`,kind:'wreck',type:'medium',x:north.x,y,r:.45,hp:45,maxHp:45,expiresAfterWave:15}));
     for(const body of [...run.world.wrecks])session.action('workshop',{command:{type:'build',kind:'barricade',wreckId:body.id}});
-    const playerStart={x:north.x+2,y:3};
-    Object.assign(run.world.player,{...playerStart,angle:-Math.PI*3/4});
+    const playerStart={x:north.x-2,y:2};
+    Object.assign(run.world.player,{...playerStart,angle:Math.atan2(north.y-playerStart.y,north.x-playerStart.x)});
     run.phase='battle';run.world.queue=[{at:.1,lane:'north',type:'boss',weaponType:'cannon',carrier:false,id:'diagnostic:boss'}];
     setup.barricades=run.world.emplacements.length;setup.barricadeHp=run.world.emplacements[0]?.hp;setup.bossHp=require('../experiments/tank-roguelite/src/content/vehicles.js').ENEMIES.boss.maxHp;setup.playerStart=playerStart;
     const policy=createPolicy(session);
@@ -466,9 +466,12 @@ function main(args) {
     return;
   }
   const matrix=planMatrix(),normalRuns=[],loadoutStarts=[];
-  for(const entry of matrix) {
-    const result=runCampaign({arenaId:entry.arenaId,branches:entry.branches});normalRuns.push(result);
-    process.stdout.write(JSON.stringify({type:'full-campaign',arenaId:entry.arenaId,branches:entry.branches,outcome:result.outcome,wave:result.wave,battleTime:result.battleTime,reason:result.reason})+'\n');
+  // Each arena must be winnable on the introductory seed. Verify all four
+  // routes separately, without assuming one bot wins every layout.
+  const badPlans=matrix.filter(p=>!p.reproduced||!p.uniqueIds||p.bossCount!==1||p.waves.length!==15);
+  for(const entry of matrix.filter(p=>p.seed===1)) {
+    const result=runCampaign({arenaId:entry.arenaId,seed:entry.seed,keyboard:true});normalRuns.push(result);
+    process.stdout.write(JSON.stringify({type:'full-campaign',arenaId:entry.arenaId,seed:entry.seed,branches:result.branches,outcome:result.outcome,wave:result.wave,battleTime:result.battleTime,reason:result.reason})+'\n');
   }
   for(const arenaId of ['fork','courtyard'])for(const vehicle of ['tracks','wheels'])for(const weaponType of ['cannon','flame','tesla']) {
     const result=runCampaign({arenaId,vehicle,weaponType,profile:fullyOpenProfile(),stopBeforeWave:3,maxBattleTime:120,maxWallMilliseconds:15000});
@@ -480,11 +483,11 @@ function main(args) {
   const diagnostics=['carrier-gate','destroyed-chassis','first-point'].map(name=>runDiagnostic(name)).concat(['cannon','flame','tesla'].map(weaponType=>runDiagnostic('boss',{weaponType})));
   const preparationScenes=['difficult-preparation','second-scout'].map(name=>runDiagnostic(name));
   for(const scene of preparationScenes)saveReport(path.join(directory,`${scene.name}.json`),scene);
-  const report={generatedAt:new Date().toISOString(),policy:'session-input-v5',reproduce:'node tools/roguelite-scenes.cjs',limits:{maxCampaignBattleTime:600,maxWaveBattleTime:120,maxCampaignWallMilliseconds:45000,maxLoadoutBattleTime:120,maxLoadoutWallMilliseconds:15000},normalRuns,loadoutStarts,openings,planMatrix:matrix,diagnostics,preparationScenes};
+  const report={generatedAt:new Date().toISOString(),policy:'session-input-v6',reproduce:'node tools/roguelite-scenes.cjs',limits:{maxCampaignBattleTime:1200,maxWaveBattleTime:240,maxCampaignWallMilliseconds:600000,maxLoadoutBattleTime:120,maxLoadoutWallMilliseconds:15000},normalRuns,loadoutStarts,openings,planMatrix:matrix,diagnostics,preparationScenes};
   const output=path.resolve(options.out||path.join(directory,'headless-matrix-report.json'));
   saveReport(output,report);
-  const failures=[...openings.filter(r=>!r.passed),...normalRuns.filter(r=>r.outcome!=='won'),...loadoutStarts.filter(r=>r.outcome!=='checkpoint'||r.wave<3||r.trophyCount<1),...diagnostics.filter(d=>!diagnosticPassed(d)),...preparationScenes.filter(d=>!diagnosticPassed(d))];
-  process.stdout.write(JSON.stringify({report:output,campaigns:normalRuns.length,loadoutStarts:loadoutStarts.length,deathlessOpenings:openings.length,diagnostics:diagnostics.length,preparationScenes:preparationScenes.length,failures:failures.map(r=>({arenaId:r.arenaId,branches:r.branches,lane:r.lane,deaths:r.deaths,vehicle:r.startingVehicle||r.vehicle,weaponType:r.startingWeapon||r.weaponType,name:r.name,outcome:r.outcome,wave:r.wave,reason:r.reason}))},null,2)+'\n');
+  const failures=[...badPlans,...openings.filter(r=>!r.passed),...normalRuns.filter(r=>r.outcome!=='won'),...loadoutStarts.filter(r=>r.outcome!=='checkpoint'||r.wave<3||r.trophyCount<1),...diagnostics.filter(d=>!diagnosticPassed(d)),...preparationScenes.filter(d=>!diagnosticPassed(d))];
+  process.stdout.write(JSON.stringify({report:output,campaigns:normalRuns.length,loadoutStarts:loadoutStarts.length,deathlessOpenings:openings.length,diagnostics:diagnostics.length,preparationScenes:preparationScenes.length,failures:failures.map(r=>({arenaId:r.arenaId,seed:r.seed,branches:r.branches,lane:r.lane,deaths:r.deaths,vehicle:r.startingVehicle||r.vehicle,weaponType:r.startingWeapon||r.weaponType,name:r.name,outcome:r.outcome,wave:r.wave,reason:r.reason}))},null,2)+'\n');
   if(failures.length)process.exitCode=1;
 }
 module.exports={interceptionPost,planMatrix,runCampaign,runDiagnostic,createPolicy,keyboardInput,finaleMetrics};

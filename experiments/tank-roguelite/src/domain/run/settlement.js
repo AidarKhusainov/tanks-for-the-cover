@@ -5,7 +5,7 @@ function handleEconomyEvent(run,event) {
     const key=`${run.id}:${event.wave??run.wave}:${event.enemyId}:economy`;
     if(run.processedDeaths.includes(key)) return {ok:false,events:[],reason:'already-processed'};
     run.processedDeaths.push(key);
-    if(event.enemyType==='light') {
+    if(event.enemyType==='light'&&!run.world.duration) {
       run.scrap+=ECONOMY.lightKill;
       return {ok:true,events:[{type:'scrap-earned',amount:ECONOMY.lightKill,reason:'light-kill'}]};
     }
@@ -24,6 +24,12 @@ function settleWave(run,outcome) {
   if(outcome==='cleared' && (run.world.queue.length || run.world.enemies.some(e=>e.alive && e.hp>0) || run.world.projectiles.length)) return {ok:false,events:[],reason:'battle-incomplete'};
   run.settledWaves.push(key);
   run.world.wrecks=run.world.wrecks.filter(w=>w.hp>0 && w.expiresAfterWave>run.wave);
+  if(run.world.duration) {
+    const fresh=run.world.wrecks.filter(w=>w.type==='medium'&&w.createdWave===run.wave);
+    // Reverse before stable sorting so later wrecks win ties.
+    const excess=new Set(fresh.reverse().sort((a,b)=>b.hp-a.hp).slice(3));
+    run.world.wrecks=run.world.wrecks.filter(w=>!excess.has(w));
+  }
   const recovered=[];
   for(const id of run.pendingWeapons) {
     const weapon=run.weapons[id];
@@ -33,8 +39,9 @@ function settleWave(run,outcome) {
   run.world.emplacements=run.world.emplacements.filter(p=>p.hp>0);
   const repair=Math.min(Math.max(0,run.world.base.maxHp-run.world.base.hp-run.repairAvailable),Math.floor(run.waveDamage*2/3));
   run.repairAvailable+=repair;
-  run.scrap+=ECONOMY.wave;
+  const payout=run.world.duration?6:ECONOMY.wave;
+  run.scrap+=payout;run.world.duration=0;run.world.refill=null;
   if(run.world.player.alive) run.world.player.hp=run.world.player.maxHp;
-  return {ok:true,events:[{type:'wave-settled',wave:run.wave,scrap:ECONOMY.wave,repair,recovered},{type:'wave-cleared',wave:run.wave}]};
+  return {ok:true,events:[{type:'wave-settled',wave:run.wave,scrap:payout,repair,recovered},{type:'wave-cleared',wave:run.wave}]};
 }
 module.exports={handleEconomyEvent,settleWave};

@@ -7,6 +7,7 @@ const { createHeadlessSession } = require('../tests/roguelite-fixtures.cjs');
 const { build } = require('../experiments/tank-roguelite/build.cjs');
 const { createWeapon } = require('../experiments/tank-roguelite/src/domain/run/equipment.js');
 const { planWave } = require('../experiments/tank-roguelite/src/domain/run/waves.js');
+const { ECONOMY } = require('../experiments/tank-roguelite/src/content/economy.js');
 const { BATTLE, ENEMIES } = require('../experiments/tank-roguelite/src/content/vehicles.js');
 const { weaponStats } = require('../experiments/tank-roguelite/src/domain/battle/weapons.js');
 const { createPolicy, finaleMetrics } = require('./roguelite-scenes.cjs');
@@ -16,7 +17,7 @@ const BOSS_STEP = 1 / 60;
 const SEED = 1;
 const ARENAS = ['fork', 'courtyard'];
 const CHASSIS = ['tracks', 'wheels'];
-const BRANCHES = { 4: 'tesla', 6: 'carrier' };
+const BRANCHES = planWave({id:1,wave:1,seed:SEED}).branches;
 const OUTPUT = path.resolve(__dirname, '../experiments/tank-roguelite/verification/calibration-finale.json');
 const BUILD = path.resolve(__dirname, '../experiments/tank-roguelite/tanks-roguelite.html');
 const round = value => Math.round(value * 100) / 100;
@@ -41,7 +42,7 @@ function buildDefense(session, position, kind, index, weaponId) {
   const body = {
     id: `${run.id}:calibration-foundation:${index}`, kind: 'wreck',
     type: kind === 'point' ? 'heavy' : 'medium', ...position,
-    r: .45, hp: 45, maxHp: 45, expiresAfterWave: 9
+    r: .45, hp: 45, maxHp: 45, expiresAfterWave: run.wave
   };
   run.world.wrecks.push(body);
   return act(session, 'workshop', { command: { type: 'build', wreckId: body.id, kind, weaponId } });
@@ -112,19 +113,19 @@ function stageForWave(session, policy) {
   }
 }
 
-function playWaves(session, { lateCheckpoint, tactic = 'engage' } = {}) {
+function playWaves(session, { lateCheckpoint, tactic = 'engage', stopAfterWave = 15 } = {}) {
   const policy = createPolicy(session);
   const events = [];
   const waves = [];
   const run = session.run;
-  const deadline = Date.now() + 45000;
+  const deadline = Date.now() + 600000;
   let reason = null;
   let retreatSeconds = null;
-  while (!run.result && !reason) {
+  while (!run.result && !reason && run.wave <= stopAfterWave) {
     if (Date.now() >= deadline) { reason = 'wall-time-limit'; break; }
     if (run.phase === 'prep' || run.phase === 'deployment') {
       const wave = { wave: run.wave, start: run.time, hqBeforePreparation: run.world.base.hp };
-      policy.prepare(BRANCHES);
+      policy.prepare();
       if (!(lateCheckpoint && run.wave === 5)) stageForWave(session, policy);
       const response = session.action('start-wave');
       if (!response.ok) { reason = response.reason; break; }
@@ -158,7 +159,7 @@ function playWaves(session, { lateCheckpoint, tactic = 'engage' } = {}) {
       wave.battleSeconds = round(run.time - wave.start);
       wave.finalHqHp = round(run.world.base.hp);
     }
-    if (run.time - wave.start > 120 || run.time > 600) reason = 'battle-time-limit';
+    if (run.time - wave.start > 240 || run.time > 1200) reason = 'battle-time-limit';
   }
   if (waves.length && !('battleSeconds' in waves.at(-1))) {
     waves.at(-1).battleSeconds = round(run.time - waves.at(-1).start);
@@ -167,7 +168,7 @@ function playWaves(session, { lateCheckpoint, tactic = 'engage' } = {}) {
   return { reason, waves, events, retreatSeconds };
 }
 
-function lateCampaign({ vehicle, hqHp, tactic }) {
+function lateCampaign({ vehicle, hqHp, tactic, stopAfterWave }) {
   const arenaId = 'fork';
   const session = createDiagnostic(arenaId, vehicle, 'cannon');
   const { run } = session;
@@ -181,12 +182,15 @@ function lateCampaign({ vehicle, hqHp, tactic }) {
   act(session, 'workshop', { command: { type: 'swap', weaponId: hqGun.id, target: { kind: 'base' } } });
   const point = { x: run.world.base.x + .8, y: 4.8 };
   buildDefense(session, point, 'point', 1, pointGun.id);
-  // Use the same off-axis start relative to the east gate for every variant.
-  const gate = session.simulation.geometry.spawn('east');
-  const playerStart = { x: gate.x - 2.5, y: gate.y - 1, angle: 0 };
+  // The second group on wave five comes from the west on key 1.
+  const flank = planWave(run).groups[1].lane;
+  if (flank !== 'west') throw new Error('Wave five requires a western follow-up group');
+  const gate = session.simulation.geometry.spawn(flank);
+  // Keep the same checkpoint for every tactic on a given chassis.
+  const playerStart = { x: gate.x + 2.5, y: gate.y + (vehicle === 'wheels' ? 1 : -1), angle: Math.PI };
   placePlayer(session, playerStart);
   const playerHp = 18;
-  const { events, waves, reason, retreatSeconds } = playWaves(session, { lateCheckpoint: { playerHp }, tactic });
+  const { events, waves, reason, retreatSeconds } = playWaves(session, { lateCheckpoint: { playerHp }, tactic, stopAfterWave });
   const death = events.find(event => event.type === 'player-death');
   const returned = death && events.find(event => event.type === 'player-return' && event.sequence > death.sequence);
   const hitAfterReturn = returned && events.find(event => event.type === 'weapon-hit' && event.mountId === 'player' && event.targetKind === 'enemy' && event.sequence > returned.sequence);
@@ -241,9 +245,9 @@ function measureChargeMovement(trajectory, actor, previous, warning) {
 function bossScene({ arenaId, weaponType = 'cannon', vehicle = 'tracks', defense = 'barricade', tactic = 'engage-boss', hqHp = 170, lane = 'north', withEscort = false }) {
   const session = createDiagnostic(arenaId, vehicle, weaponType);
   const { run } = session;
-  run.wave = 8;
+  run.wave = 15;
   run.phase = 'prep';
-  run.scrap = 4;
+  run.scrap = 2 * (ECONOMY[defense] ?? 0);
   run.world.base.hp = hqHp;
   run.world.enemies = [];
   const plan = planWave(run);
@@ -254,7 +258,10 @@ function bossScene({ arenaId, weaponType = 'cannon', vehicle = 'tracks', defense
     ? [3.3,5.7].map(offset=>({x:road.x+(lane==='east'?-offset:offset),y:road.y}))
     : [{ x: north.x, y: 4.8 }, { x: north.x, y: 7.2 }];
   for (const [i, position] of defenses.entries()) buildDefense(session, position, defense, i);
-  const playerStart = tactic === 'hold-lane' || tactic === 'evade-lane' ? { x: north.x, y: run.world.base.y - 4.2 }
+  // Keep the observer behind HQ for an isolated, uninterrupted ram.
+  const playerStart = tactic === 'observe-route' && defense === 'none' && lane === 'north'
+    ? session.simulation.geometry.arena.playerStart
+    : tactic === 'hold-lane' || tactic === 'evade-lane' ? { x: north.x, y: run.world.base.y - 4.2 }
     : withEscort ? {x:run.world.base.x+4,y:road.y+2}
     : lane === 'north' ? { x: north.x - 2, y: 7 } : { x: 7, y: 7 };
   placePlayer(session, { ...playerStart, angle: -Math.PI * 3 / 4 });
@@ -373,9 +380,9 @@ function runFinaleCalibration() {
     artifactSha256,
     seed: SEED,
     branches: BRANCHES,
-    limits: { inputStepSeconds: STEP, bossTrajectorySampleSeconds: BOSS_STEP, maxCampaignSeconds: 600, maxWaveSeconds: 120, maxBossSeconds: 60 },
+    limits: { inputStepSeconds: STEP, bossTrajectorySampleSeconds: BOSS_STEP, maxCampaignSeconds: 1200, maxWaveSeconds: 240, maxBossSeconds: 60 },
     method: {
-      lateCampaign: 'Wave 5 starts 2.5 cells west and one cell north of the east gate centre with 18 player HP, Tesla at HQ (170 or 100 HP) and a northern flame point. Engage while backing away from a lethal medium, retreat and defend the niche for 2s, or hold without firing until death or 15s.',
+      lateCampaign: 'Wave 5 starts 2.5 cells east of the west gate centre, one cell north on tracks or south on wheels, with 18 player HP, Tesla at HQ (170 or 100 HP) and a northern flame point. Engage while backing away from a lethal medium, retreat and defend the niche for 2s, or hold without firing until death or 15s.',
       lateControls: 'Same start. Standard policy without backing away from a lethal medium, or immediate re-engagement upon reaching the niche.',
       speed: 'Full authored waves. Reduce only one enemy speed by 25% in the diagnostic process and restore it after the run. The browser build is unchanged.',
       boss: 'Full boss HP. Isolated duels use a rear attack, full campaigns use a lateral dodge. All duels use the same policy unless the named comparison changes one factor. Sample positions at every charge step including contact. The west gate tests routing.',
@@ -424,4 +431,4 @@ if (require.main === module) {
   if (!Object.values(report.checks).every(Boolean)) process.exitCode = 1;
 }
 
-module.exports = { runFinaleCalibration, bossScene };
+module.exports = { runFinaleCalibration, bossScene, lateCampaign };
