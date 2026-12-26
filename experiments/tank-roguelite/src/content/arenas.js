@@ -69,4 +69,33 @@ ARENAS['mill-crossing']={
  intercepts:[{x:28,y:16},{x:10,y:28},{x:40,y:28}],
  testRoutes:[[[28,16],[24,16],[24,28],[40,28]],[[28,16],[40,28]],[[10,28],[54,28]]]
 };
+// Three causeways, plus longer ways around the ends of the reflecting pools.
+// The centre is wide enough to skirt a hull but not both rows of wire.
+ARENAS['mirage-gardens']={
+ id:'mirage-gardens',name:'Сады Миража',summary:'Три прохода между прудами · 64 × 44',terrainSeed:241,
+ description:'Узкие аллеи собирают колонны между прудами. Ведите огонь через воду и меняйте путь лёгких танков баррикадами.',
+ width:64,height:44,
+ base:{x:32,y:32,w:2,h:2},playerStart:{x:32,y:39},target:{x:32,y:35.8},
+ niche:{x:29.6,y:36.5,w:4.8,h:4.5},
+ gates:{west:{x:1.5,y:5,w:2,h:4},east:{x:62.5,y:8,w:2,h:4},north:{x:32,y:1.5,w:4,h:2}},
+ water:[
+  {x:7,y:16,w:14,h:3},{x:24,y:16,w:6.5,h:3},{x:33.5,y:16,w:8,h:3},{x:44.5,y:16,w:12,h:3}
+ ],
+ rough:[{x:7,y:23,w:6,h:6},{x:51,y:23,w:6,h:6}],
+ walls:[
+  {x:12,y:3,w:6,h:4,style:'glasshouse'},{x:46,y:3,w:6,h:4,style:'glasshouse'},
+  {x:14,y:24,w:6,h:5,style:'glasshouse'},{x:44,y:24,w:6,h:5,style:'glasshouse'},
+  {x:23,y:34,w:4,h:3,style:'glasshouse'},{x:37,y:34,w:4,h:3,style:'glasshouse'},
+  {x:29,y:36.5,w:.6,h:5},{x:34.4,y:36.5,w:.6,h:5},{x:29,y:41,w:6,h:.5}
+ ],
+ roadCenterlines:[
+  [[0,5],[2,5],[22.5,15.5],[22.5,20],[30,30],[34,30],[43,20],[43,15.5],[62,8],[64,8]],
+  [[32,0],[32,32]],[[20.5,14.5],[45.5,14.5]],[[22.5,21],[43,21]],
+  [[5,6.5],[5,21],[22.5,21]],[[59,9.25],[59,21],[43,21]],
+  [[5,21],[5,30],[7,32],[57,32],[59,30],[59,21]]
+ ],
+ landmarks:[{x:22.5,y:17.5,label:'Западная аллея'},{x:32,y:17.5,label:'Центральная аллея'},
+  {x:43,y:17.5,label:'Восточная аллея'}],
+ intercepts:[{x:22.5,y:21},{x:32,y:21},{x:43,y:21}]
+};
 module.exports={ARENAS};

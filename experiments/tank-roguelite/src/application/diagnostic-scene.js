@@ -17,6 +17,9 @@ const DIAGNOSTIC_SCENES=Object.values(ARENAS).flatMap(arena=>[
 DIAGNOSTIC_SCENES.push({
  id:'mill-crossing-bridge',arenaId:'mill-crossing',kind:'bridge',seed:1,title:'Мельничная переправа · перекрытие моста',
  description:'На мосту стоят две баррикады. Разберите их, чтобы сравнить варианты секций у среднего корпуса, или достройте третий центр и запустите северную колонну четвёртой волны.'
+},{
+ id:'mirage-gardens-alleys',arenaId:'mirage-gardens',kind:'alleys',seed:1,title:'Сады Миража · две колонны, одна ловушка',
+ description:'Шестая волна. У вас два средних корпуса и 4 ед. лома. Как поймать танки с севера и запада одним минным полем? Попробуйте другой вариант с двумя баррикадами.'
 });
 function validateDiagnosticRun(run,geometry){
  if(run.mode!=='diagnostic'||!Number.isSafeInteger(run.id)||run.id<1||!Object.hasOwn(ARENAS,run.arenaId))throw new Error('Invalid diagnostic run identity');
@@ -85,9 +88,15 @@ function createDiagnosticScene(sceneId,{core}={}){
    if(!built.ok)throw new Error('Bridge preparation: '+built.reason);
   }
   run.history=[];
+ }else if(scene.kind==='alleys'){
+  run.phase='prep';run.wave=6;run.scrap=ECONOMY.barricade+ECONOMY.mine;
+  for(const [id,x] of [['middle',32],['west',22.5]]){
+   run.world.wrecks.push({id,kind:'wreck',type:'medium',x,y:17.5,r:.45,hp:45,maxHp:45,expiresAfterWave:run.wave});
+  }
  }else if(scene.kind!=='open-hangar'){
   run.phase='prep';run.wave=scene.kind==='second-scout'?9:6;run.scrap=13;run.repairAvailable=35;run.world.base.hp=100;
-  const foundation={id:'playtest:foundation',kind:'wreck',type:'heavy',...(mill?{x:21.75,y:27.85}:place(8,7.8)),r:.45,hp:75,maxHp:75,expiresAfterWave:run.wave};
+  const site=mill?{x:21.75,y:27.85}:arena.id==='mirage-gardens'?{x:22.5,y:20.8}:place(8,7.8);
+  const foundation={id:'playtest:foundation',kind:'wreck',type:'heavy',...site,r:.45,hp:75,maxHp:75,expiresAfterWave:run.wave};
   run.world.wrecks.push(foundation);
   const gun=createWeapon(run,'flame',{kind:'reserve'},{runId:run.id,wave:2,enemyId:'playtest:first-carrier'});
   const built=command(run,{type:'build',kind:'point',wreckId:foundation.id,weaponId:gun.id},geometry);
