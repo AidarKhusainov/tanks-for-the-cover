@@ -99,15 +99,16 @@ function fixedGroups(wave,spec,pattern){
 
 function warning(wave,pattern,spec){
  const {lanes,escort}=pattern;
+ const from=gate=>'с '+sides[gate]+'а';
  if(spec.duration){
-  const ratio=spec.cycle?(spec.cycle-1)+' лёгких, затем средний':'только лёгкие, после первой шестёрки две тройки с разных сторон';
-  return 'Удержите штаб '+spec.duration+' с. По 6 машин, '+ratio+'. За выживание 6 лома.';
+  const ratio=spec.cycle?'Каждый '+spec.cycle+'-й танк средний, остальные лёгкие.':'Только лёгкие танки. После первых шести пойдут две тройки с разных сторон.';
+  return 'Защитите штаб '+spec.duration+' с и получите 6 ед. лома. Танки идут группами по шесть. '+ratio;
  }
  if(wave===2)return 'Третья волна. Основной отряд — '+sides[lanes[3][0]]+', малый — '+sides[lanes[3][1]]+'.';
- if(wave===6)return 'Седьмая волна. '+lanes[7].map(g=>sides[g]).join(' → ')+'.';
- if(wave===14)return 'После трёх колонн выйдут средние. На 15-й Сверхтяж — '+sides[lanes[15][0]]+'.';
- if(wave===FINAL_WAVE)return 'После шести машин Сверхтяж — '+sides[lanes[15][0]]+'. Поддержка — '+escort.map(g=>sides[g]).join(' и ')+' по очереди, не чаще раза в 5 с, если осталось меньше двух бойцов.';
- return spec.miniHp?'Мини-босс · '+spec.miniHp+' HP. Уничтожьте весь отряд.':'';
+ if(wave===6)return 'Порядок атаки в седьмой волне — '+lanes[7].map(g=>sides[g]).join(', ')+'.';
+ if(wave===14)return 'За тремя колоннами пойдут средние танки. В финале ждите Сверхтяжа '+from(lanes[15][0])+'.';
+ if(wave===FINAL_WAVE)return 'Сверхтяж выйдет '+from(lanes[15][0])+' после шести танков. Если в бою осталось меньше двух его танков, подкрепление пойдёт по очереди '+escort.map(from).join(' и ')+', не чаще раза в 5 с.';
+ return spec.miniHp?'Уничтожьте весь отряд. У мини-босса '+spec.miniHp+' HP.':'';
 }
 function planWave(run){
  const {wave}=run;

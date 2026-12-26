@@ -38,7 +38,8 @@ test('gate, help and tutorial identify the actual boss and repeating escort befo
     assert.doesNotMatch(attackSummary(view.attack),/\d+ враг/);
     assert.equal(view.paths[0].lane,boss.lane);
     assert.deepEqual(view.paths.map(p=>p.lane).sort(),['east','north','west']);
-    assert.match(renderObjectMenu(view,boss.lane==='east'?'gate:west':'gate:east'),/1,5 лёгкий.*2,7 средний.*Поддержка/);
+    const second=renderObjectMenu(view,boss.lane==='east'?'gate:west':'gate:east');
+    assert.match(second.replace(/<[^>]+>/g,' ').replace(/\s+/g,' '),/1,5 с Лёгкий танк 2,7 с Средний танк.*Поддержка/);
   }
   assert.deepEqual(lanes,new Set(['north','west','east']));
 });

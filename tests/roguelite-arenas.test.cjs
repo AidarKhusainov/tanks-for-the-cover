@@ -101,7 +101,8 @@ test('large arena starts from the hangar and keeps the practice shot in reach fo
   assert.equal((html.match(/name="arena"/g)||[]).length,4);
   assert.match(html,/value="fork-large" checked/);
   assert.match(html,/viewBox="0 0 60 44"/);
-  assert.match(html,/Та же развилка · 60 × 44/);
+  assert.match(html,/Большая развилка[^]*?60 × 44/);
+  assert.match(html,/вдвое шире/i);
   const p=s.run.world.player,target=s.run.world.enemies[0],g=s.simulation.geometry;
   assert.ok(g.positionFree(s.run,p,p.x,p.y));
   assert.ok(g.positionFree(s.run,target,target.x,target.y));

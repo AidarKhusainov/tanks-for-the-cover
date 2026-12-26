@@ -1,8 +1,10 @@
 'use strict';
-const {armorHint,workshopModel,weaponLabel,vehicleLabel,directionLabel,reasonLabel}=require('./model.js');
-const {escape,commandButton,origin,button}=require('./dom.js');
+const {workshopModel,weaponLabel,reasonLabel}=require('./model.js');
+const {renderGunline}=require('./gunline.js');
+const {escape,commandButton,button}=require('./dom.js');
 const {ECONOMY,DEFENSES}=require('../content/economy.js');
 const {ENEMIES,BATTLE}=require('../content/vehicles.js');
+const {WEAPONS,UPGRADE_EFFECTS}=require('../content/weapons.js');
 const {mineReach}=require('../domain/battle/defenses.js');
 const {BARRICADE_SPEED}=require('../domain/battle/barricades.js');
 const {weaponStats}=require('../domain/battle/weapons.js');
@@ -10,76 +12,106 @@ const {armorOffer,connectionCost}=require('../domain/run/workshop.js');
 
 const price=cost=>cost?`${cost} ед. лома`:'бесплатно';
 const hp=object=>`${Math.ceil(object.hp)} / ${object.maxHp} HP`;
-const {icon}=require('./art.js');
-const heading=(title,symbol)=>`<h3>${icon(symbol)} ${escape(title)}</h3>`;
+const {icon,badge}=require('./art.js');
+const heading=(title,symbol,tag='')=>`<h3 class="object-title">${badge(symbol)}<span>${escape(title)}</span>${tag}</h3>`;
 const note=message=>`<p class="muted">${escape(message)}</p>`;
 const stack=content=>`<div class="stack">${content}</div>`;
-const gunUse={cannon:'Одиночный выстрел.',flame:'Бьёт по группе вблизи.',tesla:'Разряд до трёх целей.'};
-const extraPause=kind=>String(DEFENSES[kind].extraPause).replace('.',',')+' с';
-const sapperHint=run=>run.wave<BATTLE.sapper.firstWave?'':' Два поля на пути с суммарным запасом от пяти зарядов могут привлечь Сапёра.';
-const delay=kind=>kind==='mine'?`Только первый подрыв сверхтяжа на этом поле остановит его. Уязвимость +${extraPause(kind)}. Дальше только урон.`:
-  `При столкновении сверхтяж остановится на ${extraPause(kind)} дольше.`;
+const number=n=>String(+n.toFixed(2)).replace('.',',');
+const quantity=(n,one,two,many)=>`${number(n)} ${!Number.isInteger(n)?two:n%100>=11&&n%100<=14?many:n%10===1?one:n%10>=2&&n%10<=4?two:many}`;
+const cells=n=>quantity(+n.toFixed(2),'клетка','клетки','клеток');
+const facts=rows=>`<dl class="object-facts">${rows.map(([title,value])=>`<dt>${escape(title)}</dt><dd>${escape(value)}</dd>`).join('')}</dl>`;
+const sapperHint=run=>run.wave<BATTLE.sapper.firstWave?'':' Если на пути два поля и хотя бы пять зарядов, враг может вызвать сапёра.';
+const delay=kind=>kind==='mine'?`Первый взрыв остановит Сверхтяжа. Он будет уязвим на ${number(DEFENSES.mine.extraPause)} с дольше. Следующие взрывы только наносят урон.`:
+  `После тарана Сверхтяж задержится на ${number(DEFENSES.barricade.extraPause)} с дольше.`;
 function mineLegend(mine){
-  const radius=actor=>mineReach(mine,actor).toFixed(2).replace('.',',');
-  return `До центра цели, в клетках. Танк — ${radius(ENEMIES.medium)} (сплошная), сверхтяж — ${radius(ENEMIES.boss)} (пунктир).`;
+  return `Сплошной круг для танков (${cells(mineReach(mine,ENEMIES.medium))}), пунктир для Сверхтяжа (${cells(mineReach(mine,ENEMIES.boss))}). Считается расстояние до центра машины.`;
 }
 
-function purchase(view,label,action,symbol,detail='',danger=false){
+function purchase(view,label,action,symbol,detail='',danger=false,equipApply=false){
   const result=view.quote(action);
-  if(result.ok&&action.kind==='mine')detail+=' '+mineLegend(result.state.world.mines.at(-1));
-  const reason=result.reason==='insufficient-scrap'?'Не хватает лома.':reasonLabel(result.reason);
-  return commandButton(label,action,{symbol,danger,cost:result.required??result.cost,refund:result.refund,
-    disabled:!result.ok,detail:result.ok?detail:reason});
+  const armor=action.type==='fortify'&&action.pointId==='base';
+  const reason=result.reason==='insufficient-scrap'?(armor?'Мало лома':'Не хватает лома.'):reasonLabel(result.reason);
+  const move=equipApply&&result.ok;
+  const command=commandButton(label,action,{artwork:symbol,danger,equipApply,cost:result.required??result.cost,refund:result.refund,
+    disabled:!result.ok,detail:result.ok?(move?'':detail):reason});
+  return move?command+`<p class="gun-moves">${escape(detail)}</p>`:command;
 }
 
+function health(object){
+  if(!object.maxHp)return '';
+  return `<div class="object-health"><span>Прочность</span><b>${hp(object)}</b>
+    <div class="object-meter" aria-hidden="true"><i style="width:${100*object.hp/object.maxHp}%"></i></div></div>`;
+}
 function fortify(view,object){
-  if(object.fortified)return note('Укреплено');
   const {hp:gain}=armorOffer(object);
-  return purchase(view,`Укрепить +${gain} HP`,{type:'fortify',pointId:object.id},'armor',
-    `Разовая броня → ${Math.ceil(object.hp+gain)} / ${object.maxHp+gain} HP`);
+  if(object.fortified)return `<div class="health-status">${badge('armor')} Укреплено ${icon('check')}</div>`;
+  return purchase(view,`Броня +${gain} HP`,{type:'fortify',pointId:object.id},'armor');
 }
 
-function targeting(view,object,title){
+function targeting(view,object){
   if(!object.weaponId)return '';
   const active=!!object.skipCarriers;
   return purchase(view,active?'Стрелять по всем':'Пропускать носителей',
     {type:'skip-carriers',pointId:object.id,enabled:!active},'aim',
-    title+' · сейчас '+(active?'пропускает носителей':'стреляет по всем'));
+    active?'Сейчас носители вне обстрела.':'Сейчас под огнём все враги.');
 }
 
 function stats(run,gun){
   const spec=weaponStats(run,{weaponId:gun.id});
-  const number=n=>String(+n.toFixed(2)).replace('.',',');
-  return `<p class="gun-stats">${icon(gun.type)} ${escape(gunName(gun))}<br>Урон ${number(spec.damage)} · дальность ${number(spec.range)} · каждые ${number(spec.cooldown)} с</p>`;
+  const damage=WEAPONS[gun.type].damage;
+  const rows=[['Урон',number(damage)],['Дальность',cells(spec.range)],['Перезарядка',number(spec.cooldown)+' с']];
+  if(gun.upgrades.includes('opening-shot'))rows.push(['После паузы в '+number(UPGRADE_EFFECTS.openingRest)+' с',number(damage*UPGRADE_EFFECTS.openingShot)]);
+  if(gun.type==='flame')rows.push(['Угол обстрела',Math.round(spec.coneAngle*180/Math.PI)+'°']);
+  if(gun.type==='tesla')rows.push(['Целей в цепи','до '+spec.jumps],['Между целями',cells(spec.jumpRange)]);
+  return `<div class="gun-stats">${weaponInfo(gun)}${facts(rows)}</div>`;
 }
 
 function sourceName(model,gun){
   const mount=model.mounts.find(m=>m.weapon?.id===gun.id);
-  if(mount)return mount.title.replace('Точка','Турель');
+  if(mount)return mount.title;
   return `Склад ${model.reserve.indexOf(gun)+1}`;
+}
+function bonuses(gun){
+  return gun.upgrades.map(id=>id==='range'?'Дальний огонь':'Первый удар').join(', ');
+}
+function weaponInfo(gun,location='',range=''){
+  const origin=location?'трофей волны ':'Трофей волны ';
+  const details=[location,gun.source?origin+gun.source.wave:'',bonuses(gun)].filter(Boolean);
+  return `${badge(gun.type)}<span class="weapon-info"><b>${weaponLabel(gun.type)}</b>
+    ${details.length?`<small>${escape(details.join(', '))}</small>`:''}</span>
+    ${range?`<span class="weapon-reach">${icon('aim')} ${range}</span>`:''}`;
 }
 function gunName(gun){
   const stem=gun.source?'Трофейн':'Стартов';
   const name=gun.type==='flame'?stem+'ый огнемёт':stem+'ая '+(gun.type==='tesla'?'Тесла':'пушка');
-  const bonuses=gun.upgrades.map(id=>id==='range'?'дальность':'первый удар');
-  return [name,...(gun.source?['волна '+gun.source.wave]:[]),...bonuses].join(' · ');
+  const mods=bonuses(gun);
+  return name+(gun.source?' из волны '+gun.source.wave:'')+(mods?' ('+mods+')':'');
 }
 
-function moves(run,action){
+function moves(run,action,brief=false){
   const model=workshopModel(run),gun=run.weapons[action.weaponId];
   const target=action.target;
   const site=target&&model.mounts.find(m=>m.kind===target.kind&&(!target.id||m.id===target.id));
-  const destination=site?site.title.replace('Точка','Турель').toLowerCase():'новая турель';
+  const destination=mount=>mount?.kind==='point'?'на '+mount.title.replace('Турель','турель'):
+    mount?.kind==='base'?'на штаб':mount?.kind==='tank'?'на танк':'на новую турель';
   const old=site?.weapon;
   const label=g=>{
+    if(!model.weapons.some(other=>other!==g&&other.type===g.type))return weaponLabel(g.type);
     const name=gunName(g);
     if(model.weapons.some(other=>other!==g&&gunName(other)===name))return name+' ('+sourceName(model,g)+')';
-    return gun.source&&old?.source&&gun.type===old.type?[weaponLabel(g.type),...name.split(' · ').slice(1)].join(' · '):name;
+    return name;
   };
-  const lines=[label(gun)+' → '+destination];
-  if(old)lines.push(label(old)+' → '+sourceName(model,gun).toLowerCase().replace(/склад \d+/,'склад'));
-  if(!old&&target?.kind!=='tank')lines.push(connectionCost(run)?
-    'Подключение автоогня':'Первое подключение бесплатно · 1 → 0');
+  const free=!old&&target?.kind!=='tank'&&!connectionCost(run);
+  const lines=[];
+  if(brief&&!old&&gun.location.kind==='reserve'){
+    if(free)lines.push('Установить '+destination(site)+' можно бесплатно.');
+    if(!model.overflow)lines.push(model.reserve.length===1?'Склад освободится.':'На складе останется одно орудие.');
+  }else if(!brief||!old||gun.type===old.type)lines.push(label(gun)+' встанет '+destination(site)+'.');
+  if(old){
+    const source=model.mounts.find(m=>m.weapon?.id===gun.id);
+    lines.push(label(old)+(source?' перейдёт '+destination(source):' вернётся на склад')+'.');
+  }
+  if(!brief&&free)lines.push('Сейчас установка бесплатна.');
   if(gun.location.kind==='reserve'&&model.overflow)lines.push(old?'Обмен не освободит место на складе.':'На складе освободится одно место.');
   return lines.join('\n');
 }
@@ -87,8 +119,8 @@ function removal(run,id){
   const model=workshopModel(run),gun=model.mounts.find(m=>m.id===id)?.weapon;
   if(!gun)return 'Постройка исчезнет. Лом и корпус не вернутся.';
   const count=model.reserve.length+1;
-  return `${weaponLabel(gun.type)} вернётся на склад ${count}/2.${count>2?' Старт заблокируется.':''}\n`+
-    `Без возврата лома. ${id==='base'?'':'Для новой турели нужен тяжёлый корпус. '}Подключение — ${price(connectionCost(run))}.`;
+  return `${weaponLabel(gun.type)} вернётся на склад (${count}/2).${count>2?' До старта освободите место.':''}\n`+
+    `Без возврата лома. ${id==='base'?'':'Для новой турели нужен тяжёлый корпус. '}Повторная установка — ${price(connectionCost(run))}.`;
 }
 function remove(view,id,label){
   return purchase(view,label,{type:'dismantle',pointId:id},'undo',removal(view.run,id),true);
@@ -97,33 +129,33 @@ function installation(view,model,selectedId,target,body){
   const {run}=view;
   const choices=model.weapons.filter(g=>!run.pendingWeapons.includes(g.id)&&
     (g.location.kind==='reserve'||(target?.weapon&&target.weapon.id!==g.id)));
-  if(!choices.length){
-    if(body)return note('Для турели нужно орудие со склада.');
-    if(target.kind==='tank'&&run.wave===2)return note('Подбейте носителя во второй волне, чтобы получить огнемёт.');
-    return target.weapon?'':note('Для автоогня установите орудие со склада.');
-  }
+  if(!choices.length)return body?note('Для турели нужно орудие со склада.'):'';
   const gun=choices.find(g=>g.id===selectedId)||
     choices.find(g=>g.location.kind==='reserve'&&g.source?.wave===run.wave-1)||
     choices.find(g=>g.location.kind==='reserve')||choices[0];
-  const label=g=>`${sourceName(model,g)} · ${weaponLabel(g.type)} · ${origin(g)}`;
-  const selector=choices.length===1?note(label(gun)):
-    `<label class="field">Откуда взять орудие<select data-role="weapon-select">${choices.map(g=>
-      `<option value="${escape(g.id)}"${g===gun?' selected':''}>${escape(label(g))}</option>`).join('')}</select></label>`;
-  const title=body?'Построить турель':target.weapon?'Обменять':target.kind==='tank'?'На танк':'Поставить на штаб';
-  const action=body?{type:'build',kind:'point',wreckId:body.id,weaponId:gun.id}:
-    {type:'swap',weaponId:gun.id,target:target.kind==='point'?{kind:'point',id:target.id}:{kind:target.kind}};
-  return selector+purchase(view,title,action,body?'point':target.weapon?'swap':gun.type,moves(run,action));
+  const actionFor=g=>body?{type:'build',kind:'point',wreckId:body.id,weaponId:g.id}:
+    {type:'swap',weaponId:g.id,target:target.kind==='point'?{kind:'point',id:target.id}:{kind:target.kind}};
+  const options=choices.map(g=>{
+    const range=weaponStats(run,{weaponId:g.id}).range;
+    return `<button type="button" data-pick-weapon="${escape(g.id)}" aria-pressed="${g===gun}"
+      data-preview-command="${escape(JSON.stringify(actionFor(g)))}">${weaponInfo(g,sourceName(model,g),cells(range))}</button>`;
+  });
+  const action=actionFor(gun);
+  const name={cannon:'пушку',tesla:'Теслу',flame:'огнемёт'}[gun.type];
+  const title=body?'Построить турель':'Установить '+name;
+  return `<div class="weapon-list">${options.join('')}</div>`+
+    purchase(view,title,action,body?'point':'swap',moves(run,action,true),false,true);
 }
 
 function branch(id,symbol,label,content,tag=''){
-  return `<button type="button" data-branch="${id}">${icon(symbol)}<span class="operation-title">${label}</span>${tag?`<b class="cost">${tag}</b>`:''}</button>
+  return `<button type="button" class="operation" data-branch="${id}">${badge(symbol)}<span class="operation-title">${label}</span>${tag?`<b class="cost">${tag}</b>`:''}</button>
     <template data-page="${id}">${content}</template>`;
 }
 function storageMenu(model){
-  return heading('Склад · '+model.reserve.length+'/2','reserve')+
-    (model.overflow?note('Переполнен. Поставьте на пустое место или разберите. Обмен не освободит место.'):'')+
-    (model.freeConnections?note('Первое подключение бесплатно'):'')+
-    (model.reserve.length?stack(model.reserve.map(gun=>`<button type="button" data-reserve="${escape(gun.id)}">${icon(gun.type)} ${escape(gunName(gun))}</button>`).join('')):note('Склад пуст.'));
+  return heading('Склад','reserve',`<b>${model.reserve.length}/2</b>`)+
+    (model.overflow?note('Склад переполнен. Разберите орудие или установите на свободное место. Обмен не освободит место.'):'')+
+    (model.freeConnections&&model.reserve.length?note('Первое орудие можно поставить бесплатно.'):'')+
+    (model.reserve.length?`<div class="weapon-list">${model.reserve.map(gun=>`<button type="button" data-reserve="${escape(gun.id)}">${weaponInfo(gun,sourceName(model,gun))}</button>`).join('')}</div>`:note('Склад пуст.'));
 }
 function reserveMenu(view,model,gun){
   if(!gun)return '';
@@ -135,7 +167,7 @@ function reserveMenu(view,model,gun){
   return heading(sourceName(model,gun),'reserve')+stats(view.run,gun)+
     (model.overflow?note('Склад переполнен'):'')+
     stack(button('Выбрать на карте','place-weapon',{symbol:'aim',className:'primary'})+
-      purchase(view,'Разобрать',{type:'scrap-weapon',weaponId:gun.id},'salvage',gun.upgrades.length?'Улучшения пропадут.':'Освободить место',true))+
+      purchase(view,'Разобрать',{type:'scrap-weapon',weaponId:gun.id},'salvage',gun.upgrades.length?'Улучшения пропадут.':'',true))+
     '<details><summary>Быстрая установка</summary>'+stack(swap('tank','На танк')+swap('base','На штаб'))+'</details>';
 }
 
@@ -143,12 +175,16 @@ function repairAmount(model){
   return Math.min(Math.floor(model.health.repair),model.scrap*ECONOMY.repairHpPerScrap);
 }
 function repair(view,model){
-  const h=model.health,amount=repairAmount(model);
-  if(!h.repair)return h.current===h.max?'':note('Оставшийся урон за этот забег не восстановить.');
-  const fix=n=>purchase(view,`Ремонт +${n} HP`,{type:'repair',amount:n},'tool',
-    `Штаб → ${Math.ceil(h.current+n)} HP · запас ремонта ${Math.floor(h.repair-n)} HP`);
-  return note(`Предел ремонта — ${Math.ceil(h.repairMax)} HP. Сейчас можно купить ${amount} HP.`)+
-    (amount?(amount>10?fix(10):'')+fix(amount):note('Для ремонта нужен лом.'));
+  const amount=repairAmount(model);
+  const last=view.run.history.at(-1)?.action;
+  const previous=last?.type==='fortify'&&last.pointId==='base'?view.run.history.at(-2)?.action:last;
+  const complete=!Math.floor(model.health.repair);
+  if(complete&&previous?.type!=='repair')return '';
+  const fix=(n,art)=>purchase(view,`+${n} HP`,{type:'repair',amount:n},art);
+  const result=complete?'Ремонт завершён':'Для ремонта нужен лом.';
+  const row=amount?(amount>10?fix(10,'tool'):'')+fix(amount,amount>10?'kit':'tool'):
+    `<div class="health-status">${badge('tool')}${result}${complete?icon('check'):''}</div>`;
+  return `<div class="repair-options">${row}</div>`;
 }
 
 const sectionSlow=Math.round((1-BARRICADE_SPEED)*100);
@@ -158,95 +194,154 @@ function barricadePanel(view,body){
   return heading('Баррикада','barricade')+
     note(sectionHint)+
     '<label class="field">Направление секций<select data-role="barricade-orientation"><option value="0">Запад — восток</option><option value="90">Север — юг</option></select></label>'+
-    '<label class="field">Расположение<select data-role="barricade-distribution"><option value="split">По одной с каждой стороны</option><option value="negative">Обе к западу</option><option value="positive">Обе к востоку</option></select></label>'+
-    '<p id="barricade-forecast" data-barricade-forecast aria-live="polite"></p>'+
-    commandButton('Построить',action,{symbol:'barricade',cost:ECONOMY.barricade,disabled:!view.quote(action).ok});
+    '<label class="field">Расположение<select data-role="barricade-distribution"><option value="split">По обе стороны</option><option value="negative">Обе к западу</option><option value="positive">Обе к востоку</option></select></label>'+
+    commandButton('Построить',action,{artwork:'barricade',cost:ECONOMY.barricade,disabled:!view.quote(action).ok})+
+    '<div id="barricade-forecast" data-barricade-forecast aria-live="polite"></div>';
 }
 
 function wreckMenu(view,model,body,selectedId){
   const heavy=body.type==='heavy';
-  const build=(kind,title,detail)=>purchase(view,title,{type:'build',kind,wreckId:body.id},kind,detail);
+  const {charges,damage}=DEFENSES.mine;
   const actions=heavy
     ?(model.mounts.length>=4?note('Уже стоят две турели. Сначала уберите одну.'):
-      branch('equipment','point','Турель',heading('Турель','point')+installation(view,model,selectedId,null,body)))
-    :branch('barricade','barricade','Баррикада',barricadePanel(view,body),'−'+ECONOMY.barricade)+
-      build('mine','Мины',`Проход открыт · ${DEFENSES.mine.charges} × ${DEFENSES.mine.damage} урона за отдельные въезды. ${delay('mine')}${sapperHint(view.run)}`);
-  return heading(heavy?'Тяжёлый корпус':'Средний корпус','tool')+
-    note(`До конца волны ${body.expiresAfterWave}. ${heavy?'Для турели.':''}`)+
-    stack(actions+purchase(view,'Разобрать',{type:'scrap-wreck',wreckId:body.id},'salvage','Убрать корпус и открыть проход.',true));
+      branch('equipment','point','Турель',heading('Орудие турели','point')+installation(view,model,selectedId,null,body)))
+    :branch('barricade','barricade','Баррикада',barricadePanel(view,body),'−'+ECONOMY.barricade+icon('scrap'))+
+      purchase(view,'Мины',{type:'build',kind:'mine',wreckId:body.id},'mine',
+        `${quantity(charges,'заряд','заряда','зарядов')} по ${damage} урона. Проход останется открыт.`);
+  const expiry=body.expiresAfterWave?note(`Исчезнет после ${body.expiresAfterWave}-й волны.`):'';
+  return heading(heavy?'Тяжёлый корпус':'Средний корпус',body.type)+expiry+
+    stack(actions+purchase(view,'Разобрать',{type:'scrap-wreck',wreckId:body.id},'salvage','Открыть проход',true));
 }
 
-function gateMenu(attack,lane){
-  const units={light:'лёгкий',medium:'средний',heavy:'тяжёлый',boss:'сверхтяж'};
-  const escort=attack.groups.find(g=>g.whileBossAlive && (g.lane===lane || g.otherLane===lane));
-  const arrivals=attack.queue.filter(q=>q.lane===lane && !q.escort);
-  const boss=arrivals.some(q=>q.type==='boss');
-  const label=q=>q.miniHp?'мини-босс · '+q.miniHp+' HP':units[q.type]+(q.carrier?' · '+weaponLabel(q.weaponType):'');
-  const seconds=t=>String(Number(t.toFixed(1))).replace('.',',');
-  let html=heading((boss?'Сверхтяж':'Ворота')+' · '+directionLabel(lane),'compass');
-  if(!arrivals.length&&!escort)return html+note('В этой волне атаки отсюда не будет.');
-  if(attack.duration){
-    const packs=attack.groups.filter(g=>g.lane===lane&&g.pack<3);
-    html+=note(attack.warning)+note('Первые три группы · самое раннее время выезда');
-    for(const g of packs)html+=note(seconds(g.start)+' с · '+g.types.map(t=>units[t]).join(' → '));
-    return html+note('Пополнение после сигнала. На поле до шести боевых машин.');
+const approach={west:'с запада',east:'с востока',north:'с севера',south:'с юга'};
+const units={light:'Лёгкий',medium:'Средний',heavy:'Тяжёлый',boss:'Сверхтяж',sapper:'Сапёр'};
+function gunlineMenu(view,lane,selectedId){
+  if(!view.attack)return '';
+  const model=workshopModel(view.run);
+  const tank=model.mounts.find(m=>m.kind==='tank');
+  const guns=view.run.phase==='prep'?installation(view,model,selectedId,tank):'';
+  const equip=view.run.phase==='prep'&&(!!guns||!tank.weapon);
+  const page=equip?`<template data-page="equipment">${heading('Орудие танка','tank')}${guns||
+    note('На складе пусто. Снимите орудие со штаба или турели.')}</template>`:'';
+  return renderGunline(view,lane,equip)+page;
+}
+
+function isBaseHealth(command){
+  return command?.type==='repair'||(command?.type==='fortify'&&command.pointId==='base');
+}
+
+// Read the same quote used for the purchase. Never add the repair allowance
+// to the already restored portion, and keep lost HP visible after plating.
+function healthForecast(run,after=run){
+  const now=Math.ceil(run.world.base.hp),base=after.world.base;
+  const next=Math.ceil(base.hp),max=base.maxHp,limit=Math.min(max,next+Math.floor(after.repairAvailable));
+  const lost=max-limit,share=n=>100*n/max+'%';
+  const label=lost?(next===limit?lost+' HP уже не вернуть':'Можно починить до '+limit+' HP'):'';
+  return `<div class="hq-readout${now!==next?' previewing':''}">
+    <div><strong>${icon('hq')} Штаб</strong><b>${now!==next?now+' → ':''}${next} / ${max} HP</b></div>
+    <div class="object-meter" role="img" aria-label="${next} из ${max} HP, потеряно навсегда ${lost} HP">
+      <i style="width:${share(now)}"></i><i class="restored" style="width:${share(next-now)}"></i>
+      <i class="lost" style="width:${share(lost)}"></i></div>
+    <small>${label?icon('lock')+'<span>'+label+'</span><b>'+lost+' HP</b>':''}</small></div>`;
+}
+
+function baseControls(view,model,actions){
+  const {run}=view,previous=run.history.at(-1);
+  const undo=isBaseHealth(previous?.action)?
+    `<button type="button" data-action="undo-health" aria-label="Отменить ${previous.action.type==='repair'?'ремонт':'укрепление'}">${icon('undo')}<span>+${previous.scrap-run.scrap}</span>${icon('scrap')}</button>`:'';
+  const choices=repair(view,model);
+  return `<div data-health-actions>
+    <div class="hq-main"><div class="hq-strength">
+      <div data-base-meter aria-live="polite">${healthForecast(run)}</div>${undo}
+    </div>
+    <div class="hq-repairs"><h4>${choices?icon('tool')+' Ремонт':'Лом'}<b>${icon('scrap')}<span data-base-scrap>${run.scrap}</span></b></h4>
+      ${choices||'<div class="health-status">'+icon('check')+(model.health.current===model.health.max?'Штаб цел':'Ремонт недоступен')+'</div>'}
+    </div></div>
+    <div class="hq-tools"><div class="armor-option">${fortify(view,run.world.base)}</div>${actions}</div>
+  </div>`;
+}
+
+function mountMenu(view,model,mount,selectedId){
+  const {run}=view,{kind,id,weapon}=mount;
+  const object=mount.object||run.world[id];
+  const base=kind==='base';
+  const info=heading(mount.title,base?'hq':'point')+health(object);
+  if(run.phase!=='prep')return info+(weapon?stats(run,weapon):'');
+
+  const actions=[];
+  if(base)actions.push(branch('storage','reserve','Склад',storageMenu(model),model.reserve.length+'/2'));
+  const guns=installation(view,model,selectedId,mount);
+  if(guns||base&&weapon){
+    const option=heading(base?'Орудие штаба':'Орудие турели',base?'hq':'point')+
+      (base&&weapon?stats(run,weapon):'')+guns+(base&&weapon?remove(view,id,'Снять орудие'):'');
+    const label=base&&weapon?weaponLabel(weapon.type):weapon?'Сменить орудие':'Установить орудие';
+    actions.push(branch('equipment',base&&weapon?weapon.type:'swap',label,option));
   }
-  if([2,6,14].includes(attack.wave))html+=note(attack.warning);
-  if(arrivals.length)html+=note('План выезда, с · '+arrivals.map(q=>seconds(q.at)+' '+label(q)).join(' → '));
-  if(boss)html+=note('После шести танков. Корпус · '+ENEMIES.boss.maxHp+' HP')+note(armorHint())+
-    note('Зелёное кольцо после рывка открывает весь корпус для двойного урона.');
-  if(escort)html+=note('Поддержка по очереди · '+directionLabel(escort.lane)+' → '+directionLabel(escort.otherLane))+
-    note('По кругу · '+escort.types.map(type=>units[type]).join(' → '))+
-    note('Через '+escort.firstDelay+' с после въезда босса. Дальше не чаще раза в '+escort.interval+' с, пока он жив. При двух бойцах или больше поддержка ждёт.');
-  if(attack.wave>=6)html+=note('На плотных минах возможен вызов сапёра. Одна попытка за волну.');
-  return html+note('Затор или потеря прикрытия могут задержать выезд.');
+  actions.push(targeting(view,object));
+  if(base)return baseControls(view,model,actions.join(''));
+  actions.push(fortify(view,object),remove(view,id,'Демонтировать турель'));
+  return info+(weapon?stats(run,weapon):'')+stack(actions.join(''));
 }
-
 function renderObjectMenu(view,id,selectedWeaponId){
-  const {run,attack,arena}=view;
+  const {run,arena}=view;
   if(!id||view.screen||run.paused||!['prep','deployment'].includes(run.phase))return '';
+  if(id==='player')return gunlineMenu(view,'',selectedWeaponId);
   if(id.startsWith('gate:')){
     const lane=id.slice(5);
-    return Object.hasOwn(arena.gates,lane)?gateMenu(attack,lane):'';
+    return Object.hasOwn(arena.gates,lane)?gunlineMenu(view,lane,selectedWeaponId):'';
   }
   const model=workshopModel(run);
   if(id==='storage')return storageMenu(model);
   const mount=model.mounts.find(m=>m.id===id);
-  if(mount){
-    const object=mount.object||run.world[id];
-    const title=mount.kind==='tank'?`Ваш танк · ${vehicleLabel(run.vehicle)}`:mount.title.replace('Точка','Турель');
-    const info=heading(title,{tank:'tank',base:'shield',point:'point'}[mount.kind])+note(hp(object))+(mount.weapon?stats(run,mount.weapon)+note(gunUse[mount.weapon.type]):'');
-    if(run.phase!=='prep')return info;
-    const base=mount.kind==='base',actions=[];
-    if(base){
-      actions.push(branch('storage','reserve','Склад',storageMenu(model),model.reserve.length?model.reserve.length+'/2':''));
-      const fixes=repair(view,model);
-      if(fixes)actions.push(branch('repair','tool','Ремонт',heading('Ремонт · '+hp(object),'tool')+fixes));
-    }
-    const guns=installation(view,model,selectedWeaponId,mount);
-    if(guns||base&&mount.weapon){
-      const option=heading(mount.weapon?'Сменить орудие':'Установить орудие','swap')+guns+
-        (base&&mount.weapon?remove(view,id,'Снять орудие'):'');
-      actions.push(branch('equipment','swap','Вооружение',option));
-    }
-    if(mount.kind!=='tank'){
-      actions.push(targeting(view,object,title),fortify(view,object));
-      if(!base)actions.push(remove(view,id,'Демонтировать турель'));
-    }
-    return info+stack(actions.join(''));
-  }
+  if(mount)return mountMenu(view,model,mount,selectedWeaponId);
   if(run.phase!=='prep')return '';
   if(id==='reserve')return reserveMenu(view,model,model.reserve.find(g=>g.id===selectedWeaponId));
   const body=model.wrecks.find(w=>w.id===id);
   if(body)return wreckMenu(view,model,body,selectedWeaponId);
   const barricade=run.world.emplacements.find(p=>p.id===id&&p.kind==='barricade');
-  if(barricade)return heading('Баррикада','barricade')+note(hp(barricade))+
+  if(barricade)return heading('Баррикада','barricade')+health(barricade)+
     (barricade.sections?.length?note(sectionHint):'')+note(delay('barricade'))+
     stack(fortify(view,barricade)+remove(view,id,'Убрать баррикаду'));
   const mine=run.world.mines.find(m=>m.id===id);
-  if(mine)return heading(`Мины №${run.world.mines.indexOf(mine)+1}`,'mine')+note(`Заряды · ${mine.charges} из ${DEFENSES.mine.charges} · по ${mine.damage} за вход`)+
+  if(mine)return heading(`Мины №${run.world.mines.indexOf(mine)+1}`,'mine')+
+    facts([['Заряды',`${mine.charges} из ${DEFENSES.mine.charges}`],['Урон за въезд',mine.damage]])+
     note(mineLegend(mine))+note(delay('mine')+sapperHint(run))+stack(remove(view,id,'Убрать мины'));
   return '';
+}
+
+function barricadeDetails(result){
+  const summary=[],warning=[],routes=[];
+  const point=result.state.world.emplacements.at(-1);
+  const access=result.access||[];
+  summary.push(`В центре ${point.hp} HP. Цена ${price(result.cost)}.`);
+  if(!point.sections?.length)summary.push('Места для секций нет.');
+  const current=access.find(route=>route.kind==='current');
+  const niche=access.find(route=>route.kind==='niche');
+  if(current)summary.push(`Путь отсюда к штабу ${current.points.length?'открыт':'перекрыт'}.`);
+  if(niche)summary.push(`Выезд из ниши ${niche.points.length?'открыт':'перекрыт'}.`);
+  if(result.warning)warning.push(barricadeWarning(result.warning));
+  const forecast=result.barricadeForecast||[];
+  if(forecast.length){
+    const decisions={blocked:'не проедет',breach:'пойдёт напролом',
+      'clear-barricade':'пробьёт центр','clear-wreck':'расчистит проход'};
+    routes.push(...forecast.map(route=>{
+      const estimate=route.delay>.05?`задержится примерно на ${route.delay.toFixed(1).replace('.',',')} с`:'';
+      const effect=decisions[route.decision]||estimate||
+        (route.replanned?'обойдёт баррикаду':'замедлится на ежах');
+      return `${units[route.type]} ${approach[route.lane]} ${effect}`;
+    }));
+  }else summary.push('Следующая атака обойдёт баррикаду.');
+  routes.push('Пунктир показывает путь врагов. Бирюзовые линии показывают, где проедет ваш танк.');
+  if(result.unaffordable)warning.push('Не хватает лома.');
+  return {summary,warning,routes};
+}
+
+function barricadePreview(result){
+  if(!result.ok)return note(reasonLabel(result.reason));
+  const {summary,warning,routes}=barricadeDetails(result);
+  return warning.map(line=>`<p class="warning">${escape(line)}</p>`).join('')+
+    summary.map(note).join('')+
+    '<details><summary>'+icon('compass')+' Маршруты на карте</summary>'+routes.map(note).join('')+'</details>';
 }
 
 function previewText(result,command,run){
@@ -262,30 +357,8 @@ function previewText(result,command,run){
     detail.push(`Прочность после укрепления — ${hp(object)}. Укрепить можно один раз.`);
   }
   if(command?.kind==='barricade'){
-    const point=result.state.world.emplacements.at(-1);
-    const access=result.access||[];
-    detail.push(`Центр · ${point.hp} HP. Цена ${price(result.cost)}.`);
-    if(!point.sections?.length)detail.push('Места для секций нет.');
-    const current=access.find(route=>route.kind==='current');
-    const niche=access.find(route=>route.kind==='niche');
-    if(current)detail.push(`Путь отсюда к штабу ${current.points.length?'открыт':'перекрыт'}.`);
-    if(niche)detail.push(`Выезд из ниши ${niche.points.length?'открыт':'перекрыт'}.`);
-    if(result.warning)detail.push(barricadeWarning(result.warning));
-    const forecast=result.barricadeForecast||[];
-    if(forecast.length){
-      const labels={light:'лёгкий',medium:'средний',heavy:'тяжёлый',boss:'сверхтяж',sapper:'сапёр'};
-      const decisions={blocked:'путь закрыт',breach:'пойдёт на пролом',
-        'clear-barricade':'путь закрыт, расчистит центр','clear-wreck':'расчистит проход'};
-      detail.push(forecast.map(route=>{
-        const estimate=route.delay>.05?`≈ +${route.delay.toFixed(1).replace('.',',')} с`:'';
-        const effect=decisions[route.decision]||estimate||
-          (route.replanned?'обходит баррикаду к штабу':'попадёт под замедление');
-        return `${directionLabel(route.lane)} · ${labels[route.type]} · ${effect}`;
-      }).join('\n'));
-    }else detail.push('Следующая атака обойдёт баррикаду по текущему прогнозу.');
-    detail.push('Пунктир — враги. Бирюзовые линии — проходы для вашего танка.');
-    if(result.unaffordable)detail.push('Не хватает лома.');
-    return detail.join('\n');
+    const {summary,warning,routes}=barricadeDetails(result);
+    return [...summary,...warning,...routes].join('\n');
   }
   if(command?.kind==='mine'){
     detail.push(mineLegend(result.state.world.mines.at(-1)),delay('mine'));
@@ -304,4 +377,4 @@ function barricadeWarning(reason,applied=false){
     :'Постройка перекроет мост. Можно строить и начать волну.';
   return applied?'Проход закрыт. Можно начать волну.':'Проход будет закрыт. Можно строить и начать волну.';
 }
-module.exports={renderObjectMenu,previewText,barricadeWarning,moves,gunName,repairAmount};
+module.exports={healthForecast,isBaseHealth,renderObjectMenu,barricadePreview,previewText,barricadeWarning,moves,gunName,repairAmount};

@@ -1,7 +1,10 @@
 'use strict';
 const {escape}=require('./dom.js');
+const {icon,badge}=require('./art.js');
 const {weaponLabel,vehicleLabel,formatTime}=require('./model.js');
 const {crossingColors,crossingRoadWidth}=require('./terrain.js');
+const {VEHICLES}=require('../content/vehicles.js');
+
 function arenaMap(arena){
   const rect=(r,fill)=>`<rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" fill="${fill}"/>`;
   const roads=(arena.roadCenterlines??[]).map(line=>`<polyline points="${line.map(point=>point.join(',')).join(' ')}" fill="none" stroke="${crossingColors.road}" stroke-width="${crossingRoadWidth}" stroke-linecap="round" stroke-linejoin="round"/>`).join('');
@@ -10,14 +13,83 @@ function arenaMap(arena){
       arena.water.map(r=>rect(r,crossingColors.water)).join('')+
       (arena.bridge?rect(arena.bridge,crossingColors.deck):'')
     : '';
-  return `<svg viewBox="0 0 ${arena.width} ${arena.height}" role="img" aria-label="Схема арены ${escape(arena.name)}"><rect width="${arena.width}" height="${arena.height}" fill="#83b454"/>${(arena.roads||[]).map(r=>rect(r,'#e7c484')).join('')}${roads}${crossing}${(arena.walls||[]).map(r=>rect(r,r.style==='warehouse'?'#7797a7':'#9b5038')).join('')}<rect x="${arena.base.x-arena.base.w/2}" y="${arena.base.y-arena.base.h/2}" width="${arena.base.w}" height="${arena.base.h}" fill="#174997"/>${Object.values(arena.gates||{}).map(g=>`<circle cx="${g.x}" cy="${g.y}" r=".65" fill="#e04837"/>`).join('')}<circle cx="${arena.playerStart.x}" cy="${arena.playerStart.y}" r=".55" fill="#2179ff"/></svg>`;
+  const {width,height,base,playerStart}=arena;
+  const scale=height/22;
+  return `<svg class="arena-map" viewBox="0 0 ${width} ${height}" role="img" aria-label="Схема арены ${escape(arena.name)}">
+    <rect width="${width}" height="${height}" fill="#789651"/>
+    ${(arena.roads||[]).map(r=>rect(r,'#d8b77e')).join('')}${roads}${crossing}
+    ${arena.walls.map(r=>rect(r,r.style==='warehouse'?'#7797a7':'#96553c')).join('')}
+    <g fill="#d94b34" stroke="#833421" stroke-width=".25">
+    ${Object.values(arena.gates).map(g=>`<circle cx="${g.x}" cy="${g.y}" r="${.72*scale}"/>`).join('')}</g>
+    <rect x="${base.x-scale}" y="${base.y-scale}" width="${2*scale}" height="${2*scale}" fill="#195d91" stroke="#e2fffb" stroke-width=".32"/>
+    <circle cx="${playerStart.x}" cy="${playerStart.y}" r="${.55*scale}" fill="#263f8d"/></svg>`;
+}
+
+function recordList(profile,arenas){
+  const records=Object.entries(profile.records).map(([key,record])=>{
+    const [arenaId,vehicleId,route]=key.split(':');
+    const name=arenas.find(a=>a.id===arenaId)?.name;
+    const branch=letter=>letter==='M'?'мини-босс':'на время';
+    return `<li><div><strong>${escape(name)} (${vehicleLabel(vehicleId).toLowerCase()})</strong>
+      <span>5-я волна — ${branch(route[0])}, 10-я — ${branch(route[1])}</span></div>
+      <div><strong>${record.won?'Победа':`Волна ${record.wave}`}</strong>
+      <span>${icon('clock')} ${formatTime(record.battleTime)} ${icon('aim')} ${record.kills}</span></div></li>`;
+  });
+  const mastery=(key,text)=>{
+    const done=profile.mastery?.includes(key);
+    return `<p${done?' class="reward"':''}>${icon(done?'check':'medal')}${done?'<span class="sr-only">Выполнено. </span>':''}${text}</p>`;
+  };
+  return `<details class="records"><summary>Рекорды и достижения</summary>
+    ${records.length?`<ul class="record-list">${records.join('')}</ul><p>Из двух побед в зачёт идёт более быстрая.</p>`:'<p>Первый результат появится после забега.</p>'}
+    ${mastery('victory-wheels','Победите на колёсах.')}
+    ${mastery('gun-tank-and-point','За один забег попадите по врагам из одного и того же орудия на танке и на турели.')}
+  </details>`;
+}
+
+const descriptions={
+  fork:'Длинная улица с развилкой',courtyard:'Два коротких обхода',
+  'fork-large':'Вдвое шире первой карты','mill-crossing':'Единственный мост на севере'
+};
+function radio(name,id,selected,open=true){
+  return `<input type="radio" name="${name}" value="${escape(id)}"${id===selected?' checked':''}${open?'':' disabled'}>
+    <span class="choice-mark">${icon(open?'check':'lock')}</span>`;
 }
 function renderHangar(view,selection){
-  const profile=view.profile,arenas=view.arenas,selectedArena=selection.arenaId||view.run.arenaId,vehicle=selection.vehicle||view.run.vehicle,weapon=selection.weaponType||'cannon';
-  const vehicleTips=selectedArena==='mill-crossing'
-    ? {tracks:'90 HP · срезают путь через пойму',wheels:'60 HP · быстрее на сухой дороге'}
-    : {tracks:'90 HP · устойчивы на камнях',wheels:'60 HP · быстрее на дороге'};
-  const records=Object.entries(profile.records).map(([key,record])=>{const [arenaId,vehicleId,route]=key.split(':');return `<li><strong>${escape(arenas.find(arena=>arena.id===arenaId).name)} · ${vehicleLabel(vehicleId)} · ${escape(route)}</strong><span>${record.won?'Победа':`Волна ${record.wave}`} · ${formatTime(record.battleTime)} · ${record.kills} целей</span></li>`;}).join('');
-  return `<section class="hangar" aria-labelledby="hangar-title"><span class="eyebrow">Трофейная оборона</span><h2 id="hangar-title">Ангар</h2><div class="arena-grid">${arenas.map(arena=>`<label class="arena-card${arena.id===selectedArena?' selected':''}"><input type="radio" name="arena" value="${escape(arena.id)}"${arena.id===selectedArena?' checked':''}>${arenaMap(arena)}<strong>${escape(arena.name)}</strong><span>${escape(arena.summary)}</span></label>`).join('')}</div><fieldset><legend>Платформа</legend><div class="vehicle-grid">${['tracks','wheels'].map(id=>{const open=profile.vehicles.includes(id);return `<label class="vehicle-card${vehicle===id?' selected':''}${open?'':' locked'}"><input type="radio" name="vehicle" value="${id}"${vehicle===id?' checked':''}${open?'':' disabled'}><strong>${id==='tracks'?'▰':'◉'} ${vehicleLabel(id)}</strong><span>${vehicleTips[id]}</span>${open?'':'<small>Открываются после первого боя.</small>'}</label>`;}).join('')}</div></fieldset><label class="field">Стартовое орудие<select data-role="hangar-weapon">${['cannon','flame','tesla'].map(type=>`<option value="${type}"${weapon===type?' selected':''}${profile.weapons.includes(type)?'':' disabled'}>${weaponLabel(type)}${profile.weapons.includes(type)?'':' — попадите из трофея по врагу'}</option>`).join('')}</select></label><details><summary>Личные результаты и мастерство</summary><p class="muted">15 волн · две буквы обозначают волну 5 и волну 10. M — мини-босс, T — оборона по времени. При равных победах учитывается время боя.</p><ul class="record-list">${records||'<li>Первый результат ещё впереди.</li>'}</ul><p class="muted">Победите на колёсах. Попадите по врагам из одного трофейного орудия на танке и на турели за один забег.</p>${profile.mastery?.length?`<p class="reward">Выполнено: ${escape(profile.mastery.map(id=>({'victory-wheels':'Победа на колёсах','gun-tank-and-point':'Один ствол на танке и точке'}[id]||id)).join(', '))}</p>`:''}</details></section>`;
+  const {profile,arenas,run}=view;
+  const arenaId=selection.arenaId||run.arenaId,vehicle=selection.vehicle||run.vehicle,weapon=selection.weaponType||'cannon';
+  const arenaCards=arenas.map(arena=>`<label class="arena-card${arena.id===arenaId?' selected':''}">
+    ${radio('arena',arena.id,arenaId)}${arenaMap(arena)}
+    <span class="hangar-info"><strong>${escape(arena.name)}</strong>
+    <span>${escape(descriptions[arena.id]||arena.summary)}</span>
+    <small>${arena.width} × ${arena.height}</small></span>
+  </label>`);
+  const vehicles=['tracks','wheels'].map(id=>{
+    const open=profile.vehicles.includes(id),spec=VEHICLES[id];
+    const surface=arenaId==='mill-crossing'?'В пойме':'На камнях';
+    const speed=n=>String(n).replace('.',',');
+    return `<label class="vehicle-card${vehicle===id?' selected':''}${open?'':' locked'}">
+      ${radio('vehicle',id,vehicle,open)}
+      <span class="gear-title">${badge(id)}<strong>${vehicleLabel(id)}</strong></span>
+      <span class="gear-stats"><span>Прочность <b>${spec.maxHp} HP</b></span>
+      <span>На дороге <b>${speed(spec.speed.road)}</b></span><span>${surface} <b>${speed(spec.speed.rough)}</b></span></span>
+    </label>`;
+  });
+  const weapons=['cannon','flame','tesla'].map(type=>{
+    const open=profile.weapons.includes(type);
+    return `<label class="gun-card${weapon===type?' selected':''}${open?'':' locked'}">
+      ${radio('hangar-weapon',type,weapon,open)}${badge(type)}<strong>${weaponLabel(type)}</strong>
+    </label>`;
+  });
+  return `<section class="hangar" aria-labelledby="hangar-title">
+    <h2 id="hangar-title">${icon('hangar')} Ангар</h2>
+    <fieldset><legend>Карта</legend><div class="arena-grid">${arenaCards.join('')}</div></fieldset>
+    <fieldset><legend>Шасси <small>Скорость в клетках за секунду</small></legend><div class="vehicle-grid">${vehicles.join('')}</div>
+      ${!profile.vehicles.includes('wheels')?`<p class="lock-hint">${icon('lock')} Колёса откроются после первого боя.</p>`:''}
+    </fieldset>
+    <fieldset><legend>Стартовое орудие</legend><div class="gun-grid">${weapons.join('')}</div>
+      ${profile.weapons.length<3?`<p class="lock-hint">${icon('lock')} Попадите по врагу из трофейного орудия, чтобы взять его на старте.</p>`:''}
+    </fieldset>
+    ${recordList(profile,arenas)}
+  </section>`;
 }
 module.exports={renderHangar,arenaMap};

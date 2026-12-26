@@ -31,6 +31,18 @@ test('the upgrade dock leaves the recipient open until a specific object is chos
   assert.doesNotMatch(html,/Применить/);
 });
 
+test('offers put the benefit and a distinct illustration on each button, without a second tooltip',()=>{
+  for(const [id,value] of [['turret','+70%'],['acceleration','+80%'],['range','+25%'],
+    ['opening-shot','+60%'],['retarget','−60%'],['barricade','+50%']]){
+    const {session}=fixture([id]);
+    const html=renderChoices(session.view());
+    const first=html.slice(html.indexOf('data-upgrade="'+id+'"'),html.indexOf('</button>'));
+    assert.match(first,/class="badge-art/);
+    assert.ok(first.includes(value),id);
+    assert.doesNotMatch(first,/title=|·|→/);
+  }
+});
+
 test('preview uses the chosen mount and real occlusion, with no writes or journal events',()=>{
   const {session,run,point,second}=fixture();
   const before=JSON.stringify(run);
@@ -80,10 +92,10 @@ test('multiple identical guns retain separate targets and the bonus follows exac
 
 test('each offer shows the correct change and single or global bonuses do not need a weapon',()=>{
   const {upgradeTargets,effectSummary}=require('../experiments/tank-roguelite/src/ui/upgrades.js');
-  for(const [id,change,size] of [
-    ['acceleration','9 → 16,2',1],['turret','3,2 → 5,44',1],
-    ['range','3,8 → 4,75',5],['opening-shot','13 → 20,8',5],
-    ['retarget','220 → 88',2],['barricade','190 → 285',1]
+  for(const [id,oldValue,newValue,size] of [
+    ['acceleration','9','16,2',1],['turret','3,2','5,44',1],
+    ['range','3,8','4,75',5],['opening-shot','13','20,8',5],
+    ['retarget','220','88',2],['barricade','190','285',1]
   ]){
     const {session,run,point}=fixture([id]);
     const weaponId=size===5?point.weaponId:undefined;
@@ -91,7 +103,10 @@ test('each offer shows the correct change and single or global bonuses do not ne
     assert.equal(targets.length,size);
     const preview=session.preview({type:'upgrade',id,weaponId});
     assert.ok(preview.ok,preview.reason);
-    assert.ok(effectSummary(run,id,weaponId).includes(change),id);
+    const comparison=effectSummary(run,id,weaponId);
+    assert.ok(comparison.includes('Сейчас</span>'+oldValue+'<'),id);
+    assert.ok(comparison.includes('С бонусом</span>'+newValue+'<'),id);
+    assert.doesNotMatch(comparison,/·|→/);
     if(id==='barricade')assert.equal(preview.state.world.emplacements[1].hp,45);
     if(!weaponId)assert.equal(session.action('upgrade',{id}).ok,true);
   }
@@ -111,6 +126,18 @@ test('confirmation and labels avoid close targets at all four edges',()=>{
     }
   }
   assert.equal(placeNear({x:0,y:0},area,area,[]),null);
+});
+
+test('the shelf clears both the mill tank and the adjacent tower before selection',()=>{
+  const {panelPosition}=require('../experiments/tank-roguelite/src/ui/upgrades.js');
+  const area={width:1280,height:800},tank={x:626,y:651,width:28,height:28};
+  const labels=[tank,{x:459,y:474,width:28,height:28},{x:295,y:709,width:690,height:68}];
+  const shelf=panelPosition({x:565,y:642,width:150,height:64},area,labels);
+  assert.ok(labels.every(b=>shelf.x+shelf.width<=b.x||shelf.x>=b.x+b.width||shelf.y+shelf.height<=b.y||shelf.y>=b.y+b.height));
+  assert.deepEqual(panelPosition(shelf,area,labels),shelf);
+  const edge={x:0,y:0,width:35,height:35};
+  const hud=panelPosition({x:10,y:10,width:115,height:44},area,[edge]);
+  assert.ok(hud.x>=edge.width||hud.y>=edge.height);
 });
 
 test('preview never silently upgrades a missing selection or a gun scrapped during inspection',()=>{

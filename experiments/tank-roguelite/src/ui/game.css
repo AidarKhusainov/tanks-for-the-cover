@@ -1,6 +1,6 @@
 *{box-sizing:border-box}
 :root{
-  color-scheme:dark;--ink:#091725;--pane:#182c3f;--line:#587588;--fg:#fff9df;--text:#dce7e9;
+  color-scheme:dark;--ink:#091725;--pane:#14283b;--line:#57748a;--fg:#fff9df;--text:#dce7e9;
   --gold:#ffd364;--blue:#8fe0ff;--green:#73e8b3;--muted:#bad0d9;
   --edge:clamp(10px,2.1vmin,22px);--field-margin:16px;
   --relief:0 0 0 2px var(--ink),0 4px 0 2px #071422a8,inset 0 2px #ffffff18,inset 0 -3px #0003;
@@ -14,8 +14,9 @@ h2,h3,strong,button{font-weight:800}
 h2{font-size:clamp(21px,3vw,30px);letter-spacing:-.7px}
 h3{font-size:16px}
 .icon{width:20px;height:20px;flex-shrink:0;vertical-align:middle}
-button,select{font:inherit;color:var(--fg);cursor:pointer;border:2px solid var(--line);border-radius:4px;min-height:40px;
-  font-weight:700;font-size:14px;background:#243f53;padding:7px 12px;touch-action:manipulation}
+.badge-art{flex:none;display:inline-block;vertical-align:middle}
+button,select{font:inherit;color:var(--fg);cursor:pointer;border:2px solid var(--line);border-radius:6px;min-height:40px;
+  font-weight:700;font-size:14px;background:#203b52;padding:7px 12px;touch-action:manipulation}
 button{display:inline-flex;align-items:center;justify-content:center;gap:7px;line-height:1.2;box-shadow:var(--relief)}
 button:hover:enabled,select:hover{border-color:var(--gold);background:#33566a}
 button:active:enabled{box-shadow:inset 0 3px #09172560}
@@ -65,9 +66,9 @@ button.spot[aria-expanded=true] i,.placing button:not(.eligible) i{visibility:hi
 }
 .prize{position:absolute;left:-18px;top:-18px;pointer-events:none;z-index:11;background:#41291b;color:var(--gold);
   border:3px solid var(--gold);box-shadow:0 2px 7px #0008;display:grid;place-items:center;border-radius:6px;width:36px;height:36px}
-.base-life,.respawn{position:absolute;left:50%;top:56.6%;transform:translateX(-50%);background:#102236e8;
+.base-life,.respawn{position:absolute;transform:translateX(-50%);background:#102236e8;
   pointer-events:none;padding:1px 5px;color:var(--fg);font:bold clamp(11px,1.24vw,14px)/1.2 monospace}
-.respawn{top:76%;border:2px solid #92d8ff;font-size:20px;padding:6px}
+.respawn{border:2px solid #92d8ff;font-size:20px;padding:6px}
 .stat,.menu-key,.undo-key,.wave-key,[data-role=battle-wave]{position:absolute;z-index:9}
 .stat,.menu-key{top:var(--edge)}
 .menu-key,.wave-key,[data-role=battle-wave]{right:var(--edge)}
@@ -123,7 +124,7 @@ button:is(:focus-visible,.armed)>.tip,.launch[data-action=open-storage]>.tip{dis
   .onboarding .primary{font-size:13px;padding:7px}
 }
 .guide,.onboarding,dialog,.popup-content,.final-prep,.upgrade-hint,.upgrade-confirm{
-  background:var(--pane);border:2px solid #7693a2;border-radius:5px;box-shadow:var(--relief),0 12px 30px #04122644;
+  background:var(--pane);border:2px solid #68899c;border-radius:9px;box-shadow:var(--relief),0 12px 30px #04122644;
   color:var(--fg);padding:14px}
 .guide{position:absolute;z-index:8;width:min(254px,88vw);padding:12px 14px}
 .guide h3{margin:0 0 4px;color:var(--gold)}
@@ -147,29 +148,23 @@ dialog p,.hint{margin-top:8px;color:var(--text);font-size:14px}
 .help h3,details{margin-top:15px}
 summary{cursor:pointer;color:var(--blue);font-weight:bold}
 .help .action-row,.result .action-row{margin-top:14px}
-.arena-grid,.vehicle-grid,.result-stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}
-.arena-card,.vehicle-card{position:relative;border:2px solid var(--line);padding:8px;display:grid;gap:4px;font-size:13px;cursor:pointer}
-.arena-card.selected,.vehicle-card.selected{border-color:var(--gold);background:#304350}
-.arena-card svg{display:block;width:100%;height:auto}
-.arena-card span,.vehicle-card span,.muted{color:var(--text)}
-.arena-card input,.vehicle-card input{position:absolute;right:5px;top:5px;accent-color:var(--gold)}
-.vehicle-card strong{padding-right:18px}
-fieldset{padding:0;border:none;margin:0}
+.muted{color:var(--text)}
+fieldset{padding:0;border:none;margin:0;min-width:0}
 .field,select{display:block;width:100%}
 .field{font-size:13px;margin:9px 0}
 select{margin-top:4px;min-width:0;font-size:13px;padding:5px}
-.record-list{padding-left:17px}
-.record-list span{display:block;color:var(--text)}
-.result-stats{grid-template-columns:repeat(3,1fr)}
-.result-stats strong,.receipt strong{display:block;font-size:21px;color:var(--gold)}
-.result-stats span{font-size:13px}
-.unlock,.receipt>span{display:block;margin-top:9px}
-.receipt details{color:var(--muted)}
 @media(max-width:600px){
   .wave-number,.launch{min-height:44px;font-size:14px}
   .launch{padding:8px}
   .notice{max-width:95vw;width:max-content}
   .guide{padding:10px}
   .stat{font-size:17px}
+}
+/* Keep the tank in the southern bay reachable beside the wave button. */
+@media(max-width:600px) and (orientation:landscape){
+  .arena .wave-key{max-width:calc(50% - 34px);grid-template-columns:minmax(0,1fr)}
+  .wave-key .launch,.wave-key .wave-number{font-size:13px;padding:4px 6px;gap:4px}
+  .wave-key .wave-number{min-width:68px}
+  .wave-key .counter{padding-left:5px}
 }
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}

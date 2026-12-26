@@ -1,0 +1,126 @@
+'use strict';
+const {icon,badge}=require('./art.js');
+const {escape}=require('./dom.js');
+const {gateLabel,directionLabel,armorHint,weaponLabel}=require('./model.js');
+const {weaponStats}=require('../domain/battle/weapons.js');
+const {WEAPONS,UPGRADE_EFFECTS}=require('../content/weapons.js');
+const {ENEMIES}=require('../content/vehicles.js');
+
+const number=n=>String(+n.toFixed(2)).replace('.',',');
+const cells=n=>number(n)+' '+(!Number.isInteger(n)||n>=2&&n<=4?'клетки':'клеток');
+const names={light:'Лёгкий танк',medium:'Средний танк',heavy:'Тяжёлый танк',boss:'Сверхтяж'};
+const approaches={west:'с запада',east:'с востока',north:'с севера',south:'с юга'};
+const vehicleName=run=>run.vehicle==='wheels'?'Колёсный танк':'Гусеничный танк';
+
+// Use the same red hull, gold carrier turret and gun colours as the field.
+function portrait({type,carrier,weaponType,miniHp}){
+  const scale={light:.75,medium:.92,heavy:1,boss:1.08}[type];
+  const cylinder=weaponType==='tesla'?'#ce83ff':weaponType==='flame'?'#ff892c':'#a4c5d7';
+  const barrel=y=>`<g transform="translate(0 ${y})"><path d="M6-3h20v6H6Z" fill="${cylinder}" stroke="#142333" stroke-width="2"/>
+    <path d="M8-1h16" stroke="#fff5ce"/><path d="M22-4h5v8h-5Z" fill="${cylinder}" stroke="#142333" stroke-width="1.8"/></g>`;
+  return `<svg class="trial-tank" viewBox="-24 -19 56 38" aria-hidden="true">
+    <g transform="scale(${scale})" stroke-linejoin="round">
+      <rect x="-19" y="-16" width="37" height="32" fill="#111f2f" rx="3"/>
+      <path d="M-17-12h34m-34 24h34" stroke="#899499" stroke-width="5" stroke-dasharray="3 2"/>
+      <path d="M-17-9h33V9h-33Z" fill="#ce3b36" stroke="#142333" stroke-width="2"/>
+      <path d="M-16-7h29" stroke="#ffc570" stroke-width="2"/>
+      <path d="M-14-4v9m3-9v9" stroke="#842d3a" stroke-width="2"/>
+      ${type==='heavy'||type==='boss'?'<path d="M-14-11h29m-29 22h29" stroke="#ff6248" stroke-width="3"/>':''}
+      ${type==='boss'?barrel(-5)+barrel(5):barrel(0)}
+      <rect x="-8" y="-8" width="18" height="16" rx="${type==='light'?8:4}" fill="#ff6248" stroke="${carrier||miniHp?'#ffe075':'#142333'}" stroke-width="2.5"/>
+      <path d="M-5-3h11v8H-5Z" fill="#ae3430"/><path d="M-5-4h8" stroke="#ffe09a" stroke-width="2"/>
+    </g></svg>`;
+}
+
+function arrival(entry,index,previous){
+  const name=entry.miniHp?'Мини-босс':names[entry.type];
+  const hp=entry.miniHp||(entry.type==='boss'?ENEMIES.boss.maxHp:0);
+  const extra=[entry.carrier?weaponLabel(entry.weaponType):'',hp?hp+' HP':''].filter(Boolean).join(' ');
+  const time=number(entry.at)+' с';
+  return `<li${previous&&entry.at-previous.at>=2?' class="spaced"':''}>
+    <button type="button" data-trial-index="${index}" aria-pressed="${!previous}" data-trial-name="${name}"
+      aria-label="${name}${extra?', '+extra:''}, выезд через ${time}">
+      ${portrait(entry)}${entry.carrier?'<i>'+icon(entry.weaponType)+'</i>':''}<time>${time}</time>
+    </button>
+    <span class="trial-name"><span>${name}</span>${extra?' <b>'+extra+'</b>':''}</span></li>`;
+}
+
+function laneHeader(lane,lanes){
+  const switches=lanes.filter(other=>other!==lane).map(other=>
+    `<button type="button" data-trial-lane="${other}" aria-label="${gateLabel(other)}" title="${gateLabel(other)}">${icon('up')}</button>`);
+  return `<div class="trial-gates"><h4>${icon('compass')}<span>${gateLabel(lane)}</span><span>${directionLabel(lane)}</span></h4>${switches.join('')}</div>`;
+}
+
+function firingButton(spec,enabled){
+  if(!spec)return '<div class="trial-empty">На танке нет орудия</div>';
+  const power=number(WEAPONS[spec.id].damage),range=number(spec.range),cooldown=number(spec.cooldown)+' с';
+  const description=`Урон ${power}. Дальность ${cells(spec.range)}. Перезарядка ${cooldown}.`;
+  const hit='<svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="m12 2 2 6 7-2-4 6 5 4-7 1-3 5-3-5-7-1 5-4-4-6 7 2Z"/></svg>';
+  return `<button type="button" class="primary" data-trial-fire aria-label="Пробный выстрел. ${description}"${enabled?'':' disabled'}>
+    ${badge(spec.id)}<span>Пробный выстрел<span class="trial-stats">
+      <span>${hit}${power}</span><span>${icon('aim')}${range}</span><span>${icon('clock')}${cooldown}</span>
+    </span></span></button>`;
+}
+
+function gunHeader(run,canEquip){
+  const p=run.world.player,gun=run.weapons[p.weaponId];
+  const vehicle=vehicleName(run);
+  const label=gun?weaponLabel(gun.type):'Выбрать';
+  const weapon=canEquip&&run.phase==='prep'?
+    `<button type="button" data-branch="equipment" aria-label="${gun?'Сменить орудие. '+label:'Установить орудие'}">${label}${icon('swap')}</button>`:
+    `<b>${gun?label:'Без орудия'}</b>`;
+  return `<div class="trial-weapon"><h4 title="${vehicle}">${badge(run.vehicle)}<span class="sr-only">${vehicle}</span>${Math.ceil(p.hp)} / ${p.maxHp} HP</h4>${weapon}</div>`;
+}
+
+function details(attack,entries,escort,run,canEquip,spec){
+  const boss=entries.some(q=>q.type==='boss');
+  const summary=attack.duration?'Первые группы':boss?'Броня':escort?'Поддержка':'Подробнее';
+  const notes=[];
+  if(attack.duration){
+    notes.push(attack.warning,'Новую группу выпустят по сигналу. На поле не больше шести машин.');
+  }else if(entries.length){
+    if(entries.some(q=>q.type==='heavy'))notes.push('Без прикрытия тяжёлый танк может задержаться.');
+    if([2,6,14].includes(attack.wave))notes.push(attack.warning);
+    if(boss)notes.push('Сверхтяж выедет после шести танков.',armorHint(),
+      'Зелёное кольцо после рывка означает двойной урон.');
+  }
+  if(escort)notes.push(`Через ${escort.firstDelay} с после выезда Сверхтяжа начнёт подходить подкрепление. Пока он жив, танки выезжают по очереди ${approaches[escort.lane]} и ${approaches[escort.otherLane]}, не чаще раза в ${escort.interval} с.`,
+    'За двумя лёгкими идёт средний, затем снова два лёгких. Если на поле уже два танка помимо Сверхтяжа, остальные ждут.');
+  if(!canEquip&&run.wave===2)notes.push('Подбейте носителя, чтобы получить огнемёт.');
+  let stats='',origin='Без орудия';
+  if(spec){
+    const gun=run.weapons[run.world.player.weaponId],damage=WEAPONS[gun.type].damage;
+    origin=gun.source?weaponLabel(gun.type)+' из волны '+gun.source.wave:
+      {cannon:'Стартовая пушка',flame:'Стартовый огнемёт',tesla:'Стартовая Тесла'}[gun.type];
+    stats=`<div class="trial-facts">
+      <span>Урон <b>${number(damage)}</b></span><span>Дальность <b>${cells(spec.range)}</b></span>
+      <span>Перезарядка <b>${number(spec.cooldown)} с</b></span>
+    </div>`;
+    if(gun.upgrades.includes('opening-shot'))notes.push(`После паузы в ${UPGRADE_EFFECTS.openingRest} с первый выстрел наносит ${number(damage*UPGRADE_EFFECTS.openingShot)} урона.`);
+    if(spec.coneAngle)notes.push('Угол обстрела '+Math.round(spec.coneAngle*180/Math.PI)+'°.');
+    if(spec.jumps)notes.push(`Разряд может задеть до ${spec.jumps} целей, если между ними не больше ${cells(spec.jumpRange)}.`);
+  }
+  return `<details><summary>${summary}</summary>
+    <div class="trial-info" role="region" aria-label="О волне и орудии" tabindex="0">
+      <div class="trial-loadout"><span>${badge(run.vehicle)}${vehicleName(run)}</span><span>${spec?badge(spec.id):''}${escape(origin)}</span></div>
+      ${stats}${notes.map(n=>'<p>'+escape(n)+'</p>').join('')}
+    </div></details>`;
+}
+
+function renderGunline({run,attack},lane,canEquip=false){
+  const {queue=[],groups=[]}=attack||{};
+  const lanes=[...new Set(groups.flatMap(g=>g.otherLane?[g.lane,g.otherLane]:[g.lane]))];
+  lane=lane||queue[0]?.lane||lanes[0];
+  const escort=groups.find(g=>g.whileBossAlive&&(g.lane===lane||g.otherLane===lane));
+  const entries=queue.filter(q=>q.lane===lane&&!q.escort&&(!attack.duration||q.pack<3));
+  const empty=escort?'Поддержка Сверхтяжа':attack?.duration?'Эти ворота откроются позже.':'С этой стороны атаки не будет.';
+  const targets=entries.length?`<ol class="trial-lineup">${entries.map((q,i)=>arrival(q,queue.indexOf(q),entries[i-1])).join('')}</ol>`:
+    `<div class="trial-empty">${empty}</div>`;
+  const spec=weaponStats(run,run.world.player);
+  return `<div class="trial-dock" data-lane="${escape(lane)}">
+    ${laneHeader(lane,lanes)}${targets}
+    ${gunHeader(run,canEquip)}${firingButton(spec,entries.length>0)}
+    ${details(attack||{},entries,escort,run,canEquip,spec)}
+  </div>`;
+}
+module.exports={renderGunline};

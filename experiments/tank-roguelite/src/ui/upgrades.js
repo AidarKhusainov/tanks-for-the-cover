@@ -7,13 +7,13 @@ const {weaponEffect,weaponsFor}=require('../domain/run/upgrades.js');
 const {escape,origin,button,scrapMark}=require('./dom.js');
 const {connectionCost}=require('../domain/run/workshop.js');
 const {weaponLabel,reasonLabel}=require('./model.js');
-const {icon}=require('./art.js');
+const {icon,badge}=require('./art.js');
 
 function upgradeTargets(run,id){
   const {player,base,emplacements}=run.world;
   const points=emplacements.filter(o=>o.kind==='point'&&o.hp>0);
   if(id==='barricade')return emplacements.filter(o=>o.kind==='barricade'&&o.hp>0)
-    .map(object=>({object,label:`${Math.ceil(object.hp)} → ${Math.ceil(object.hp*UPGRADE_EFFECTS.barricade)} HP`}));
+    .map(object=>({object,label:`+${Math.ceil(object.hp*UPGRADE_EFFECTS.barricade)-Math.ceil(object.hp)} HP`}));
   if(id==='turret'||id==='acceleration')return [{object:player,label:'Ваш танк'}];
   const targets=[];
   const eligible=new Set(weaponsFor(run,id));
@@ -22,7 +22,7 @@ function upgradeTargets(run,id){
     if(id==='retarget'&&object===player)return;
     const name=weaponLabel(gun.type);
     targets.push({object,label,weaponId:gun.id,type:gun.type,disabled:!eligible.has(gun),
-      title:`${label} · ${name} · ${origin(gun)}`});
+      title:`${label}, ${name}, ${origin(gun)}`});
   }
   add(run.weapons[player.weaponId],player,'Ваш танк');
   add(run.weapons[base.weaponId],base,'Штаб');
@@ -38,14 +38,15 @@ function upgradeTargets(run,id){
 const number=n=>String(+n.toFixed(3)).replace('.',',');
 function effectSummary(run,id,weaponId){
   const effects=UPGRADE_EFFECTS;
-  const change=(value,multiplier)=>number(value)+' → '+number(value*multiplier);
+  const change=(label,value,multiplier)=>`<span class="upgrade-unit">${label}</span>
+    <span class="upgrade-values"><b><span>Сейчас</span>${number(value)}</b><b><span>С бонусом</span>${number(value*multiplier)}</b></span>`;
   switch(id){
-    case 'turret':return 'Поворот '+change(vehicleStats(run).turretTurnRate,effects.turret)+' рад/с';
-    case 'acceleration':return 'Ускорение '+change(vehicleStats(run).acceleration,effects.acceleration)+' кл/с²';
-    case 'range':return 'Дальность '+change(WEAPONS[run.weapons[weaponId].type].range,effects.range)+' кл.';
-    case 'opening-shot':return `Урон после ${effects.openingRest} с без огня `+change(WEAPONS[run.weapons[weaponId].type].damage,effects.openingShot);
-    case 'retarget':return 'Смена цели '+change(BATTLE.retargetSeconds*1000,effects.retarget)+' мс';
-    case 'barricade':return 'Новая баррикада '+change(DEFENSES.barricade.hp,effects.barricade)+' HP';
+    case 'turret':return change('Поворот башни, рад/с',vehicleStats(run).turretTurnRate,effects.turret);
+    case 'acceleration':return change('Ускорение, кл/с²',vehicleStats(run).acceleration,effects.acceleration);
+    case 'range':return change('Дальность, клетки',WEAPONS[run.weapons[weaponId].type].range,effects.range);
+    case 'opening-shot':return change(`Урон после ${effects.openingRest} с паузы`,WEAPONS[run.weapons[weaponId].type].damage,effects.openingShot);
+    case 'retarget':return change('Смена цели, мс',BATTLE.retargetSeconds*1000,effects.retarget);
+    case 'barricade':return change('Новая баррикада, HP',DEFENSES.barricade.hp,effects.barricade);
   }
 }
 
@@ -81,7 +82,40 @@ function placeNear(anchor,area,size,busy,clearance=0){
   }
   return best;
 }
-function arrange(layer,{arena},targets){
+function panelPosition(rect,area,busy){
+  const {x,y,width,height}=rect;
+  if(!busy.some(b=>x<b.x+b.width+4&&x+width+4>b.x&&y<b.y+b.height+4&&y+height+4>b.y))return rect;
+  return placeNear({x:x+width/2,y:y+height/2},area,rect,busy)||rect;
+}
+
+// Reserve every possible target before a card is chosen. Only a viewport
+// change can affect these positions while moving between the two offers.
+function placePanels(layer,{arena,run},panels){
+  const area=layer.closest('.arena').getBoundingClientRect(),frame=layer.getBoundingClientRect();
+  const scale=frame.width/arena.width;
+  const {player,base,emplacements}=run.world;
+  const busy=[player,base,...emplacements.filter(o=>o.hp>0)].map(o=>{
+    const r=Math.max(14,(o.w?o.w*.74:o.r+.42)*scale);
+    return {x:frame.left-area.left+o.x*scale-r,y:frame.top-area.top+o.y*scale-r,width:2*r,height:2*r};
+  });
+  for(const panel of panels)panel.style.translate='';
+  const options=layer.closest('.arena').querySelector('.decisions.upgrade');
+  options.classList.remove('split');
+  const tank=busy[0],bottom=options.getBoundingClientRect().top-area.top;
+  if(tank.y+tank.height+4>bottom&&Math.abs(player.x-arena.width/2)*scale<8){
+    options.classList.add('split');
+    options.style.setProperty('--tank-gap',Math.ceil(tank.width+24)+'px');
+  }
+  for(const panel of panels){
+    const {left,top,width,height}=panel.getBoundingClientRect();
+    if(!width||!height)continue;
+    const rect={x:left-area.left,y:top-area.top,width,height};
+    const spot=panelPosition(rect,area,busy);
+    if(spot!==rect)panel.style.translate=(spot.x-rect.x)+'px '+(spot.y-rect.y)+'px';
+    busy.push(spot);
+  }
+}
+function arrange(layer,{arena},targets,overlays){
   const area={width:layer.clientWidth,height:layer.clientHeight},scale=area.width/arena.width;
   const markers=[...layer.querySelectorAll('.upgrade-mark')];
   const anchors=targets.filter(t=>t.object).map(({object:o})=>({x:o.x*scale,y:o.y*scale,r:Math.max(14,(o.w?o.w*.74:o.r+.42)*scale)}));
@@ -108,19 +142,24 @@ function arrange(layer,{arena},targets){
     if(!el.disabled)holes.push(`radial-gradient(circle ${r+5}px at ${x}px ${y}px, transparent 70%, #000 100%)`);
   });
   for(const el of layer.querySelectorAll('.upgrade-shadow,.upgrade-range'))el.style.maskImage=holes.join(',');
+  const frame=layer.getBoundingClientRect();
+  for(const panel of overlays){
+    const {left,top,width,height}=panel.getBoundingClientRect();
+    if(width&&height)busy.push({x:left-frame.left,y:top-frame.top,width,height});
+  }
   markers.forEach((el,i)=>place(el.querySelector('span'),anchors[i],busy[i]));
 }
 
 function marker(t,personal,selected){
   const tag=personal?'button':'div';
   const attrs=personal?`type="button" data-upgrade-target="${escape(t.weaponId)}" aria-pressed="${selected}"${t.disabled?' disabled':''}`:'';
-  const title=(t.title||t.label)+(t.disabled?' · Уже улучшено':'');
-  return `<${tag} class="upgrade-mark" ${attrs} aria-label="${escape(title)}" title="${escape(title)}">
+  const title=(t.title||t.label)+(t.disabled?', уже улучшено':'');
+  return `<${tag} class="upgrade-mark" ${attrs} aria-label="${escape(title)}">
     <span>${t.type?icon(t.type):''}${escape(t.label)}${t.disabled?' ✓':''}</span></${tag}>`;
 }
 function reserveButton(t,selected){
   return `<button type="button" data-upgrade-target="${escape(t.weaponId)}" aria-pressed="${selected}"${t.disabled?' disabled':''}
-      aria-label="${escape(t.title)}" title="${escape(t.title)}">${icon(t.type)}<span>${weaponLabel(t.type)}
+      aria-label="${escape(t.title)}">${badge(t.type)}<span>${weaponLabel(t.type)}
       <small>${t.disabled?'Улучшено':t.label}</small></span></button>`;
 }
 
@@ -137,17 +176,28 @@ function createUpgradePicker(root,onPreview){
   const option=id=>[...dock.querySelectorAll('[data-upgrade]')].find(el=>el.dataset.upgrade===id);
   const target=id=>[...root.querySelectorAll('[data-upgrade-target]')].find(el=>el.dataset.upgradeTarget===id);
   const apply=()=>get('[data-action="apply-upgrade"]');
+  const fixedPanels=[...root.querySelectorAll('.stat,.menu-key')];
   function position(){
-    const size=frame.clientWidth+'/'+frame.clientHeight+'/'+root.ownerDocument.defaultView.innerWidth;
+    const {innerWidth,innerHeight}=root.ownerDocument.defaultView;
+    const size=[frame.clientWidth,frame.clientHeight,innerWidth,innerHeight].join('/');
     if(size===dimensions)return;
     dimensions=size;
-    arrange(layer,view,targets);
-    const panel=info.querySelector('.upgrade-confirm');
-    if(panel){
-      const rect=panel.getBoundingClientRect();
-      if(rect.top<0||rect.bottom>root.ownerDocument.defaultView.innerHeight)
-        panel.scrollIntoView({block:'nearest',behavior:'instant'});
+    const panels=[...fixedPanels,info,...dock.querySelectorAll('.upgrade-option,.upgrade-links'),dock.querySelector('.upgrade-reserve')];
+    placePanels(layer,view,panels);
+    arrange(layer,view,targets,panels);
+  }
+  function comparison(t){
+    const id=card.id,{run}=view;
+    const title=t?t.label+', '+weaponLabel(t.type):id==='barricade'?'Все баррикады':card.targetLabel;
+    let note='';
+    if(t&&!t.object)note='После установки';
+    if(!targets.length){
+      const wall=id==='barricade',cost=wall?ECONOMY.barricade:connectionCost(run);
+      note=cost?(wall?'Постройка ':'Установка ')+scrapMark(-cost):'После установки';
     }
+    return `<div class="upgrade-compare${id==='range'&&t?.object?' with-range':''}">
+      <strong>${escape(title)}</strong>${effectSummary(run,id,t?.weaponId)}
+      ${note?`<small>${note}</small>`:''}</div>`;
   }
   function update(){
     const {run,arena}=view,id=card?.id,personal=weaponEffect(id);
@@ -157,62 +207,48 @@ function createUpgradePicker(root,onPreview){
     const ready=card&&(!personal||picked);
     preview=ready?onPreview({type:'upgrade',id,weaponId:selected||undefined}):null;
     const reserves=targets.filter(t=>!t.object);
-    dock.querySelector('.upgrade-reserve').innerHTML=reserves.map(t=>reserveButton(t,t===picked)).join('');
-    let title=teaching?'Первое улучшение':'Выберите бонус';
-    let tip='Бесплатно до конца забега';
+    const shelf=dock.querySelector('.upgrade-reserve'),scroll=shelf.scrollLeft;
+    shelf.innerHTML=reserves.map(t=>reserveButton(t,t===picked)).join('');
+    shelf.scrollLeft=scroll;
+    let title=teaching?'Выберите первое улучшение':'Выберите улучшение';
+    let tip='Бонус останется до конца забега';
     if(view.upgradeOffers.every(o=>o.available===false)){
       title='Нет подходящих орудий';
-      tip='Вернитесь на карту и отмените разбор орудия.';
+      tip='На карте отмените разбор орудия.';
     }else if(personal){
-      title=picked?'Сменить цель можно на карте':('Выберите орудие на карте'+(reserves.some(t=>!t.disabled)?' или на складе':''));
-      tip=picked&&preview?.contours?.length?'Пунктир — сейчас · зелёная линия — после улучшения':
-        'Бонус остаётся на орудии при переносе. Esc — назад.';
-    }else if(card){
-      title=id==='retarget'?'Турели и вооружённый штаб':card.targetLabel;
-      tip=id==='retarget'?'Бонус для всех нынешних и будущих установок.':
-        id==='barricade'?'Бонус для всех нынешних и будущих баррикад.':'Бонус остаётся на танке при смене орудия.';
-      if(!targets.length)tip='Пока нет получателей. Бонус действует на будущие постройки.';
+      title='Выберите орудие';
+      tip=reserves.some(t=>!t.disabled)?'На карте или на складе':'Нажмите на подсвеченную цель';
     }
-    let confirm='';
-    if(preview?.ok){
-      const label=picked?picked.title:card.title;
-      const cost=id==='barricade'?ECONOMY.barricade:connectionCost(run);
-      const note=picked&&!picked.object?'После установки':!targets.length&&cost?`Постройка отдельно ${scrapMark(-cost)}`:'';
-      confirm=`<div class="upgrade-confirm">
-        <div role="status"><strong>${picked?icon(picked.type):icon('up')} ${escape(label)}</strong><small>${escape(effectSummary(run,id,selected))}</small>${note?`<small>${note}</small>`:''}</div>
-        ${button('Назад','back-upgrade',{className:'quiet'})}
-        ${button('Применить','apply-upgrade',{className:'primary',symbol:'check'})}</div>`;
-    }else if(preview)tip=reasonLabel(preview.reason);
+    if(preview&&!preview.ok)tip=reasonLabel(preview.reason);
     hovered='';
-    hint=`${icon('up')}${escape(title)}<small>${escape(tip)}</small>`;
+    hint=`<strong>${icon('up')}${escape(title)}</strong><small>${escape(tip)}</small>`;
     layer.innerHTML=`<div class="upgrade-shadow"></div>
       <div class="upgrade-contours">${contourMarkup(preview?.contours||[],arena)}</div>
       <div class="upgrade-marks">${targets.filter(t=>t.object).map(t=>marker(t,personal,t===picked)).join('')}</div>`;
-    info.innerHTML=confirm||`<div class="upgrade-hint" role="status">${hint}</div>`;
-    dock.classList.toggle('aiming',!!card);
-    if(card&&!confirm)info.insertAdjacentHTML('beforeend',button('Назад','back-upgrade',{className:'quiet'}));
+    info.innerHTML=`<div class="upgrade-confirm">
+      <div class="upgrade-readout" role="status">${preview?.ok?comparison(picked):hint}</div>
+      ${card?`<div class="upgrade-controls">
+        ${button('Назад','back-upgrade',{className:'quiet',symbol:'undo'})}
+        ${button('Применить','apply-upgrade',{className:'primary',symbol:'check',disabled:!preview?.ok})}</div>`:''}</div>`;
     dimensions='';position();
   }
   // Keep the actual button in the DOM while the pointer or focus moves across it.
   function hover(el){
-    if(layer.hidden||!weaponEffect(card?.id)||selected||!get('.upgrade-hint'))return;
+    if(layer.hidden||!weaponEffect(card?.id)||selected)return;
     const id=el?.closest?.('[data-upgrade-target]:enabled')?.dataset.upgradeTarget||'';
     if(id===hovered)return;
     hovered=id;
     const t=targets.find(item=>item.weaponId===id);
     const contours=t&&card.id==='range'?onPreview({type:'upgrade',id:card.id,weaponId:id}).contours:[];
     get('.upgrade-contours').innerHTML=contourMarkup(contours||[],view.arena);
-    const copy=t?`${t.label} · ${weaponLabel(t.type)} · ${effectSummary(view.run,card.id,id)}`:'';
-    const info=contours?.length?'Пунктир — сейчас · зелёная линия — после улучшения':'Выберите орудие, чтобы подтвердить бонус.';
-    get('.upgrade-hint').innerHTML=t?escape(copy)+'<small>'+escape(info)+'</small>':hint;
-    dimensions='';position();
+    info.querySelector('.upgrade-readout').innerHTML=t?comparison(t):hint;
   }
   function render(next,active,lesson){
     view=next;
     if(!active){
-      dock.classList.remove('aiming');
       if(!layer.hidden){
         layer.hidden=true;layer.replaceChildren();info.hidden=true;info.replaceChildren();
+        for(const panel of fixedPanels)panel.style.translate='';
         selected='';card=null;preview=null;targets=[];
       }
       return;
@@ -228,7 +264,7 @@ function createUpgradePicker(root,onPreview){
     const previous=selected,previousId=card.id;
     if(selected)selected='';else card=null;
     update();
-    (previous?target(previous):option(previousId))?.focus();
+    (previous?target(previous):option(previousId))?.focus({preventScroll:true});
     return true;
   }
   function click(el,keyboard,act){
@@ -236,11 +272,11 @@ function createUpgradePicker(root,onPreview){
     if(data.upgrade){
       card=view.upgradeOffers.find(o=>o.id===data.upgrade&&o.available);
       selected='';update();
-      (apply()||get('[data-upgrade-target]:enabled'))?.focus({preventScroll:true});
+      if(keyboard)(preview?.ok?apply():get('[data-upgrade-target]:enabled'))?.focus({preventScroll:true});
     }else if(data.upgradeTarget){
       if(!targets.some(t=>t.weaponId===data.upgradeTarget&&!t.disabled))return true;
       selected=data.upgradeTarget;update();
-      (keyboard?apply():target(selected))?.focus({preventScroll:!keyboard});
+      (keyboard?apply():target(selected))?.focus({preventScroll:true});
     }else if(data.action==='back-upgrade')back();
     else if(data.action==='apply-upgrade'){
       if(preview?.ok&&el===apply()&&!view.run.upgradeChosen)
@@ -262,4 +298,4 @@ function createUpgradePicker(root,onPreview){
   }
   return {render,back,click,keydown,hover,get active(){return !layer.hidden;}};
 }
-module.exports={createUpgradePicker,upgradeTargets,effectSummary,placeNear};
+module.exports={createUpgradePicker,upgradeTargets,effectSummary,placeNear,panelPosition};

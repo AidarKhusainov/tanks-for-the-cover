@@ -75,7 +75,7 @@ test('result suggests wheels only when newly unlocked and retains the layout', (
 
 test('domain refusals are understandable and preview separates salvage from spending', () => {
   assert.equal(typeof model.reasonLabel,'function');
-  assert.equal(model.reasonLabel('empty-mount-requires-reserve'),'В пустое гнездо ставится ствол со склада. Сначала обменяйте его на танке.');
+  assert.equal(model.reasonLabel('empty-mount-requires-reserve'),'На свободное место подходит только орудие со склада.');
   const {previewText}=require('../experiments/tank-roguelite/src/ui/workshop.js');
   const text=previewText({ok:true,cost:0,refund:4,state:{scrap:10}},{type:'scrap-wreck'},{scrap:6});
   assert.match(text,/Получите: 4/);assert.match(text,/Остаток: 10/);
@@ -112,6 +112,44 @@ test('defeat explains the breach and last point independently of the trophy high
   assert.match(html,/Восточная точка была разрушена\./);
   assert.match(html,/Первый огнемёт удержал улицу\./);
   assert.ok(html.indexOf('Прорыв с востока у штаба.')<html.indexOf('Первый огнемёт удержал улицу.'));
+});
+
+test('defeat names the gate only when known, without duplicate titles or generic advice',()=>{
+  const {renderResult}=load('result.js');
+  const {createHeadlessSession}=require('./roguelite-fixtures.cjs');
+  const s=createHeadlessSession();
+  s.run.wave=3;
+  assert.ok(s.action('start-wave').ok);
+  s.run.world.base.hp=0;
+  s.step(.1);
+  const view=s.view();
+  const visible=()=>renderResult(view).replace(/<[^>]+>/g,' ');
+  assert.match(visible(),/Штаб потерян на 3-й волне/);
+  assert.equal(visible().match(/Штаб потерян/g)?.length,1);
+  assert.doesNotMatch(visible(),/Штаб не выдержал|другую позицию|из .* ворот|·/);
+  view.result.barricadeSlow={enemies:0,seconds:0};
+  assert.match(visible(),/Ежи не задержали врагов/);
+  Object.assign(view.result.breach,{lane:'west',x:4,y:7});
+  assert.match(visible(),/из западных ворот/);
+  assert.match(renderResult(view),/data-action="breach"/);
+  Object.assign(view.result.breach,{source:{weaponType:'charge'},damage:90,hpBefore:74});
+  assert.match(visible(),/Таран.*90.*74/);
+  assert.doesNotMatch(visible(),/из западных ворот/);
+});
+
+test('hangar exposes every starting weapon, its lock and the chosen loadout',()=>{
+  const {renderHangar}=load('hangar.js');
+  const {createHeadlessSession,fullyOpenProfile}=require('./roguelite-fixtures.cjs');
+  const view=createHeadlessSession().view();
+  const first=renderHangar(view,{});
+  assert.equal((first.match(/name="hangar-weapon"/g)||[]).length,3);
+  assert.match(first,/name="hangar-weapon" value="cannon" checked/);
+  assert.match(first,/name="hangar-weapon" value="tesla" disabled/);
+  const chosen=renderHangar({...view,profile:fullyOpenProfile()},{arenaId:'mill-crossing',vehicle:'wheels',weaponType:'tesla'});
+  assert.match(chosen,/name="hangar-weapon" value="tesla" checked/);
+  assert.match(chosen,/name="vehicle" value="wheels" checked/);
+  assert.match(chosen,/64 × 44/);
+  assert.doesNotMatch(chosen,/·|→|undefined/);
 });
 
 test('preparation movement uses the same field input while paused and menu screens block it', () => {
@@ -158,7 +196,7 @@ test('weapon upgrade card names its exact recipient and current installation', (
   const {renderChoices}=require('../experiments/tank-roguelite/src/ui/choices.js');
   const view={run:{wave:4,choices:{},upgradeChosen:false,weapons:{'run:weapon:2':{id:'run:weapon:2',type:'flame',location:{kind:'point',id:'point-1'}}}},scoutChoices:[],upgradeOffers:[{id:'range',title:'Дальний огонь',description:'Дальность +25%',targetLabel:'Орудие',connectionCost:0,weaponId:'run:weapon:2',available:true,disabledReason:null}]};
   const html=renderChoices(view);
-  assert.match(html,/Огнемёт/);assert.match(html,/weapon:2/);assert.match(html,/Полевая точка/);
+  assert.match(html,/Огнемёт/);assert.match(html,/weapon:2/);assert.match(html,/Турель/);
   assert.match(html,/data-weapon="run:weapon:2"/);
 });
 
@@ -186,7 +224,7 @@ test('a removed upgrade recipient renders a disabled card without a stale weapon
   const {renderChoices}=require('../experiments/tank-roguelite/src/ui/choices.js');
   const view={run:{wave:4,choices:{},upgradeChosen:false,weapons:{flame:{id:'flame',type:'flame',location:{kind:'tank'}}}},scoutChoices:[],upgradeOffers:[{id:'opening-shot',title:'Первый удар',description:'Сильнее первый выстрел.',targetLabel:'Орудие',connectionCost:0,weaponId:'removed-starter',available:true,disabledReason:null}]};
   const html=renderChoices(view);
-  assert.match(html,/Ствол недоступен/);
+  assert.match(html,/Орудие недоступно/);
   assert.match(html,/data-upgrade="opening-shot" disabled/);
   assert.doesNotMatch(html,/data-weapon="removed-starter"/);
 });

@@ -24,7 +24,7 @@ test('barricade slowdown is reported per wave and the next wave resets the count
   s.step(.05,{});
   assert.equal(r.wave,3);
   assert.ok(r.world.emplacements.includes(point));
-  assert.match(plain(receiptLine(s.view().receipt)),/затронуто врагов 2 .* 4,3 с суммарно/);
+  assert.match(plain(receiptLine(s.view().receipt)),/Ежи замедлили 2 танка\. Всего 4,3 с/);
   assert.ok(s.action('start-wave').ok);
   assert.deepEqual(r.world.barricadeSlow,{enemyIds:[],seconds:0});
   r.world.base.hp=0;
@@ -83,8 +83,8 @@ test('same-name swap shows both individual moves without hover and carries its u
   r.weapons[trophy.id].upgrades.push('range');
   const cmd={type:'swap',weaponId:first,target:{kind:'base'}};
   for(const copy of [plain(renderObjectMenu(s.view(),'base',first)),previewText(s.preview(cmd),cmd,r)]){
-    assert.match(copy,/Стартовый огнемёт.*→ штаб/i);
-    assert.match(copy,/Трофейный огнемёт.*дальн.*→ танк/i);
+    assert.match(copy,/Стартовый огнемёт.*на штаб/i);
+    assert.match(copy,/Трофейный огнемёт.*дальн.*на танк/i);
   }
   apply(s,cmd);
   assert.equal(r.world.player.weaponId,trophy.id);
@@ -266,7 +266,7 @@ test('settled amounts are historical even after spending the free connection and
   assert.equal(r.repairAvailable,0);
   assert.match(dock(s),/data-action="receipt"/);
   const html=plain(receiptLine(s.view().receipt));
-  assert.match(html,/получено.*бесплатное подключение/i);
-  assert.match(html,/добавлено.*платн.*ремонт.*10 HP/i);
+  assert.match(html,/первое.*бесплатн/i);
+  assert.match(html,/ремонт.*10 HP.*за лом/i);
   assert.doesNotMatch(html,/можно оплатить ремонт/i);
 });

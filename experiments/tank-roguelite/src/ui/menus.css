@@ -1,0 +1,203 @@
+/* Keep primary actions in place while a player reads help or compares loadouts. */
+dialog{max-width:calc(100% - 16px)}
+dialog h2{display:flex;align-items:center;gap:10px;font-size:clamp(20px,3vw,24px);line-height:1.25;text-wrap:balance}
+dialog h2>.icon{width:24px;height:24px;color:var(--gold)}
+dialog:is([data-screen=hangar],[data-screen=help])[open]{
+  display:grid;grid-template-rows:minmax(0,1fr) auto;gap:14px;overflow:hidden;
+  height:min(94dvh,748px);max-height:94dvh;padding:clamp(12px,2.4vw,20px)}
+dialog[data-screen=hangar]{width:min(96vw,710px);grid-template-columns:minmax(0,1fr) auto}
+dialog[data-screen=hangar][open]{height:min(94dvh,698px)}
+dialog[data-screen=help]{width:min(96vw,590px)}
+dialog>.large{margin-top:0}
+dialog>.quiet.large{padding-inline:12px}
+.hangar,.help{grid-column:1/-1;min-width:0;min-height:0;overflow:auto;overscroll-behavior:contain;
+  padding:5px 7px 8px;margin:-5px -7px 0;scrollbar-gutter:stable}
+.hangar fieldset{min-width:0;border:0;margin:14px 0 0;padding:0}
+.hangar legend{color:var(--text);font-weight:700;font-size:15px;padding:0}
+.hangar legend small{color:var(--muted);font-weight:400;margin-left:6px}
+.arena-grid,.vehicle-grid,.gun-grid{display:grid;gap:10px;grid-template-columns:repeat(2,minmax(0,1fr));margin:7px 0 0}
+.gun-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+.hangar label{position:relative;display:grid;align-items:center;gap:8px;min-width:0;padding:9px;
+  border:2px solid var(--line);border-radius:6px;background:#1e394e;box-shadow:0 2px 0 var(--ink);
+  color:var(--fg);font-size:13px;cursor:pointer;touch-action:manipulation}
+.hangar label:not(.locked):hover{border-color:var(--gold)}
+.hangar label.selected{border-color:var(--green);background:#2d4c58}
+.hangar label:has(input:focus-visible){outline:2px solid #fff9b0;outline-offset:2px}
+.hangar input{position:absolute;top:0;left:0;width:1px;height:1px;margin:0;clip-path:inset(50%)}
+.hangar .choice-mark{position:absolute;top:4px;right:4px;display:none;color:var(--green)}
+.hangar .choice-mark .icon{width:17px;height:17px;stroke-width:3}
+.hangar input:is(:checked,:disabled)+.choice-mark{display:flex}
+.hangar .locked{opacity:1;cursor:default;background:#142d40;color:var(--muted)}
+.hangar .locked .badge-art{opacity:.68}
+.hangar .locked .choice-mark{color:var(--muted)}
+.hangar .locked .icon{stroke-width:2}
+.arena-card{grid-template-columns:30% 1fr}
+.arena-map{display:block;width:100%;border-radius:4px}
+.hangar-info{display:grid;gap:3px;line-height:1.22}
+.hangar-info strong,.gear-title{padding-right:14px}
+.hangar-info span,.hangar-info small,.gear-stats{font-size:12px;color:var(--muted)}
+.gear-title,.gun-card{display:flex;align-items:center;gap:7px}
+.vehicle-card .badge-art{width:32px;height:32px}
+.gear-stats{display:flex;justify-content:space-between;text-align:center;gap:3px}
+.gear-stats b{display:block;margin-top:2px;color:var(--fg);font-size:14px;white-space:nowrap}
+.gun-grid .gun-card{display:flex;justify-content:center;padding:6px 20px 6px 6px}
+.hangar .lock-hint,.records p,.battle-notes li{display:flex;align-items:flex-start;gap:7px;font-size:13px}
+.hangar .lock-hint{color:var(--muted);font-size:12px}
+.lock-hint .icon{height:16px;width:16px}
+.records p.reward{color:var(--green)}
+.record-list{padding:0;margin-top:10px;font-size:13px;list-style:none}
+.record-list li,.mission{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.record-list li{padding:8px 0;border-bottom:1px solid var(--line)}
+.record-list li>div:last-child{text-align:right;white-space:nowrap}
+.record-list span{display:block;margin-top:3px;color:var(--muted)}
+.record-list .icon{width:15px;height:15px;color:var(--blue)}
+
+/* Pause, instructions and inline lessons. */
+dialog[data-screen=pause]{width:min(95vw,402px)}
+.mission{font-size:13px;color:var(--muted);margin-top:6px}
+.mission span{white-space:nowrap;color:var(--text)}
+.menu-grid{align-items:stretch;gap:12px}
+.menu-grid button{min-height:46px}
+.menu-grid button .icon{color:var(--blue)}
+.keys{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:8px 18px;
+  background:var(--ink);border-radius:6px;padding:12px;font-size:14px}
+.keys dd{margin:0;text-align:right;color:var(--text)}
+.keys dt{font-size:13px}
+.guide kbd,.help kbd{display:inline-block;min-width:20px;padding:1px 4px;border-radius:4px;
+  font-weight:bold;text-align:center;color:var(--fg);border:1px solid #7795a6;background:#234258;box-shadow:0 2px #091725}
+kbd+kbd{margin-left:3px}
+.guide .guide-actions{gap:5px;flex-wrap:nowrap}
+.guide-actions .quiet{padding-inline:3px}
+.guide-actions .secondary{padding-inline:10px}
+.guide .idle-tip{font-size:12px}
+.help details,.records{border-top:1px solid #3c576c;margin:0}
+.records{margin-top:14px}
+dialog summary{padding:10px 0;font-size:14px}
+dialog summary:hover,dialog [open]>summary{color:var(--gold)}
+.help details[open]{padding-bottom:12px}
+.help details p:first-of-type{margin-top:0}
+.help details p{line-height:1.45}
+.help .action-row{justify-content:center}
+.help .action-row button{font-size:13px}
+
+/* Result and wave report. */
+.result-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:15px 0 12px;background:var(--ink);
+  padding:10px 0;border-radius:6px;text-align:center;font-variant-numeric:tabular-nums}
+.result-stats>div+div{border-left:1px solid var(--line)}
+.result-stats strong{display:inline;font-size:18px;color:var(--fg)}
+.result-stats .icon{color:var(--gold);margin-right:5px;vertical-align:-3px}
+.result-stats span{display:block;color:var(--muted);font-size:13px}
+.result .muted{font-size:13px;color:var(--muted);text-align:center}
+.result .field{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:14px;color:var(--text)}
+.result select{max-width:53%;font-size:14px;padding:4px 10px}
+.result .field+.large{margin-top:10px}
+.unlock{display:flex;gap:7px 12px;align-items:center;flex-wrap:wrap;margin:12px 0;color:var(--green)}
+.unlock h3{font-size:14px}
+.unlock span{display:inline-flex;align-items:center;gap:4px;color:var(--fg);font-size:13px}
+.unlock .badge-art{width:34px;height:30px}
+.battle-notes{list-style:none;padding:0;margin:15px 0 0;color:var(--text)}
+.battle-notes li+li{margin-top:6px}
+.battle-notes .icon{color:var(--blue)}
+.result .action-row{justify-content:space-between;gap:5px 10px}
+.result .action-row button{font-size:13px}
+.receipt{font-size:14px;font-variant-numeric:tabular-nums}
+.receipt h2{margin-bottom:10px}
+.receipt h2>.icon{color:var(--green)}
+.receipt-line{display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:center;
+  padding:8px 0;border-bottom:1px solid #345065}
+.receipt-line b{text-align:right}
+.receipt h3{color:var(--muted);margin:16px 0 3px;font-size:14px}
+.receipt h3~.receipt-line{font-size:13px;color:var(--text);padding:4px 0;border:0}
+.receipt+.large{margin-top:10px}
+
+/* Fixed corners keep changes in counters and hints off the playing field. */
+.stat.scrap{min-width:118px;height:44px;gap:6px;padding:7px 10px}
+.stat.scrap span{color:var(--muted);font-weight:400;font-size:13px;order:-1}
+.stat.scrap strong{margin-left:auto}
+[data-role=battle-wave],.wave-number{font-variant-numeric:tabular-nums}
+[data-role=battle-wave] .icon{color:var(--gold)}
+[data-role=battle-wave] time{font-size:16px}
+[data-role=battle-wave] .icon+time{margin-left:-4px}
+.wave-key{max-width:calc(100vw - var(--edge) * 2)}
+.wave-key>div{max-width:100%}
+.wave-number{min-width:86px}
+.wave-number .icon{color:var(--blue)}
+.wave-goal{max-width:82vw}
+.undo-key .tip b{display:block;margin-bottom:5px;color:var(--gold)}
+
+/* Keep the ram warning and its button inside the arena even with a page scrollbar. */
+.risk{--key-x:calc(50% + var(--field) * .047);--key-y:calc(50% - var(--field) * .055);
+  --panel-y:calc(var(--key-y) + 42px);position:absolute;inset:0;z-index:6;pointer-events:none}
+.risk-key{position:absolute;top:var(--key-y);left:var(--key-x);min-height:32px;
+  padding:4px 7px;color:#adf1d6;font:700 13px monospace;white-space:nowrap}
+.lethal .risk-key{background:#842e20;color:#fff4cf;border-color:#ffb475}
+.lethal .risk-key:hover:enabled{background:#983722}
+.arena:has(.risk-key[aria-expanded=true]) :is(.wave-key,.undo-key){visibility:hidden}
+.risk>div{position:absolute;left:var(--key-x);top:var(--panel-y);
+  width:min(300px,calc(100% - var(--key-x) - 10px));height:calc(100% - var(--panel-y) - 12px)}
+.final-prep{display:grid;grid-auto-rows:max-content;gap:8px;max-height:100%;
+  overflow:auto;pointer-events:auto;font-size:14px;overscroll-behavior:contain}
+.final-prep>div{display:flex;align-items:center;gap:7px;color:var(--fg)}
+.final-prep>div b{margin-left:auto}
+.final-prep button.quiet{display:grid;grid-template-columns:auto 1fr auto;text-align:left;
+  color:var(--gold);background:#28465c;padding:7px}
+.final-prep small{color:var(--text);font-size:13px}
+.final-prep>small{display:flex;align-items:center;gap:7px;text-wrap:balance}
+.final-prep>small .icon{color:var(--blue)}
+.final-prep button.quiet small{display:block;font-size:12px;font-weight:400;margin-top:3px}
+@media(max-width:700px),(max-height:510px){
+  .risk-key{font-size:12px;padding-inline:5px}
+  .final-prep{padding:9px;gap:6px;font-size:13px}
+  .final-prep button.quiet{padding:5px;gap:5px;font-size:13px}
+  .final-prep small{font-size:12px}
+}
+@media(max-width:549px){
+  .risk{--panel-y:clamp(calc(var(--key-y) + 42px),calc(50% + var(--field) * .39),calc(100% - 226px))}
+  .risk>div{left:50%;transform:translateX(-50%);width:min(310px,calc(100% - 24px))}
+}
+@media(max-height:460px){
+  .risk{--key-y:64px;--panel-y:106px}
+  .final-prep{padding:7px;gap:4px;font-size:12px}
+}
+@media(min-width:601px){
+  .notice{left:calc(var(--edge) + 132px)}
+}
+@media(max-width:650px){
+  .gear-stats{display:grid;grid-template-columns:1fr;text-align:left;gap:2px}
+  .gear-stats span{display:flex;align-items:center;justify-content:space-between;gap:4px}
+  .gear-stats b{font-size:12px}
+}
+@media(max-width:570px){
+  .arena-card{grid-template-columns:1fr;align-content:start}
+  .arena-card .arena-map{max-width:84px;margin:auto}
+  .hangar-info strong{padding:0}
+  .gun-grid .gun-card,.gear-title{display:grid;justify-items:center;gap:2px;padding-right:0}
+  .gun-grid .gun-card{padding:6px 2px}
+  .gun-card .badge-art{width:36px}
+  .hangar label{font-size:12px}
+  .hangar legend small{font-size:11px}
+  .hangar-info span{font-size:11px}
+  .arena-grid,.vehicle-grid,.gun-grid{gap:7px}
+  .result-stats strong{font-size:16px}
+  .result-stats .icon{width:16px;height:16px;vertical-align:-2px}
+  .keys{gap:8px;padding:9px;font-size:13px}
+  .keys dt{font-size:12px}
+  .receipt-line{grid-template-columns:auto 1fr minmax(auto,44%);gap:6px}
+}
+@media(max-width:400px){
+  .hangar label{padding:6px}
+  .hangar .choice-mark{top:2px;right:2px}
+  .hangar .choice-mark .icon{width:14px;height:14px}
+  .hangar .gun-card{padding:6px 1px;font-size:11px}
+  .gear-stats{font-size:11px}
+  .gear-stats b{font-size:11px}
+  .hangar-info strong{overflow-wrap:anywhere}
+  dialog>.large{font-size:14px;padding-inline:6px}
+  .result-stats .icon{display:block;margin:0 auto 4px}
+  .menu-grid button{font-size:12px;gap:4px}
+  .result .action-row,.help .action-row{flex-direction:column}
+  .wave-number{min-width:68px;gap:4px;padding-inline:6px}
+  .wave-number .icon{width:16px;height:16px}
+  .wave-key:has(.wave-number){max-width:calc(100vw - var(--edge) * 2 - 54px)}
+  .result .large{font-size:14px;padding-inline:6px}
+}

@@ -34,7 +34,8 @@ test('three distinct early pairs, forecasts, both possible trophies and a balanc
   gates.add(lanes(3).join('/'));
   const [a,b]=lanes(3).map(l=>directions[l]);
   assert.ok(waves[2].warning.includes('Основной отряд — '+a+', малый — '+b));
-  assert.ok(waves[6].warning.includes(lanes(7).map(l=>directions[l]).join(' → ')));
+  assert.ok(waves[6].warning.includes(lanes(7).map(l=>directions[l]).join(', ')));
+  for(const wave of waves.slice(1))assert.doesNotMatch(wave.warning,/·|→/);
   const boss=waves[15].queue.find(e=>e.type==='boss');
   assert.ok(waves[14].warning.includes(directions[boss.lane]));
   sides.add(boss.lane);

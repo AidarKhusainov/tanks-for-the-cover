@@ -1,20 +1,20 @@
 'use strict';
-const {directionLabel}=require('./model.js');
+const {gateLabel}=require('./model.js');
 const {icon}=require('./art.js');
 const {escape}=require('./dom.js');
 const {DEFENSES}=require('../content/economy.js');
-const status=o=>(o.skipCarriers?' · пропускает носителей':'')+(o.fortified?' · усиленная броня':'');
+const status=o=>(o.skipCarriers?', пропускает носителей':'')+(o.fortified?', усиленная броня':'');
 
 function objectsFor({run,arena,screen}){
   if(screen||run.paused||!['deployment','prep'].includes(run.phase))return [];
   const {world}=run;
   const gates=Object.entries(arena.gates).map(([lane,g])=>({
-    ...g,id:'gate:'+lane,label:'Ворота · '+directionLabel(lane),kind:'gate'
+    ...g,id:'gate:'+lane,label:gateLabel(lane),kind:'gate'
   }));
   // Later buttons take pointer priority, just like the sprites on the canvas.
   const items=[...gates];
   if(run.phase==='prep'){
-    world.mines.forEach((m,i)=>items.push({...m,kind:'mine',label:`Мины №${i+1} · ${m.charges} из ${DEFENSES.mine.charges}`}));
+    world.mines.forEach((m,i)=>items.push({...m,kind:'mine',label:`Мины №${i+1}, зарядов ${m.charges} из ${DEFENSES.mine.charges}`}));
     for(const w of world.wrecks)items.push({...w,kind:'wreck',label:w.type==='heavy'?'Тяжёлый корпус':'Средний корпус',mark:'up'});
     for(const p of world.emplacements)items.push({...p,label:(p.kind==='point'?'Турель':'Баррикада')+status(p)});
   }
@@ -28,7 +28,7 @@ function nearbyMines(items,id){
   const o=items.find(a=>a.id===id);
   if(!o||o.kind==='gate')return '';
   return items.filter(m=>m.kind==='mine'&&m!==o&&Math.hypot(m.x-o.x,m.y-o.y)<(o.r||1)+.45)
-    .map(m=>`<button type="button" class="quiet" data-object="${escape(m.id)}">Рядом · ${escape(m.label)}</button>`).join('');
+    .map(m=>`<button type="button" class="quiet" data-object="${escape(m.id)}">Рядом ${escape(m.label)}</button>`).join('');
 }
 
 function targetMarkup(items,arena){
@@ -67,51 +67,44 @@ function anchorAt(el,x,y,r,{top=0,bottom=0}={}){
   el.style.setProperty('--pin-y',Math.max(16,Math.min(card.height-16,dy))+'px');
 }
 
-// Sample an orbit in screen pixels. Near edges use the free arc and expand
-// it as needed, so the object and all neighbouring buttons stay reachable.
-function ringPositions({x,y,r},area,count,size,avoid=[]){
-  const margin=size/2+5;
-  const inside=p=>p.x>=margin&&p.y>=margin&&p.x<=area.width-margin&&p.y<=area.height-margin&&
-    avoid.every(o=>Math.max(Math.abs(o.x-p.x),Math.abs(o.y-p.y))>=size/2+o.r);
-  if(!count)return [];
-  const start=Math.max(r+size/2+23,size*1.45);
-  const fits=(p,others)=>others.every(b=>Math.max(Math.abs(p.x-b.x),Math.abs(p.y-b.y))>=size+9);
-  // A corner can have less than a quarter of a circle free. Retain the
-  // nearest buttons and let the rest occupy a second arc in that case.
-  const stacked=[];
-  for(let distance=start;distance<=Math.max(area.width,area.height);distance+=8){
-    // Prefer a gap below the HQ for its HP bar and the tank in its bay.
-    for(const offset of count%2===0&&count>2?[Math.PI/count,0]:[0]){
-      const orbit=Array.from({length:count},(_,i)=>{
-        const angle=Math.PI*2*i/count-Math.PI/2+offset;
-        return {x:x+distance*Math.cos(angle),y:y+distance*Math.sin(angle)};
-      });
-      if(orbit.every((a,i)=>inside(a)&&fits(a,orbit.slice(i+1))))return orbit;
-    }
-    const choices=[];
-    for(let i=0;i<96;i++){
-      const angle=Math.PI*2*i/96-Math.PI/2;
-      const p={x:x+distance*Math.cos(angle),y:y+distance*Math.sin(angle),angle};
-      if(!inside(p))continue;
-      choices.push(p);
-      if(stacked.length<count&&fits(p,stacked))stacked.push(p);
-    }
-    const result=[];
-    while(choices.length&&result.length<count){
-      let next=0;
-      if(result.length){
-        const score=p=>Math.min(...result.map(a=>Math.hypot(p.x-a.x,p.y-a.y)));
-        for(let i=1;i<choices.length;i++)if(score(choices[i])>score(choices[next])+.01)next=i;
-      }
-      const p=choices.splice(next,1)[0];result.push(p);
-      for(let j=choices.length-1;j>=0;j--)
-        if(!fits(choices[j],[p]))choices.splice(j,1);
-    }
-    if(result.length===count)return result.sort((a,b)=>a.angle-b.angle);
-    if(stacked.length===count)return stacked;
+// Only the anchor and viewport determine the panel's edge. Preview text,
+// scroll position, and opening a subpage must never move its close button.
+function panelBounds({x,y,r},area){
+  const {width:w,height:h}=area,edge=12;
+  const free=Math.max(x,w-x)-r-edge-12;
+  if(free>=230 && (w>=660||w>h)){
+    const width=Math.min(320,Math.floor(free));
+    const top=h>=560?68:edge;
+    return {left:x<=w/2?w-width-edge:edge,top,width,maxHeight:h-top-edge};
   }
-  // A crowded board still needs operable commands.
-  return avoid.length?ringPositions({x,y,r},area,count,size):[];
+  const width=Math.min(390,w-edge*2);
+  const room=Math.max(y,h-y);
+  const gap=Math.max(r+12,Math.min(102,room-232));
+  const top=y<=h/2?Math.ceil(y+gap):edge;
+  return {left:(w-width)/2,top,width,maxHeight:Math.floor(room-gap-edge)};
 }
-
-module.exports={ringPositions,objectsFor,targetMarkup,placeCard,anchorAt,nearbyMines};
+// Keep the board fixed. Anchor to the same edge when changing lanes, aiming
+// or spending scrap. On short screens leave a clear strip for the shot.
+function dockBounds({x,y,r},area){
+  const {width:w,height:h}=area,edge=10;
+  if(h<480&&w>=535&&Math.max(y,h-y)<210)return panelBounds({x,y,r},area);
+  const width=Math.min(760,w-edge*2);
+  const bottom=h-y>=(width<640?368:245)||y<=h/2;
+  const available=(bottom?h-y:y)-r-2*edge;
+  const maxHeight=Math.floor(Math.min(available,width<620?352:244));
+  return {width,left:(w-width)/2,maxHeight,top:bottom?h-edge-maxHeight:edge,bottom};
+}
+function hqBounds(player,base,area){
+  const bounds=dockBounds(player,area);
+  const room=Math.floor((bounds.bottom?area.height-base.y:base.y)-base.r-20);
+  if(room<175&&area.width>=450){
+    // Pick the side opposite the tank, then stop short of the HQ.
+    const right=player.x<=area.width/2;
+    const free=(right?area.width-base.x:base.x)-base.r-14;
+    const width=Math.min(320,Math.floor(free));
+    return {left:right?area.width-width-10:10,top:10,width,maxHeight:area.height-20};
+  }
+  bounds.maxHeight=Math.min(room,bounds.maxHeight);
+  return bounds;
+}
+module.exports={dockBounds,hqBounds,panelBounds,objectsFor,targetMarkup,placeCard,anchorAt,nearbyMines};

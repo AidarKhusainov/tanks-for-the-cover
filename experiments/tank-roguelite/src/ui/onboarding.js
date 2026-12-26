@@ -1,13 +1,26 @@
 'use strict';
 const {escape,button}=require('./dom.js');
 const {icon}=require('./art.js');
-const {directionLabel,weaponLabel}=require('./model.js');
+const {weaponLabel}=require('./model.js');
+const fromGate={north:'с севера',east:'с востока',west:'с запада',south:'с юга'};
 function renderOnboarding(view){
   const run=view.run,tutorial=view.tutorial;
-  if(run.mode==='training')return `<section class="onboarding"><span class="eyebrow">Тренировка · без сохранения</span><h2>${escape(tutorial.title)}</h2><p>${escape(tutorial.text)}</p><div class="action-row">${tutorial.canStart?button('Начать учебную волну','start-wave',{className:'primary large',symbol:'play'}):''}${tutorial.canContinue?button('Следующий эпизод','training-next',{className:'primary large'}):''}${button(tutorial.complete?'Вернуться к своему забегу':'Завершить обучение','training-exit',{className:tutorial.complete?'primary':'quiet'})}</div></section>`;
+  if(run.mode==='training'){
+    const [title,text]=tutorial.complete?['Три волны отбиты','Можно вернуться в свой забег. Награды и потери в него не перейдут.']:
+      tutorial.canContinue?['Первая атака отбита','На второй волне появится танк с огнемётом.']:
+      tutorial.step===1?['Защитите штаб','Двигайтесь клавишами WASD. Наводите мышь на врагов и стреляйте левой кнопкой.']:
+      run.wave===2?['Добудьте огнемёт','Дайте тяжёлому танку выехать из восточных ворот. Подбейте его за разметкой, чтобы остался корпус.']:
+      ['Удержите оборону','Поставьте трофей на танк, штаб или тяжёлый корпус. Можно начать бой и без трофея.'];
+    return `<section class="onboarding">
+      <span class="eyebrow">${icon('aim')} Тренировка</span><h2>${title}</h2><p>${text}</p>
+      <div class="action-row">
+      ${tutorial.canStart?button('Начать учебную волну','start-wave',{className:'primary large',symbol:'play'}):''}
+      ${tutorial.canContinue?button('Следующий эпизод','training-next',{className:'primary large',symbol:'play'}):''}
+      ${button('Вернуться к забегу','training-exit',{className:tutorial.complete?'primary':'quiet',symbol:'undo'})}
+      </div></section>`;
+  }
   const hit=!run.world.enemies.some(e=>e.kind==='target'&&e.alive);
-  const lane=directionLabel(view.attack.groups[0].lane);
-  return `<strong>${hit?'Попадание!':'Защитите штаб'}</strong><small>Волна 1 · ${lane} · ${view.attack.queue.length} врага</small>`;
+  return `<strong>${hit?'Попадание!':'Защитите штаб'}</strong><small>Первая атака ${fromGate[view.attack.groups[0].lane]}</small>`;
 }
 
 const GUIDE_KEY='tanks-for-the-cover:roguelite:guide:v1';
@@ -52,37 +65,38 @@ function createGuide(storage){
       else if(run.firstMovement)complete('move');
       if(dummy&&!run.firstMovement&&seen.has('move'))return null;
       if(dummy&&!run.firstMovement)
-        return lesson('move','player','tank','Выведите танк','Движение — WASD или стрелки.');
+        return lesson('move','player','tank','Выведите танк','WASD или стрелки');
       if(dummy&&seen.has('aim'))return null;
       if(dummy)
-        return lesson('aim',dummy.id,'aim','Сбейте мишень','Щёлкните по красной мишени.');
+        return lesson('aim',dummy.id,'aim','Сбейте мишень','Наведите мышь на мишень и нажмите левую кнопку.');
       if(!seen.has('defend'))
-        return lesson('defend','base','shield','Защитите штаб','Удержите штаб 15 волн.');
+        return lesson('defend','base','shield','Защитите штаб',`Удержите штаб 15 волн. Первая атака ${fromGate[view.attack.groups[0].lane]}.`);
       return null;
     }
     if(run.wave===4&&run.upgradeChosen)complete('upgrade');
     if(run.wave===15&&!seen.has('boss')){
       const lane=view.attack.groups.find(g=>g.id==='boss').lane;
-      return lesson('boss','gate:'+lane,'flag','Сверхтяж · '+directionLabel(lane),'Сначала шесть танков с двух сторон. Красная полоса — таран до 90 HP. Каждое минное поле остановит босса один раз. Перехват танком стоит до 55 HP. Бейте в корму или разбейте пластину. Зелёное кольцо — двойной урон.');
+      return lesson('boss','gate:'+lane,'flag','Сверхтяж '+fromGate[lane],'Уходите с красной полосы. Пока горит зелёное кольцо, попадания наносят двойной урон.');
     }
     const prize=Object.values(run.weapons).find(g=>g.source&&g.location.kind==='reserve');
     if(prize&&!seen.has('trophy'))
-      return lesson('trophy','base','medal',`${weaponLabel(prize.type)} на складе`,run.freeConnections?'Штаб → Склад. Первое подключение бесплатно.':'Штаб → Склад. Выберите орудие.');
+      return lesson('trophy','base','medal',`${weaponLabel(prize.type)} на складе`,run.freeConnections?'Откройте склад в штабе. Первое орудие на штабе или турели ставится бесплатно.':'Откройте склад в штабе и выберите орудие.');
     const hull=world.wrecks.find(o=>o.type==='medium'&&o.hp>0);
     if(hull&&!seen.has('wreck'))
-      return lesson('wreck',hull.id,'tool','Используйте корпус','Нажмите на корпус. Мины или баррикада?');
+      return lesson('wreck',hull.id,'tool','Средний корпус','Нажмите на корпус, чтобы поставить мины, построить баррикаду или забрать лом.');
     if(run.repairAvailable>0&&world.base.hp<world.base.maxHp&&!seen.has('repair'))
-      return lesson('repair','base','shield','Штаб повреждён','Выберите штаб для ремонта.');
+      return lesson('repair','base','tool','Штаб повреждён','Нажмите на штаб, чтобы узнать цену ремонта.');
     return null;
   }
   return {show,skip,restart,dismiss,seen:id=>seen.has(id),get enabled(){return enabled;}};
 }
 function guideCard(tip){
+  const hint=tip.id==='move'?'<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> или стрелки':escape(tip.text);
   return `
-    <div class="guide-copy"><span class="eyebrow">${icon(tip.symbol)} Обучение</span>
-      <h3>${escape(tip.title)}</h3><p>${escape(tip.text)}</p>
-      <small class="idle-tip" hidden>${['move','aim'].includes(tip.id)?'Можно сразу начать волну. Справка — в меню.':'Esc скрывает подсказку. В справке можно повторить обучение.'}</small>
-      <div class="guide-actions">${button('Пропустить','skip-guide',{className:'quiet'})}
+    <div class="guide-copy">
+      <h3>${icon(tip.symbol)} ${escape(tip.title)}</h3><p>${hint}</p>
+      <small class="idle-tip">${['move','aim'].includes(tip.id)?'Можно сразу начать волну.':'Esc закроет подсказку.'}</small>
+      <div class="guide-actions">${button('Без подсказок','skip-guide',{className:'quiet'})}
         ${button('Понятно','dismiss-guide',{className:'secondary'})}</div>
     </div>`;
 }

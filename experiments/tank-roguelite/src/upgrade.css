@@ -1,12 +1,12 @@
 .upgrade-map,.upgrade-shadow,.upgrade-range{position:absolute;inset:0;border-radius:inherit;pointer-events:none}
-.upgrade-map{z-index:7;pointer-events:auto}
+.upgrade-map{--ring:#fff29a;z-index:7;pointer-events:auto}
 .upgrade-marks{position:absolute;inset:0;overflow:hidden;border-radius:inherit}
 .upgrade-shadow{background:#071d3654;mask-composite:intersect}
 .upgrade-range{width:100%;height:100%;stroke:#7affcd;stroke-width:.075;stroke-linejoin:round;fill:#17efaa42;filter:drop-shadow(0 1px 1px #073e31);mask-composite:intersect}
 .upgrade-range polygon+polygon{fill:#12385647;stroke:#fff;stroke-dasharray:.13 .12;stroke-width:.056}
 .upgrade-map .upgrade-mark,.upgrade-map button.upgrade-mark:is(:hover:enabled,:active:enabled){
   position:absolute;border:0;border-radius:50%;box-shadow:none;padding:0;min-height:0;
-  background:transparent;transform:none;--ring:#fff29a}
+  background:transparent;transform:none}
 .upgrade-mark::before{content:'';position:absolute;inset:0;border-radius:50%;border:2px solid var(--ring);
   box-shadow:0 0 0 2px #4c422aab,0 0 12px #fff381ab}
 .upgrade-mark span{position:absolute;background:var(--pane);border:1px solid;display:flex;gap:5px;align-items:center;white-space:nowrap;font-size:13px;
@@ -21,56 +21,103 @@
 .upgrade-info :focus-visible,.upgrade-map :focus-visible,.upgrade-dock :focus-visible{outline:3px solid #99d9ff;outline-offset:3px}
 .upgrade-map .upgrade-mark:focus-visible span{outline:2px solid #99d9ff}
 
-.upgrade-info,.decisions.upgrade{position:absolute;z-index:8;left:50%;transform:translateX(-50%);
-  display:flex;gap:10px;justify-content:center;width:max-content;max-width:calc(100% - 20px)}
-.upgrade-info{top:var(--edge);align-items:center}
-.upgrade-hint{text-align:center;padding:8px 12px;font-weight:bold}
-.upgrade-hint .icon{color:var(--gold);margin-right:5px}
-.upgrade-info small,.upgrade-option small,.upgrade-reserve small{display:block;font-size:12px;color:var(--text);font-weight:400;margin-top:3px}
-.upgrade-info .quiet,.upgrade-links .quiet{color:var(--fg);background:var(--pane);padding:6px 9px;border-color:var(--line)}
-.upgrade-confirm{display:flex;align-items:center;gap:10px;padding:9px 11px;max-width:min(610px,72vw);font-size:14px}
-.upgrade-confirm small{color:var(--green)}
-.upgrade-confirm button{flex-shrink:0}
-.decisions.upgrade{bottom:calc(var(--edge) + 4px);flex-wrap:wrap;align-items:center}
-.upgrade-options,.upgrade-links,.upgrade-reserve{display:flex;gap:10px;justify-content:center}
-.upgrade-options{max-width:min(560px,100%);flex:1 0 auto}
-.upgrade-option{flex:1;align-items:center;justify-content:flex-start;background:#1a3043;gap:10px;text-align:left}
-.upgrade-option .icon{width:27px;height:27px;color:var(--gold)}
+/* The map, offers and confirmation bar keep their places through all selection steps. */
+.upgrade-info,.decisions.upgrade{position:absolute;z-index:8}
+.upgrade-info{top:var(--edge);left:max(164px,50% - 345px);right:80px;max-width:690px}
+.upgrade-info .upgrade-confirm{display:flex;align-items:center;gap:12px;height:80px;padding:8px 12px}
+.upgrade-readout{flex:1;min-width:0;text-align:center}
+.upgrade-readout strong .icon{color:var(--gold);margin-right:6px}
+.upgrade-info small,.upgrade-option small,.upgrade-reserve small,.upgrade-unit,.upgrade-values b span{
+  display:block;font-size:12px;color:var(--text);font-weight:400;margin-top:3px}
+.upgrade-controls{display:flex;align-items:center;gap:10px;flex:none}
+.upgrade-controls .quiet .icon{display:none}
+.upgrade-compare{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:6px;text-align:left;line-height:1.22}
+.upgrade-values{grid-area:1/2/4/3;align-self:center;display:grid;grid-template-columns:repeat(2,1fr);gap:8px;text-align:center;
+  font-variant-numeric:tabular-nums;font-size:19px}
+.upgrade-values b{padding:2px 6px 4px;border-bottom:2px solid transparent}
+.upgrade-values b span{white-space:nowrap;margin:0 0 2px}
+.upgrade-values b+b{color:var(--green);background:#123e3d;border-radius:5px}
+.with-range .upgrade-values b:first-child{border-bottom:2px dashed #fff}
+.with-range .upgrade-values b+b{border-color:#7affcd}
+.decisions.upgrade{left:50%;transform:translateX(-50%);bottom:calc(var(--edge) + 4px);width:min(690px,calc(100% - 24px));
+  display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px}
+.upgrade-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.upgrade-option{min-height:68px;justify-content:flex-start;text-align:left;background:#1a3043;gap:13px}
 .upgrade-option strong{font-size:15px}
-.upgrade-links{flex-direction:column;gap:5px}
-.upgrade-reserve:empty,.aiming .upgrade-options,.aiming [data-action=choose-scout]{display:none}
-.upgrade-reserve{flex-wrap:wrap}
-.upgrade-reserve button[aria-pressed=true]{color:var(--green);border-color:var(--green)}
-@media(max-width:720px),(max-height:520px){
- .upgrade-info{top:8px}
- .upgrade-hint,.upgrade-info button,.upgrade-links button{font-size:12px;padding:6px}
- .upgrade-hint{max-width:46vw}
- .upgrade-links{flex-direction:row}
- .upgrade-options{flex-basis:100%}
- .upgrade-option{padding:7px;font-size:12px;gap:5px}
- .upgrade-option strong{font-size:13px}
- .upgrade-option small,.upgrade-mark span{font-size:11px}
+.upgrade-option b{white-space:nowrap;color:var(--green);font-size:14px}
+.upgrade-art{position:relative;flex:none}
+.upgrade-art .icon{position:absolute;right:-4px;bottom:-2px;padding:2px;border-radius:50%;background:var(--ink);color:var(--gold)}
+.upgrade-links .quiet{color:var(--fg);background:var(--pane);padding:7px 9px;border-color:var(--line);min-height:44px}
+.upgrade-reserve:empty{display:none}
+.upgrade-reserve{position:absolute;bottom:calc(100% + 4px);left:50%;transform:translateX(-50%);display:flex;gap:10px;
+  max-width:100%;width:max-content;padding:6px 6px 8px;overflow-x:auto;pointer-events:auto}
+.upgrade-reserve button{flex:none;text-align:left}
+.decisions.upgrade button[aria-pressed=true]{color:var(--green);border-color:var(--green);background:#153e40}
+@media(max-width:840px),(max-height:550px){
+ .upgrade-info{left:max(154px,50% - 313px);right:72px;max-width:626px;font-size:13px}
+ .upgrade-info .upgrade-confirm{gap:8px;padding:5px 7px;height:72px}
+ .upgrade-values{font-size:16px;gap:4px}
+ .upgrade-values b{padding:2px 3px}
+ .upgrade-controls{gap:6px}
+ .upgrade-info button,.upgrade-links .quiet,.upgrade-option,.upgrade-reserve button{padding:5px 6px;gap:6px;font-size:12px}
+ .upgrade-option{min-height:56px;gap:9px}
+ .upgrade-option strong,.upgrade-option b{font-size:13px}
+ .upgrade-info small,.upgrade-mark span,.upgrade-option small,.upgrade-reserve small,.upgrade-unit,.upgrade-values b span{font-size:11px}
+ .upgrade-art .badge-art,.upgrade-reserve .badge-art{width:32px;height:28px}
+ .upgrade-art .icon{width:16px;height:16px}
  .upgrade-mark span{padding:3px}
- .upgrade-option .icon{width:20px;height:20px}
- .upgrade-confirm{font-size:13px;gap:7px;flex-wrap:wrap;justify-content:center}
- .upgrade-confirm div{flex:1 1 124px}
- .upgrade-reserve button{padding:4px;font-size:12px}
 }
-@media(max-width:550px) and (orientation:portrait){
- .upgrade-info{top:12%;width:92%}
- .upgrade-hint,.upgrade-confirm{max-width:100%}
- .upgrade-confirm div{flex-basis:100%;text-align:center}
- .upgrade-options{max-width:95vw}
- .upgrade-option{display:grid;justify-items:center;align-content:start;text-align:center}
+@media(max-width:680px) and (min-height:720px){
+ .upgrade-info{top:68px;left:12px;right:12px;max-width:440px;margin:auto}
+ .upgrade-info .upgrade-confirm{height:130px;display:grid;grid-template-rows:1fr 40px;padding:4px 8px 10px;justify-items:center}
+ .upgrade-readout{width:100%}
+ .upgrade-readout:only-child{grid-row:1/-1}
+ .decisions.upgrade{grid-template-columns:1fr;justify-items:center}
+ .upgrade-options{width:100%}
+ .upgrade-option{flex-direction:column;text-align:center;gap:3px;min-height:100px}
+ .upgrade-links .quiet{min-height:38px}
 }
-@media(max-height:460px) and (orientation:landscape){
- .arena[data-panel=upgrade]{--field-margin:124px}
+@media(max-height:550px){
  .upgrade-info{top:6px}
- .upgrade-hint{max-width:56vw}
- .upgrade-confirm{max-width:calc(100vw - 180px);gap:5px;padding:5px 8px;font-size:12px}
- .upgrade-confirm small,.upgrade-hint small{font-size:11px;margin:0}
- .upgrade-confirm button,.upgrade-links button{min-height:32px}
+ .upgrade-info .upgrade-confirm{height:68px;font-size:12px;padding:4px 6px;gap:6px}
+ .upgrade-info button,.upgrade-links .quiet{min-height:32px}
+ .upgrade-info small,.upgrade-unit{margin:1px 0 0}
  .upgrade-mark span{font-size:10px;padding:2px}
- .upgrade-reserve button{min-height:36px}
+ .upgrade-reserve{transform:none;left:0;max-width:calc(50% - 24px)}
+ .upgrade-reserve button{min-height:36px;padding:2px 4px}
  .decisions.upgrade{bottom:8px}
 }
+@media(max-width:680px) and (max-height:719px){
+ .upgrade-info{left:146px;right:64px}
+ .upgrade-info button{font-size:0;min-width:36px;gap:0}
+ .upgrade-controls .quiet .icon{display:block}
+ .upgrade-values b span{font-size:10px}
+}
+@media(max-width:559px) and (max-height:719px){
+ .upgrade-info{left:12px;right:12px;top:64px}
+ .upgrade-info .upgrade-confirm{height:84px;padding:4px 6px;font-size:12px;gap:4px}
+ .upgrade-values{gap:2px}
+ .upgrade-values b{padding:2px}
+ .decisions.upgrade{grid-template-columns:1fr;bottom:10px}
+ .upgrade-links{position:absolute;bottom:calc(100dvh - 60px);left:calc(50% + 30px);transform:translateX(-50%)}
+ .upgrade-links .quiet{min-height:38px;white-space:nowrap}
+ .upgrade-option{flex-direction:column;gap:2px;text-align:center}
+ .upgrade-reserve{max-width:100%;left:50%;transform:translateX(-50%)}
+ .upgrade-reserve:has(:nth-child(2):last-child){width:100%;justify-content:space-between;pointer-events:none}
+}
+@media(max-width:559px) and (max-height:480px){
+ .arena[data-panel=upgrade] .stat{visibility:hidden}
+ .upgrade-info{top:6px;right:64px}
+ .decisions.upgrade{grid-template-columns:minmax(0,1fr) auto}
+ .upgrade-links{position:static;transform:none}
+ .upgrade-links .quiet{font-size:0;gap:0}
+ .upgrade-option{flex-direction:row;gap:4px;text-align:left}
+ .upgrade-reserve .badge-art{display:none}
+}
+@media(max-width:359px) and (max-height:719px) {
+ .upgrade-controls{flex-direction:column;gap:4px}
+ .upgrade-controls button{min-height:32px}
+}
+.decisions.upgrade.split{grid-template-columns:1fr}
+.upgrade.split .upgrade-options{gap:var(--tank-gap);width:100%}
+.upgrade.split .upgrade-links{position:absolute;bottom:calc(100% + 12px);left:auto;right:0;transform:none}

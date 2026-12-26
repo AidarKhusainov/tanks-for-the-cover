@@ -18,6 +18,87 @@ function setup(){
   return {s,r,weapon,menu:(id,gun)=>renderObjectMenu(s.view(),id,gun?.id)};
 }
 
+test('deployment shares a selectable, timed queue and one trial button between tank and gate',()=>{
+  const {menu,r}=setup();
+  Object.assign(r,{phase:'deployment',wave:1});
+  const tank=menu('player'),west=menu('gate:west');
+  assert.match(tank,/Гусеничный танк/);
+  assert.match(tank,/90 \/ 90 HP/);
+  for(const html of [tank,west]){
+    assert.equal((html.match(/data-trial-index=/g)||[]).length,4);
+    assert.equal((html.match(/data-trial-fire/g)||[]).length,1);
+    assert.match(html,/Урон 24.*Дальность 8 клеток.*Перезарядка 0,42 с/);
+    assert.doesNotMatch(html,/object-facts|data-branch="equipment"/);
+  }
+  assert.match(west,/Западные ворота/);
+  const rows=[...west.matchAll(/<li[^>]*>(.*?)<\/li>/gs)].map(m=>text(m[1]).trim().replace(/\s+/g,' '));
+  assert.deepEqual(rows,['0,5 с Лёгкий танк','1,5 с Средний танк','4,5 с Лёгкий танк','5,5 с Лёгкий танк']);
+  assert.doesNotMatch(text(tank+west),/·|→|Одиночный выстрел|Затор|прикрыти/);
+  r.vehicle='wheels';
+  assert.match(menu('player'),/Колёсный танк/);
+});
+
+test('HQ shows current HP, two quoted repairs, armor and the non-repairable share together',()=>{
+  const {menu,r}=setup();
+  Object.assign(r,{scrap:10,repairAvailable:40});
+  r.world.base.hp=110;
+  const html=menu('base');
+  assert.match(html,/110 \/ 170 HP/);
+  assert.match(html,/data-health-actions/);
+  assert.doesNotMatch(html,/data-branch="repair"/);
+  assert.match(html,/20 HP/);
+  const actions=commands(html).filter(c=>c.type==='repair'||c.type==='fortify');
+  assert.deepEqual(actions,[{type:'repair',amount:10},{type:'repair',amount:40},{type:'fortify',pointId:'base'}]);
+  assert.deepEqual([r.scrap,r.repairAvailable,r.world.base.hp],[10,40,110]);
+});
+
+test('HQ keeps the repair and armor slots through spending, completion and undo',()=>{
+  const {s,menu,r}=setup();
+  Object.assign(r,{scrap:18,repairAvailable:40});
+  r.world.base.hp=110;
+  const check=()=>{
+    const html=menu('base');
+    assert.match(html,/class="repair-options"/);
+    assert.match(html,/class="armor-option"/);
+    return html;
+  };
+  const repair={type:'repair',amount:40},armor={type:'fortify',pointId:'base'};
+  check();
+  assert.ok(s.action('workshop',{command:repair}).ok);
+  assert.match(text(check()),/Ремонт завершён/);
+  assert.ok(s.action('workshop',{command:armor}).ok);
+  const complete=check();
+  assert.match(text(complete),/Ремонт завершён.*Укреплено/s);
+  assert.ok(!commands(complete).some(c=>c.type==='repair'||c.type==='fortify'));
+  assert.ok(s.action('undo').ok);
+  assert.ok(s.action('undo').ok);
+  r.scrap=10;
+  assert.ok(s.action('workshop',{command:armor}).ok);
+  assert.match(text(check()),/Для ремонта нужен лом/);
+  assert.ok(s.action('undo').ok);
+  assert.ok(s.action('workshop',{command:repair}).ok);
+  assert.match(check(),/disabled/);
+});
+
+test('two trophy guns retain origin and individual bonuses in both preview and selected command',()=>{
+  const {menu,r,weapon}=setup(),first=weapon('flame',2),second=weapon('flame',6);
+  first.upgrades.push('range');
+  const html=menu('base',second);
+  const options=[...html.matchAll(/<button [^>]*data-pick-weapon="([^"]+)"[^>]*>(.*?)<\/button>/gs)];
+  assert.equal(options.length,2);
+  for(const [i,gun] of [first,second].entries()){
+    const [button,id,label]=options[i];
+    assert.equal(id,gun.id);
+    assert.match(button,new RegExp('aria-pressed="'+(i===1)+'"'));
+    const preview=JSON.parse(button.match(/data-preview-command="([^"]+)"/)[1].replaceAll('&quot;','"'));
+    assert.deepEqual(preview,{type:'swap',weaponId:gun.id,target:{kind:'base'}});
+    assert.match(text(label),new RegExp('волны '+gun.source.wave,'i'));
+    assert.match(text(label),i?/3,8 клетки/:/4,75 клетки/);
+  }
+  assert.deepEqual(commands(html).filter(c=>c.type==='swap'),[{type:'swap',weaponId:second.id,target:{kind:'base'}}]);
+  assert.equal(r.world.base.weaponId??null,null);
+});
+
 test('gate shows the actual lane, seeded formation, carrier and boss',()=>{
   const {menu,r}=setup();
   r.wave=4;
@@ -53,7 +134,8 @@ test('a turret requires a spare and a free site, and obeys the actual selected w
   assert.deepEqual(commands(menu('hull')).map(c=>c.type),['scrap-wreck']);
   const old=weapon('flame',2),next=weapon('flame',6);
   const html=menu('hull',next);
-  assert.match(html,/data-role="weapon-select"/);
+  assert.match(html,/data-pick-weapon=/);
+  assert.match(html,/data-equip-apply/);
   assert.match(text(html),/волны 2/);assert.match(text(html),/волны 6/);
   assert.doesNotMatch(text(html),/agent|weapon:|hull/);
   const build=commands(html).find(c=>c.type==='build');
@@ -118,7 +200,7 @@ test('reserve overflow leaves salvage available, and an exchange never claims to
   assert.match(text(html),/переполнен/i);
   const actions=commands(html);
   const swap=actions.find(c=>c.target?.kind==='tank');
-  assert.match(previewText(s.preview(swap),swap,r),/→ склад\nОбмен не освободит место на складе/i);
+  assert.match(previewText(s.preview(swap),swap,r),/на склад.*\nОбмен не освободит место на складе/i);
   const sell=actions.find(c=>c.type==='scrap-weapon');
   assert.ok(s.action('workshop',{command:sell}).ok);
   assert.equal(menu('reserve',third),'');
@@ -231,8 +313,8 @@ test('the large fork preview compares only routes that reach HQ before and after
   assert.equal(preview.barricadeForecast.find(northHeavy).delay,null);
   assert.ok(preview.barricadeForecast.find(northMedium).delay>.05);
   const forecast=previewText(preview,action,r);
-  assert.match(forecast,/север · тяжёлый · обходит баррикаду к штабу/);
-  assert.match(forecast,/север · средний · ≈ \+0,7 с/);
+  assert.match(forecast,/Тяжёлый с севера обойдёт баррикаду/);
+  assert.match(forecast,/Средний с севера задержится примерно на 0,7 с/);
 });
 
 test('a boss aiming to ram the new center gets a qualitative forecast',()=>{
@@ -249,5 +331,37 @@ test('a boss aiming to ram the new center gets a qualitative forecast',()=>{
   assert.equal(preview.paths.find(boss).decision,'breach');
   assert.equal(preview.paths.find(boss).hqSeconds,null);
   assert.equal(preview.barricadeForecast.find(boss).delay,null);
-  assert.match(previewText(preview,action,r),/восток · сверхтяж · пойдёт на пролом\n/);
+  assert.match(previewText(preview,action,r),/Сверхтяж с востока пойдёт напролом\n/);
+});
+
+test('repairs use an inline forecast, keep a dedicated undo and do not take over the next undo',()=>{
+  const {s,menu,r}=setup();
+  Object.assign(r,{scrap:9,repairAvailable:35});
+  r.world.base.hp=100;
+  const html=()=>menu('base');
+  assert.match(html(),/data-base-meter/);
+  assert.doesNotMatch(html(),/apply-health|data-action="undo-health"/);
+  assert.ok(s.action('workshop',{command:{type:'repair',amount:10}}).ok);
+  assert.match(html(),/data-action="undo-health"/);
+  assert.match(html(),/110 \/ 170 HP/);
+  assert.deepEqual(commands(html()).filter(c=>c.type==='repair').map(c=>c.amount),[10,25]);
+  assert.ok(s.action('workshop',{command:{type:'scrap-wreck',wreckId:'box'}}).ok);
+  assert.doesNotMatch(html(),/data-action="undo-health"/);
+  assert.ok(s.action('undo').ok);
+  assert.match(html(),/data-action="undo-health"/);
+  assert.ok(s.action('undo').ok);
+  assert.equal(html().includes('undo-health'),false);
+  assert.equal(s.run.scrap,9);
+});
+test('equipment from a gate belongs to the player, with no simulation changes on inspection',()=>{
+  const {s,r,weapon,menu}=setup();
+  const gun=weapon('tesla',2),before=JSON.stringify(r);
+  const html=menu('gate:west',gun);
+  assert.match(html,/data-branch="equipment"/);
+  assert.match(html,/data-page="equipment"/);
+  assert.deepEqual(commands(html).filter(c=>c.type==='swap'),[{type:'swap',weaponId:gun.id,target:{kind:'tank'}}]);
+  assert.equal(JSON.stringify(s.run),before);
+  const geo=s.view().trialGeometry;
+  assert.equal(typeof geo.raycast,'function');
+  assert.equal(typeof geo.positionFree,'function');
 });

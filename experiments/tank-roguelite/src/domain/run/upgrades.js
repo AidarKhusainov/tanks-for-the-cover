@@ -2,11 +2,11 @@ const {command}=require('./workshop.js');
 const {UPGRADE_EFFECTS}=require('../../content/weapons.js');
 const descriptions={
   turret:{title:'Быстрая башня',description:'Башня поворачивается на 70% быстрее.',targetLabel:'Ваш танк'},
-  acceleration:{title:'Быстрый старт',description:'Ускорение танка увеличится на 80%.',targetLabel:'Ваш танк'},
-  range:{title:'Дальний огонь',description:'Дальность орудия увеличится на 25%.',targetLabel:'Орудие'},
-  'opening-shot':{title:'Первый удар',description:'После 2 секунд без огня первый выстрел наносит на 60% больше урона.',targetLabel:'Орудие'},
-  retarget:{title:'Перенос огня',description:'Турели и штаб тратят на смену цели на 60% меньше времени.',targetLabel:'Турели и штаб'},
-  barricade:{title:'Усиленная баррикада',description:'Все баррикады получат на 50% больше прочности.',targetLabel:'Баррикады'}
+  acceleration:{title:'Быстрый старт',description:'Танк разгоняется на 80% быстрее.',targetLabel:'Ваш танк'},
+  range:{title:'Дальний огонь',description:'Орудие стреляет на 25% дальше.',targetLabel:'Орудие'},
+  'opening-shot':{title:'Первый удар',description:'Не стреляйте 2 секунды. Следующий выстрел нанесёт на 60% больше урона.',targetLabel:'Орудие'},
+  retarget:{title:'Перенос огня',description:'Штабу и турелям нужно на 60% меньше времени для смены цели.',targetLabel:'Турели и штаб'},
+  barricade:{title:'Крепкие баррикады',description:'У всех баррикад на 50% больше прочности.',targetLabel:'Баррикады'}
 };
 const weaponEffect=id=>id==='range'||id==='opening-shot';
 function weaponsFor(run,id) {

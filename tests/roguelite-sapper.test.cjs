@@ -52,7 +52,7 @@ test('destroying the caller cancels a visible call and prevents a replacement on
   const ctx=new Proxy({measureText:()=>({width:4}),fillText:(...args)=>labels.push(args)},
     {get:(target,key)=>target[key]||(()=>{})});
   drawBattleSignals(ctx,view);
-  assert.ok(labels.some(([label,x])=>/Вызов сапёра · \d,\d с/.test(label)&&x<view.arena.width-2));
+  assert.ok(labels.some(([label,x])=>/Вызов сапёра через \d,\d с/.test(label)&&x<view.arena.width-2));
   assert.match(signalText(view).join(' '),/Сорвите вызов/);
   const front=w.enemies.find(e=>e.id==='front');
   applyDamage(r,front,999,{side:'player',mountId:'player',weaponType:'cannon'},s.simulation.geometry,()=>{});

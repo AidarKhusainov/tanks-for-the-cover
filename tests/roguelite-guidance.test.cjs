@@ -57,11 +57,21 @@ test('the book can replay a partial guide and explains fire discipline and the b
   const view=createHeadlessSession().view(),panel=helpPanel(view,true);
   assert.match(panel,/data-action="enable-guide".*Повторить обучение/);
   assert.match(panel,/data-action="skip-guide"/);
+  assert.match(panel,/<details>.*Сверхтяж/s);
+  assert.doesNotMatch(visible(panel),/·|→/);
   assert.match(visible(panel),/пропускать носителей/);
   assert.match(visible(panel),/орудий.*двойной урон/);
   assert.match(helpPanel(view,false),/data-action="enable-guide".*Включить обучение/);
   view.run.mode='training';
   assert.doesNotMatch(helpPanel(view,true),/enable-guide|skip-guide/);
+});
+test('movement help shows keycaps without a second paragraph appearing on idle',()=>{
+  const {guideCard}=require('../experiments/tank-roguelite/src/ui/onboarding.js');
+  const lesson=createGuide().show(createHeadlessSession().view());
+  const card=guideCard(lesson);
+  assert.match(card,/<kbd>W<\/kbd>/);
+  assert.doesNotMatch(card,/idle-tip" hidden/);
+  assert.equal(card,guideCard({...lesson,idle:true}));
 });
 test('a tall field menu keeps a separate band for previews above or below the selected object',()=>{
   const {anchorAt}=require('../experiments/tank-roguelite/src/ui/map.js');

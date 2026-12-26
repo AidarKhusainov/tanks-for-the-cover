@@ -6,6 +6,7 @@ const {drawPaths,drawBattleSignals,drawArrow,drawChargeLanes}=require('./signals
 const {pathLayers,visibleSectors,breachMarker}=require('./model.js');
 const {terrain,buildings,waterFlow,millSails}=require('./terrain.js');
 const {circle,block,badge,tank,headquarters,minefields,defenses}=require('./sprites.js');
+const {trialFrame,drawTrialTarget}=require('./trial.js');
 
 function gates(c,view){
   const {arena,run}=view;
@@ -36,14 +37,14 @@ function gates(c,view){
       const y=north ? .52 : g.y-g.h/2-.6;
       badge(c,north&&final?g.x-1.09:g.x,y,{west:'ЗАПАД',north:'СЕВЕР',east:'ВОСТОК'}[lane],color,'#fff7e2',.36);
       if(active&&!final){
-        const first=view.attack.queue?.find(item=>item.lane===lane);
-        const stat=view.attack.duration?(first.pack?'ГРУППА '+(first.pack+1):'СТАРТ · 6'):
-          group.types.map(t=>({light:'Л',medium:'С',heavy:group.miniHp?'МИНИ':'Т','heavy:flame':'ОГОНЬ','heavy:tesla':'ТЕСЛА'})[t]).join(' ');
+        const count=view.attack.queue?.filter(item=>item.lane===lane).length||group.types.length;
+        const stat=view.attack.duration?'ГРУППА '+(group.pack+1):
+          count+(count===1?' ТАНК':count<5?' ТАНКА':' ТАНКОВ');
         badge(c,north?g.x+2.5:g.x,north?y:y-.67,stat,'#172d40','#ffdc80',.36);
       }
       if(final){
         const boss=view.attack.groups.some(a=>a.id==='boss' && a.lane===lane);
-        const label=boss?'→ БОСС':north?'ПОДДЕРЖКА':'АТАКА + ПОДД.';
+        const label=boss?'БОСС':'ПОДДЕРЖКА';
         badge(c,north?g.x+1.18:g.x,north?y:y-.67,label,'#172d40','#ffdc80',.38);
       }
     }
@@ -91,7 +92,7 @@ function mineRanges(c,mine){
   circle(c,mine.x,mine.y,boss,null,'#ffdb78',.06);
   c.restore();
 }
-function drawWorld(c,run,guided=false,ghost,{arena,selectedId,pickingUpgrade,artTime=0}={}){
+function drawWorld(c,run,guided=false,ghost,{arena,selectedId,pickingUpgrade,artTime=0,trial,bounds,scale}={}){
   const world=run.world;
   const mine=ghost?.kind==='mine'?ghost:world.mines.find(m=>m.id===selectedId);
   if(mine)mineRanges(c,mine);
@@ -122,9 +123,10 @@ function drawWorld(c,run,guided=false,ghost,{arena,selectedId,pickingUpgrade,art
       if(!guided)badge(c,enemy.x+1.76,enemy.y,'Мишень','#962d26');
     }else if(enemy.kind!=='target'){
       tank(c,enemy,run);
-      if(enemy.miniBoss)badge(c,enemy.x,enemy.y<2?enemy.y+1.2:enemy.y-1.2,'МИНИ-БОСС · '+Math.ceil(enemy.hp),'#5b2135','#ffdb78',.38);
+      if(enemy.miniBoss)badge(c,enemy.x,enemy.y<2?enemy.y+1.2:enemy.y-1.2,'МИНИ-БОСС  '+Math.ceil(enemy.hp),'#5b2135','#ffdb78',.38);
     }
   }
+  if(trial)drawTrialTarget(c,trial,arena,bounds,scale);
   tank(c,world.player,run);
   if(run.phase==='deployment'&&!guided){
     const p=world.player;
@@ -133,16 +135,26 @@ function drawWorld(c,run,guided=false,ghost,{arena,selectedId,pickingUpgrade,art
   }
   drawEffects(c,world);
 }
-function drawSectors(c,sectors){
+function drawSectors(c,sectors,focus){
   for(const sector of sectors||[]){
     if(!sector.points.length)continue;
-    c.save();c.fillStyle='#22ebbd30';c.strokeStyle='#126761b0';c.lineWidth=.055;
+    c.save();
+    if(focus?.id===sector.id){
+      const tint={flame:'#ff8137',tesla:'#5acbff',cannon:'#ffe25c'}[focus.type];
+      c.fillStyle=tint+'66';c.strokeStyle='#122c46';c.lineWidth=.135;
+    }else{
+      c.fillStyle=focus?'#22ebbd15':'#22ebbd30';c.strokeStyle=focus?'#12676155':'#126761b0';c.lineWidth=.055;
+    }
     c.beginPath();c.moveTo(sector.points[0].x,sector.points[0].y);
     for(const point of sector.points.slice(1))c.lineTo(point.x,point.y);
-    c.closePath();c.fill();c.stroke();c.restore();
+    c.closePath();c.fill();c.stroke();
+    if(focus?.id===sector.id){
+      c.lineWidth=.075;c.strokeStyle='#fffce8';c.setLineDash([.22,.11]);c.stroke();
+    }
+    c.restore();
   }
 }
-function drawAim(c,view){
+function drawAim(c,view,weight=1){
   if(!view.aim)return;
   const {aim,run}=view,p=run.world.player;
   const color=['enemy','target'].includes(aim.kind)?'#ffef64':'#ffffff';
@@ -152,9 +164,9 @@ function drawAim(c,view){
     for(const point of aim.cone)c.lineTo(point.x,point.y);
     c.closePath();c.fillStyle='#ffe08140';c.strokeStyle=color;c.lineWidth=.04;c.fill();c.stroke();
   }
-  c.beginPath();c.moveTo(p.x,p.y);c.lineTo(aim.x,aim.y);c.setLineDash([.09,.19]);
-  c.strokeStyle='#1f2c3880';c.lineWidth=.09;c.stroke();
-  c.strokeStyle=color;c.lineWidth=.045;c.stroke();c.setLineDash([]);
+  c.beginPath();c.moveTo(p.x,p.y);c.lineTo(aim.x,aim.y);c.setLineDash([.09*weight,.19*weight]);
+  c.strokeStyle='#1f2c3880';c.lineWidth=.09*weight;c.stroke();
+  c.strokeStyle=color;c.lineWidth=.045*weight;c.stroke();c.setLineDash([]);
   circle(c,aim.x,aim.y,.12,color,'#233348',.04);
   if(aim.ready<1){
     c.beginPath();c.arc(p.x,p.y,.74,-Math.PI/2,Math.PI*(Math.max(0,aim.ready)*2-.5));
@@ -162,7 +174,7 @@ function drawAim(c,view){
   }
   c.restore();
 }
-function drawBoard(canvas,view,{preview,command,selectedId,selectedWeapon,guided}={}){
+function drawBoard(canvas,view,{preview,command,selectedId,selectedWeapon,guided,trial}={}){
   const win=canvas.ownerDocument.defaultView;
   const rect=canvas.getBoundingClientRect(),ratio=win.devicePixelRatio||1;
   if(!rect.width||!rect.height)return;
@@ -176,19 +188,26 @@ function drawBoard(canvas,view,{preview,command,selectedId,selectedWeapon,guided
   const artTime=animateWater?(win.performance?.now()??0)/1000:0;
   waterFlow(c,view.arena,artTime);
   const run=view.run,world=run.world,proposal=preview?.ok?preview:null;
+  const frame=trial&&!proposal?trialFrame(view,{...trial,reduced:win.matchMedia?.('(prefers-reduced-motion: reduce)').matches}):null;
   const sectors=visibleSectors(view,proposal);
-  drawSectors(c,command?.target?.kind==='tank'?sectors:sectors.filter(s=>s.id!=='player'));
-  for(const layer of pathLayers({...view,paths:proposal?.paths||view.paths}))drawPaths(c,layer.paths,layer);
-  gates(c,view);drawAim(c,view);
   const proposedWorld=proposal?.state?.world;
+  const to=proposedWorld&&selectedWeapon&&[proposedWorld.player,proposedWorld.base,...proposedWorld.emplacements].find(o=>o.weaponId===selectedWeapon);
+  const focus=to&&{id:to.id,type:proposal.state.weapons[selectedWeapon].type};
+  if(frame?.sector)drawSectors(c,[frame.sector],{id:'player',type:run.weapons[world.player.weaponId].type});
+  else drawSectors(c,command?.target?.kind==='tank'?sectors:sectors.filter(s=>s.id!=='player'),focus);
+  for(const layer of pathLayers({...view,paths:proposal?.paths||view.paths}))drawPaths(c,layer.paths,layer);
+  gates(c,view);
+  if(frame)drawAim(c,{run:frame.scene,aim:frame.aim},Math.max(1,22*ratio/fit.scale));
+  else drawAim(c,view);
   const ghost=proposedWorld&&command?.type==='build'?
     (command.kind==='mine'?proposedWorld.mines:proposedWorld.emplacements).at(-1):null;
   // Removal has no effect on pathing. Keep the inspected field and its
   // distances visible until the command is confirmed.
   const removingMine=command?.type==='dismantle'&&world.mines.some(m=>m.id===command.pointId);
-  const scene=removingMine?run:proposal?.state||run;
+  const scene=frame?.scene||(removingMine?run:proposal?.state||run);
   drawChargeLanes(c,view);
-  drawWorld(c,scene,guided,ghost,{arena:view.arena,selectedId,pickingUpgrade:view.pickingUpgrade,artTime});
+  drawWorld(c,scene,guided||!!frame,ghost,{arena:view.arena,selectedId,pickingUpgrade:view.pickingUpgrade,artTime,
+    trial:frame,bounds:trial?.bounds,scale:fit.scale/ratio});
   if(proposal?.access)drawPaths(c,proposal.access,{color:'#9bffe9',ink:'#146153',dash:[]});
   drawBattleSignals(c,view);
   if(run.phase==='prep'){
@@ -204,13 +223,9 @@ function drawBoard(canvas,view,{preview,command,selectedId,selectedWeapon,guided
     const old=before.find(o=>o.weaponId===selectedWeapon&&selectedWeapon);
     const selected=ghost?.kind==='mine'?null:before.find(o=>o.id===selectedId);
     for(const o of new Set([selected,old]))if(o)circle(c,o.x,o.y,(o.r||1.3)+.21,null,'#fff8a9',.095);
-    if(proposal?.state&&selectedWeapon){
-      const after=proposal.state.world;
-      const to=[after.player,after.base,...after.emplacements].find(o=>o.weaponId===selectedWeapon);
-      if(to&&to.id!==old?.id){
-        if(old)drawArrow(c,old,to,'#135a9d',.1);
-        circle(c,to.x,to.y,(to.r||1.3)+.32,null,'#00ffe2',.12);
-      }
+    if(to&&to.id!==old?.id){
+      if(old)drawArrow(c,old,to,'#135a9d',.1);
+      circle(c,to.x,to.y,(to.r||1.3)+.32,null,'#00ffe2',.12);
     }
   }
   const breach=breachMarker(view);

@@ -1,9 +1,14 @@
 'use strict';
 // A single icon set, embedded for offline play.
 const paths={
+  clock:'M12 2a10 10 0 1 1 0 20 10 10 0 1 1 0-20M12 6v6l4 3',
+  lock:'M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3m-4 5v2',
+  hq:'M2 21h20M4 21V10h5V7h6v3h5v11M12 7V2l7 2-7 2m-3 9 3-2 3 2m-6 4 3-2 3 2',
   light:'M7 8h9v12H7zM4 10v8M19 10v8M11.5 3v9',
   medium:'M6 6h12v15H6zM3 8v11M21 8v11M12 2v10M9 10h6v6H9z',
   heavy:'M5 6h14v15H5zM2 6v15M22 6v15M11 2h2v10h-2zM8 10h8v8H8z',
+  boss:'M6 6h12l2 5v10H4V11zM1 8v12M23 8v12M9 2v9m6-9v9M8 11h8v7H8zM8 14h8',
+  sapper:'M5 9h14v11H5zM2 10v9M22 10v9M3 2l9 4 9-4M12 6v7',
   info:'M12 2a10 10 0 1 1 0 20 10 10 0 1 1 0-20M11 11h1v6m-2 0h4m-2-10v.4',
   mine:'M3 16h18v4H3zM6 16a6 6 0 0 1 12 0M12 3v4M3 6l3 3m15-3-3 3',
   barricade:'M3 6h18v11H3zM3 11h18M8 6v5m7 0v6M6 17v4m12-4v4',
@@ -61,4 +66,28 @@ function landscape(){
     <path d="M0 164H400V180H0Z" fill="#0e2034"/>
   </svg>`;
 }
-module.exports={icon,landscape};
+// Small painted silhouettes for selectable items. No shared SVG ids: the
+// same part can appear simultaneously in the loadout, storage and preview.
+const chassis='<path d="M5 32h43l4 10H2z" fill="#304862" stroke="#102337" stroke-width="2.4"/><path d="M6 32h40v5H6z" fill="#82a1b9"/><path d="M10 38h6m4 0h6m4 0h6" stroke="#18293d" stroke-width="3"/><path d="M9 31V21l7-7h14l6 5 4 13z" fill="#4e799e" stroke="#12283b" stroke-width="2.6"/><path d="M11 21h22l-5-5H17z" fill="#b5e0e7"/><path d="M12 25h11v4H12z" fill="#233c4b"/>';
+const turret='<path d="M11 18h22v12H11z" fill="#365d7b" stroke="#142b3c" stroke-width="2"/><path d="M13 19h18v5H13z" fill="#7bb8d4"/><path d="M18 18V5h8v13" fill="#6088a1" stroke="#102432" stroke-width="2"/><rect x="15" y="17" width="14" height="11" rx="3" fill="#6095b5" stroke="#20384a" stroke-width="2"/>';
+const art={
+  tool:'<path d="M38 9q4 13-10 14L14 39Q4 44 3 34l2-5 15-14Q17 1 31 3l-7 8 6 6Z" fill="#7892a1" stroke="#0d2335" stroke-width="3"/><path d="M36 10q1 10-10 10L11 36Q5 38 5 32l16-17Q20 4 30 4l-7 7 7 7Z" fill="#c7d9df"/><path d="M7 30 21 16l6 5-14 15z" fill="#3d9875" stroke="#143d3c" stroke-width="1.5"/><path d="m9 29 12-12" stroke="#96eaae" stroke-width="2"/><circle cx="9" cy="34" r="2" fill="#25364b"/>',
+  kit:'<path d="M13 13V6h17v7" fill="none" stroke-width="4"/><path d="M13 12V6h17v6" fill="none" stroke="#bac9cf"/><rect x="2" y="11" width="39" height="29" rx="4" fill="#2d7459"/><path d="M4 14h35v19H4z" fill="#409b74" stroke="none"/><path d="M2 22v-8q0-4 4-4h31q4 0 4 4v8Z" fill="#60bc8b"/><path d="M6 13h31" stroke="#a0f6c2"/><path d="M8 19v7m27-7v7" stroke="#ffce73" stroke-width="4"/><rect x="14" y="17" width="15" height="15" rx="2" fill="#246049" stroke-width="1.4"/><path d="M21.5 19v11M16 24.5h11" stroke="#e8ffda" stroke-width="4"/>',
+  armor:'<path d="M22 2 40 9l-2 17-6 9-10 7-10-7-6-9L4 9Z" fill="#739cbe" stroke="#102634" stroke-width="2.7"/><path d="m22 6-14 6 2 13 5 7 7 5 7-5 5-7 2-13z" fill="#36688e"/><path d="M22 7v29l-7-5-5-7-1-12Z" fill="#4688b5"/><path d="M6 10 22 4l16 6" fill="none" stroke="#d5e9fa" stroke-width="3"/><path d="m13 21 9-6 9 6M14 28l8-5 8 5" fill="none" stroke="#ffdd89" stroke-width="3.4"/>',
+  cannon:chassis+'<g transform="translate(27 21) rotate(-32)"><rect width="29" height="9" y="-5" fill="#92a7b5" stroke="#132638" stroke-width="2.5"/><path d="M2-3h23" stroke="#ecf3e9" stroke-width="2"/><rect x="21" y="-7" width="10" height="13" rx="1" fill="#587488" stroke="#16273a" stroke-width="2.4"/><path d="M23-4h6" stroke="#bacbd2" stroke-width="2.5"/></g>',
+  flame:chassis+'<path d="m27 21 13-9 5 8-15 7Z" fill="#ba5632" stroke="#2b2b36" stroke-width="2.5"/><rect x="4" y="14" width="11" height="19" rx="4" fill="#b8452c" stroke="#15283a" stroke-width="2"/><path d="M6 19h7m-7 8h7" stroke="#f6994b" stroke-width="3"/><path d="M41 16Q34 8 47 5l-1 5Q53 8 55 1q6 13-9 18z" fill="#ff773c" stroke="#743526" stroke-width="1.5"/><path d="m43 16 10-7-6 8Z" fill="#ffdf6a"/>',
+  tesla:chassis+'<g transform="translate(24 24) rotate(-31)"><path d="M1 0h21" stroke="#192637" stroke-width="9"/><path d="M4-6V6m6-13V7m6-13V6" stroke="#69d4f4" stroke-width="3.5"/><circle cx="22" cy="0" r="6" fill="#60dafb" stroke="#17364d" stroke-width="2"/><circle cx="21" cy="-2" r="2.5" fill="#f0fefa"/></g><path d="m47 1-2 6 9-1-5 8" stroke="#9aeafa" stroke-width="2.6" fill="none"/>',
+  tracks:'<path d="M6 12h9v27H6zM29 12h9v27h-9z" fill="#495563" stroke="#102432" stroke-width="3"/><path d="M7 17h6m-6 6h6m-6 6h6m-6 6h6m18-18h6m-6 6h6m-6 6h6m-6 6h6" stroke="#a1acaa" stroke-width="3"/>'+turret,
+  wheels:'<path d="M5 12h9v11H5zm0 16h9v11H5zm25-16h9v11h-9zm0 16h9v11h-9z" fill="#35424b" stroke="#101f2e" stroke-width="3"/><path d="M7 15h5m20 0h5M7 31h5m20 0h5" stroke="#c7d3c8" stroke-width="3"/>'+turret,
+  mine:'<path d="M7 27a15 14 0 0 1 30 0" fill="#a44f37" stroke="#1a2836" stroke-width="3"/><path d="M4 26h36v10H4z" fill="#687689" stroke="#132739" stroke-width="3"/><path d="M22 6v10M6 11l7 8m25-8-7 8" stroke="#fdd683" stroke-width="4"/><path d="M11 31h22" stroke="#f49a56" stroke-width="3"/>',
+  barricade:'<path d="M9 6v34M35 6v34" stroke="#334956" stroke-width="7"/><path d="M3 11h38v21H3z" fill="#e69843" stroke="#152837" stroke-width="3"/><path d="M5 15h34" stroke="#ffd481" stroke-width="3"/><path d="M7 30l9-16m2 16 9-16m2 16 9-16" stroke="#473d3f" stroke-width="5"/>',
+  point:chassis+'<path d="M20 19L43 5" stroke="#1a2d43" stroke-width="10"/><path d="M20 18 43 4" stroke="#a7c1cd" stroke-width="5"/>',
+  reserve:'<path d="M4 10h36v29H4z" fill="#8f623c" stroke="#102739" stroke-width="3"/><path d="M2 7h40v10H2zM7 19l29 18m0-18L7 37" fill="#c98a4b" stroke="#ffc674" stroke-width="4"/><path d="M16 14h12v8H16z" fill="#a2bec6" stroke="#1e3546" stroke-width="2"/>'
+};
+function badge(id){
+  const shape=art[id==='repair'?'tool':id];
+  if(!shape)return icon(id);
+  const wide=['tesla','cannon','flame','point'].includes(id);
+  return `<svg class="badge-art" width="42" height="36" viewBox="0 0 ${wide?'60 46':'44 44'}" aria-hidden="true" stroke-linejoin="round">${shape}</svg>`;
+}
+module.exports={icon,badge,landscape};

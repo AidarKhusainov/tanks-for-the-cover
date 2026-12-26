@@ -3,7 +3,7 @@ const {BATTLE}=require('../content/vehicles.js');
 function armorHint(){
   const {frontPlateHp,plateHp,frontalDamage,sideDamage}=BATTLE.boss;
   const percent=ratio=>Math.round((1-ratio)*100)+'%';
-  return `Лобовая пластина (${frontPlateHp} HP) гасит ${percent(frontalDamage)} урона, бортовые (по ${plateHp} HP) — ${percent(sideDamage)}. Без пластины урон полный. Корма открыта.`;
+  return `Лобовая пластина (${frontPlateHp} HP) поглощает ${percent(frontalDamage)} урона, бортовые (по ${plateHp} HP) — ${percent(sideDamage)}. Корма и места без пластин получают полный урон.`;
 }
 const WEAPON_LABELS={cannon:'Пушка',flame:'Огнемёт',tesla:'Тесла'};
 const VEHICLE_LABELS={tracks:'Гусеницы',wheels:'Колёса'};
@@ -11,16 +11,22 @@ const DIRECTIONS={west:'запад',east:'восток',north:'север',south
 function weaponLabel(type){return WEAPON_LABELS[type]||type;}
 function vehicleLabel(type){return VEHICLE_LABELS[type]||type;}
 function directionLabel(direction){return DIRECTIONS[direction]||direction||'подход';}
+function gateLabel(lane){
+  return {west:'Западные ворота',east:'Восточные ворота',north:'Северные ворота',south:'Южные ворота'}[lane]||'Ворота';
+}
 function formatTime(seconds){const time=Math.max(0,Math.floor(seconds||0));return `${Math.floor(time/60)}:${String(time%60).padStart(2,'0')}`;}
 function barricadeReport({enemies,seconds}){
-  return `Ежи · затронуто врагов ${enemies} · под замедлением ${seconds.toFixed(1).replace('.',',')} с суммарно`;
+  if(!enemies)return 'Ежи не задержали врагов.';
+  const end=enemies%100,ones=enemies%10;
+  const word=end>=11&&end<=14?'танков':ones===1?'танк':ones>=2&&ones<=4?'танка':'танков';
+  return `Ежи замедлили ${enemies} ${word}. Всего ${seconds.toFixed(1).replace('.',',')} с.`;
 }
 function healthSegments(base,available=0){const max=base?.maxHp||170,current=Math.max(0,Math.min(max,base?.hp||0)),repair=Math.max(0,Math.min(max-current,available));return {current,repair,lost:max-current-repair,max,repairMax:current+repair};}
-function locationLabel(location){if(location.kind==='tank')return 'Танк';if(location.kind==='base')return 'Штаб';if(location.kind==='point')return 'Полевая точка';return 'Склад';}
+function locationLabel(location){if(location.kind==='tank')return 'Танк';if(location.kind==='base')return 'Штаб';if(location.kind==='point')return 'Турель';return 'Склад';}
 function workshopModel(run){
   const weapons=Object.values(run.weapons||{}),world=run.world;
   const reserve=weapons.filter(weapon=>weapon.location.kind==='reserve'&&!run.pendingWeapons?.includes(weapon.id));
-  const mounts=[{kind:'tank',id:'player',title:'Танк',weapon:weapons.find(w=>w.location.kind==='tank')},{kind:'base',id:'base',title:'Штаб',weapon:weapons.find(w=>w.location.kind==='base')},...world.emplacements.filter(p=>p.kind==='point').map((p,index)=>({kind:'point',id:p.id,title:`Точка ${index+1}`,weapon:weapons.find(w=>w.id===p.weaponId),object:p}))];
+  const mounts=[{kind:'tank',id:'player',title:'Танк',weapon:weapons.find(w=>w.location.kind==='tank')},{kind:'base',id:'base',title:'Штаб',weapon:weapons.find(w=>w.location.kind==='base')},...world.emplacements.filter(p=>p.kind==='point').map((p,index)=>({kind:'point',id:p.id,title:`Турель ${index+1}`,weapon:weapons.find(w=>w.id===p.weaponId),object:p}))];
   return {mounts,reserve,overflow:Math.max(0,reserve.length-2),weapons,wrecks:world.wrecks.map(w=>({...w,actions:w.type==='heavy'?['point','scrap-wreck']:['barricade','mine','scrap-wreck']})),health:healthSegments(world.base,run.repairAvailable),scrap:run.scrap,freeConnections:run.freeConnections};
 }
 function preferredWeapon(run){
@@ -52,32 +58,32 @@ function pathLayers(view){
 }
 const REASONS={
  'preparation-only':'Это действие доступно между волнами.',
- 'weapon-unavailable':'Этот ствол больше недоступен. Выберите другой экземпляр.',
- 'invalid-target':'Выберите танк, штаб или полевую точку.',
- 'mount-unavailable':'Это гнездо сейчас недоступно.',
- 'already-installed':'Этот ствол уже установлен здесь.',
- 'empty-mount-requires-reserve':'В пустое гнездо ставится ствол со склада. Сначала обменяйте его на танке.',
- 'insufficient-scrap':'Не хватает лома. Разберите ненужное шасси или продолжите без трат.',
- 'wreck-unavailable':'Шасси уже использовано или разрушено.',
- 'invalid-building':'Выберите доступный вариант переоборудования.',
+ 'weapon-unavailable':'Орудие недоступно. Выберите другое.',
+ 'invalid-target':'Выберите танк, штаб или турель.',
+ 'mount-unavailable':'Сюда нельзя установить орудие.',
+ 'already-installed':'Это орудие уже стоит здесь.',
+ 'empty-mount-requires-reserve':'На свободное место подходит только орудие со склада.',
+ 'insufficient-scrap':'Не хватает лома. Можно разобрать ненужный корпус.',
+ 'wreck-unavailable':'Корпус уже использован или разрушен.',
+ 'invalid-building':'Выберите, что построить.',
  'invalid-barricade-layout':'Выберите направление и расположение секций.',
- 'heavy-chassis-required':'Для огневой точки нужно тяжёлое шасси.',
- 'medium-chassis-required':'Для баррикады и мин нужно среднее шасси.',
- 'point-capacity':'На поле уже две огневые точки. Сначала демонтируйте одну.',
- 'reserve-weapon-required':'Выберите ствол со склада.',
+ 'heavy-chassis-required':'Для турели нужен тяжёлый корпус.',
+ 'medium-chassis-required':'Для баррикады и мин нужен средний корпус.',
+ 'point-capacity':'Уже стоят две турели. Сначала уберите одну.',
+ 'reserve-weapon-required':'Выберите орудие на складе.',
  'last-exit-blocked':'Постройка перекроет последний выезд из ниши. Оставьте проход.',
  'building-unavailable':'Эта постройка уже недоступна.',
  'already-fortified':'Здесь уже установлена дополнительная броня.',
- 'invalid-repair':'Сейчас доступного ремонта нет.',
- 'repair-unavailable':'Можно восстановить только отмеченный на шкале запас ремонта.',
- 'unknown-command':'Выберите действие мастерской.',
+ 'invalid-repair':'Сейчас починить штаб нельзя.',
+ 'repair-unavailable':'Столько прочности восстановить нельзя.',
+ 'unknown-command':'Выберите действие.',
  'nothing-to-undo':'Пока нечего отменять.',
- 'tank-weapon-required':'На танке должен остаться один ствол.',
- 'reserve-overflow':'На складе больше двух стволов. Установите или разберите лишнее.',
- 'upgrade-choice-required':'Сначала выберите одну модернизацию.',
- 'upgrade-already-chosen':'Модернизация этого рубежа уже выбрана.',
- 'upgrade-not-offered':'Выберите одну из двух предложенных карточек.',
+ 'tank-weapon-required':'Установите орудие на танк.',
+ 'reserve-overflow':'Склад переполнен. Установите или разберите лишнее орудие.',
+ 'upgrade-choice-required':'Сначала выберите улучшение.',
+ 'upgrade-already-chosen':'Вы уже выбрали улучшение для этой волны.',
+ 'upgrade-not-offered':'Выберите один из двух вариантов.',
  'upgrade-already-owned':'Это улучшение уже установлено.'
 };
 function reasonLabel(reason){return REASONS[reason]||reason||'Действие недоступно.';}
-module.exports={armorHint,preparationNavigation,preferredWeapon,preparationStep,breachMarker,visibleSectors,fieldInputActive,pathLayers,reasonLabel,weaponLabel,vehicleLabel,directionLabel,formatTime,barricadeReport,healthSegments,locationLabel,workshopModel,resultModel};
+module.exports={armorHint,preparationNavigation,preferredWeapon,preparationStep,breachMarker,visibleSectors,fieldInputActive,pathLayers,reasonLabel,weaponLabel,vehicleLabel,directionLabel,gateLabel,formatTime,barricadeReport,healthSegments,locationLabel,workshopModel,resultModel};
