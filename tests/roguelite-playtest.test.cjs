@@ -91,7 +91,7 @@ test('a played diagnostic battle retains its isolated profile through a real out
 });
 
 test('all final preparations use real grants, affordable repair and the authored escort',()=>{
- for(const id of ['fork-finale','courtyard-finale','fork-large-finale','mill-crossing-finale']){
+ for(const id of ['fork-finale','courtyard-finale','fork-large-finale','mill-crossing-finale','mirage-gardens-finale']){
   const session=createSession({core,...scenes.createDiagnosticScene(id,{core})});
   const run=session.run;
   assert.equal(run.world.base.hp,74);

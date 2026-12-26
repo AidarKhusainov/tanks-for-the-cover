@@ -2,6 +2,8 @@
 // Art is painted at 16 pixels per world unit and cached independently of combat.
 const TILE=16;
 const crossingColors={water:'#367f91',deck:'#c39058',mud:'#96905e',road:'#e8c488'};
+const gardenColors={...crossingColors,water:'#258f9c',road:'#efd3a0',mud:'#ac996e',glass:'#40888a'};
+const terrainColors=arena=>arena.id==='mirage-gardens'?gardenColors:crossingColors;
 const crossingRoadWidth=2.55;
 function cachedLayer(paint){
   const cache=new WeakMap();
@@ -18,19 +20,82 @@ function cachedLayer(paint){
     ctx.drawImage(cache.get(arena),0,0,arena.width,arena.height);
   };
 }
-function crossingRoads(c,lines){
+function crossingRoads(c,lines,colors){
   c.save();c.scale(TILE,TILE);c.lineCap='round';c.lineJoin='round';
   c.beginPath();
   for(const [[x,y],...rest] of lines){
     c.moveTo(x,y);
     for(const [nextX,nextY] of rest)c.lineTo(nextX,nextY);
   }
-  for(const [width,color] of [[2.9,'#729648'],[2.72,'#b49c62'],[crossingRoadWidth,crossingColors.road]]){
+  for(const [width,color] of [[2.9,'#729648'],[2.72,'#b49c62'],[crossingRoadWidth,colors.road]]){
     c.lineWidth=width;c.strokeStyle=color;c.stroke();
   }
   c.lineWidth=.07;c.strokeStyle='#b48752';
   c.setLineDash([.36,.59]);c.stroke();
   c.restore();
+}
+// Low flower beds under the paths. Only the glasshouses stop a shot.
+function parterres(box,oval,random,pick){
+  function bed(cx,cy,rx,ry,petals){
+    const x=cx*TILE,y=cy*TILE,w=Math.round(rx*TILE),h=Math.round(ry*TILE);
+    for(const [inset,color] of [[0,'#527e48'],[2,'#b1c769'],[4,'#498156'],[8,'#629956']]){
+      oval(x,y,w-inset,h-inset,color);
+    }
+    for(let i=0;i<(w+h)*2;i++){
+      const a=random()*Math.PI*2,depth=5+random()*8;
+      const u=x+Math.cos(a)*(w-depth),v=y+Math.sin(a)*(h-depth);
+      box(u,v,4,3,pick(['#417e4b','#89b352','#397952']));
+      if(i%2)continue;
+      box(u,v,4,3,'#74434f');box(u,v-1,4,3,pick(petals));box(u+1,v-1,2,1,'#ffedac');
+    }
+  }
+  const rose=['#db4e69','#ff9885','#ffbaba'],gold=['#e48745','#ffc555','#ffe697'];
+  const iris=['#8a6bc6','#bb95ed','#f4cff4'];
+  for(const side of [1,-1]){
+    const x=v=>32+side*(v-32);
+    for(const [cx,cy,w,h] of [[10.5,13.75,2.5,1.1],[25.5,6,3.25,1.75],[20,39,2.5,2]]){
+      bed(x(cx),cy,w,h,iris);
+    }
+    // A pair of rose gardens flank the repair court.
+    for(const d of [-1,1]){
+      bed(x(10+3.5*d),38,2.75,1.5,rose);
+      bed(x(10),38+1.75*d,2,1.5,rose);
+    }
+    bed(x(10),38,1.5,1.25,gold);
+    bed(x(17),26.5,4.5,3.75,gold);
+    bed(x(15),5,4.5,3,gold);
+    bed(x(2.25),25,1.25,4.5,rose);
+    bed(x(25),35.5,3.25,2.5,rose);
+  }
+}
+function reflectingPools(arena,box,oval,random,pick){
+  for(const pool of arena.water){
+    const x=pool.x*TILE,y=pool.y*TILE,w=pool.w*TILE,h=pool.h*TILE;
+    for(const [inset,color] of [[-2,'#846543'],[0,'#ffe4a4'],[2,'#b28758'],[4,'#23616a'],[6,'#4cbeaf'],[9,gardenColors.water]]){
+      box(x+inset,y+inset,w-2*inset,h-2*inset,color);
+    }
+    for(let i=8;i<w;i+=8)for(const dy of [0,h-3])box(x+i,y+dy,1,3,'#b79863');
+    for(let i=0;i<w/3;i++){
+      box(x+8+random()*(w-26),y+9+random()*(h-18),3+random()*7,1,pick(['#40b4b2','#31859a','#62c9be']));
+    }
+    for(const side of [1,-1]){
+      for(let i=0;i<8;i++){
+        const a=x+w/2+side*(w/2-12-random()*21),b=y+h/2+side*(h/2-11-random()*9);
+        oval(a,b+1,5,3,'#206c66');oval(a,b,4,3,pick(['#84ba55','#56a96a','#a7ca6d']));
+        if(i%3===0){box(a-2,b-3,5,3,'#fa8993');box(a-1,b-4,3,3,'#ffeabb');}
+      }
+    }
+  }
+  // Matching inlaid compass roses mark the three firing lanes.
+  for(const p of arena.landmarks){
+    const x=p.x*TILE,y=p.y*TILE;
+    for(const [r,color] of [[16,'#c29159'],[14,'#ffebba'],[12,'#deb47a']])oval(x,y,r,r,color);
+    for(let j=-10;j<=10;j++){
+      const a=10-Math.abs(j),v=Math.max(a,Math.abs(j)<7?6:0);
+      box(x-v,y+j,2*v+1,1,'#fff0c5');
+      box(x-a/2,y+j,a+1,1,'#c98453');
+    }
+  }
 }
 function riverGround(arena,box,random,pick){
   const {bridge}=arena;
@@ -98,10 +163,20 @@ const terrain=cachedLayer((c,arena)=>{
     const color=pick(['#80b153','#8dbd5c','#8ab958','#79ac51','#83b456']);
     for(let j=0;j<5;j++)box(x+random()*26-13,y+random()*13-7,random()*24+5,3+random()*10,color);
   }
-  if(arena.roadCenterlines)crossingRoads(c,arena.roadCenterlines);
+  const colors=terrainColors(arena),garden=arena.id==='mirage-gardens';
+  if(garden){
+    box(0,0,W,H,'#17736761');
+    for(let x=0;x<W;x+=48)box(x,0,24,H,'#d6ea8417');
+    parterres(box,oval,random,pick);
+  }
+  if(arena.roadCenterlines&&!garden)crossingRoads(c,arena.roadCenterlines,colors);
   for(const r of arena.rough){
     const x=r.x*TILE,y=r.y*TILE,w=r.w*TILE,h=r.h*TILE;
-    box(x,y,w,h,arena.water?crossingColors.mud:'#ae9859');
+    if(garden){
+      box(x-2,y-2,w+4,h+4,'#786c4d');
+      box(x-1,y-1,w+2,h+2,'#dfc483');
+    }
+    box(x,y,w,h,arena.water?colors.mud:'#ae9859');
     for(let j=0;j<w*h/25;j++){
       const a=x+random()*(w-5),b=y+random()*(h-2);
       box(a,b,3+random()*4,2,pick(arena.water?['#8b845d','#a09b69','#797d58','#ac9b6d']:['#a38c53','#bda566','#9e8d55','#c0ab6b']));
@@ -121,6 +196,7 @@ const terrain=cachedLayer((c,arena)=>{
     }
   }
   // Draw the union before adding detailing so intersections remain open.
+  if(garden)crossingRoads(c,arena.roadCenterlines,colors);
   for(const [pad,color] of [[3,'#729648'],[2,'#af9b58'],[1,'#e1ba76'],[0,'#e8c488']]){
     for(const road of roads){
       const x=road.x*TILE,y=road.y*TILE,w=road.w*TILE,h=road.h*TILE;
@@ -186,9 +262,24 @@ const terrain=cachedLayer((c,arena)=>{
     for(let j=0;j<5;j++)box(x,ny+3+j*11,2,7,'#dae5bc');
   }
   for(let j=0;j<7;j++)for(const d of [-1,1])box(W/2+j*d,ny+4+j*.65,2,3,'#e4f0c7');
-  if(arena.water)riverGround(arena,box,random,pick);
+  if(garden)reflectingPools(arena,box,oval,random,pick);
+  else if(arena.water)riverGround(arena,box,random,pick);
   c.restore();
 });
+function fountain(c,x,y,time){
+  c.save();c.translate(x,y);c.scale(1/TILE,1/TILE);
+  for(const [r,color] of [[10,'#296274'],[8,'#fbd181'],[6,'#53b7ba']]){
+    c.beginPath();c.arc(0,0,r,0,Math.PI*2);c.fillStyle=color;c.fill();
+  }
+  // Two fans of water with falling droplets, inside the basin.
+  for(const d of [-1,1])for(let i=0;i<16;i++){
+    const t=(i/16+time*.85)%1;
+    c.fillStyle=i%3?'#c9ffff':'#82e7f4';
+    c.fillRect(Math.round(d*t*21)-1,Math.round(66*t*(t-1)),2,2);
+    c.fillRect(Math.round(d*t*14)-1,Math.round(50*t*(t-1)+10*t),2,2);
+  }
+  c.restore();
+}
 function waterFlow(c,arena,time){
   for(const bank of arena.water??[]){
     c.save();c.beginPath();c.rect(bank.x,bank.y,bank.w,bank.h);c.clip();
@@ -203,6 +294,7 @@ function waterFlow(c,arena,time){
         c.fillRect(x+length,y+.07,.26,.065);
       }
     }
+    if(arena.id==='mirage-gardens'&&bank.w>=12)fountain(c,bank.x+bank.w/2,bank.y+bank.h/2,time);
     c.restore();
   }
 }
@@ -254,6 +346,42 @@ const buildings=cachedLayer((c,arena)=>{
       }
     }
   }
+  function glasshouse(x,y,w,h){
+    // Ribbed glass vault, copper lantern, and a sandstone arcade.
+    const roof=h-14,mid=x+w/2;
+    box(x+3,y+4,w+2,h+2,'#1b503e66');
+    box(x,y,w,h,'#443e39');box(x+2,y+1,w-4,h-3,'#d69557');
+    for(let u=x+4;u<x+w-8;u+=10){
+      box(u,y+roof,7,12,'#805046');box(u+1,y+roof+2,5,9,'#275058');
+      box(u+2,y+roof+8,3,3,'#719756');box(u+3,y+roof+6,2,3,'#adc86a');
+      box(u+7,y+roof,2,12,'#ffdf93');
+    }
+    box(x,y,w,roof,'#255362');
+    for(let v=0;v<roof-2;v++){
+      const band=Math.floor(6*v/(roof-2));
+      box(x+1,y+v,w-2,1,['#539f9c','#91d4bc','#63b8b4','#40888a','#356584','#2f596b'][band]);
+    }
+    for(let u=x+3;u<x+w-2;u+=8){
+      box(u,y,2,roof,'#365860');box(u,y,1,roof-2,'#f3ca84');
+      box(u+2,y+3,2,roof/3,'#d1f6d6');
+    }
+    for(const v of [0,Math.floor(roof*.5),roof-3]){
+      box(x,y+v,w,3,'#82503a');box(x,y+v,w,1,'#ffd388');
+    }
+    const cy=y+Math.floor(roof*.48),r=Math.min(20,Math.floor(roof/2));
+    for(let j=-r;j<=r;j++){
+      const a=Math.round(Math.sqrt(r*r-j*j));
+      box(mid-a-2,cy+j,2*a+4,1,'#6c493c');
+      box(mid-a,cy+j,2*a,1,j<0?'#6bd0bd':'#357c85');
+      for(const d of [-1,-.55,0,.55,1])box(mid+d*a-1,cy+j,2,1,d<0?'#ffe098':'#e7a55e');
+    }
+    for(const v of [-.6,0,.6]){
+      const span=Math.round(r*Math.sqrt(1-v*v));
+      box(mid-span,cy+r*v,2*span,2,'#d69b52');
+    }
+    box(mid-5,cy-5,10,10,'#884b38');box(mid-4,cy-5,8,8,'#ffcc63');
+    box(mid-3,cy-5,4,4,'#fff4ad');
+  }
   function wall(x,y,w,h){
     const wide=w>20&&h>20;
     box(x+3,y+4,w+2,h+2,'#2c392b4a');box(x+1,y+2,w+2,h+2,'#2c392b3b');
@@ -288,9 +416,9 @@ const buildings=cachedLayer((c,arena)=>{
     }
   }
   for(const r of arena.walls){
-    const draw=r.style==='warehouse'?warehouse:wall;
+    const draw=r.style==='warehouse'?warehouse:r.style==='glasshouse'?glasshouse:wall;
     draw(...[r.x,r.y,r.w,r.h].map(v=>Math.round(v*TILE)));
   }
   c.restore();
 });
-module.exports={terrain,buildings,waterFlow,millSails,crossingColors,crossingRoadWidth};
+module.exports={terrain,buildings,waterFlow,millSails,crossingColors,crossingRoadWidth,terrainColors};

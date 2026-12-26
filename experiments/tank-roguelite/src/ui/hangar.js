@@ -2,23 +2,24 @@
 const {escape}=require('./dom.js');
 const {icon,badge}=require('./art.js');
 const {weaponLabel,vehicleLabel,formatTime}=require('./model.js');
-const {crossingColors,crossingRoadWidth}=require('./terrain.js');
+const {terrainColors,crossingRoadWidth}=require('./terrain.js');
 const {VEHICLES}=require('../content/vehicles.js');
 
 function arenaMap(arena){
+  const colors=terrainColors(arena);
   const rect=(r,fill)=>`<rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" fill="${fill}"/>`;
-  const roads=(arena.roadCenterlines??[]).map(line=>`<polyline points="${line.map(point=>point.join(',')).join(' ')}" fill="none" stroke="${crossingColors.road}" stroke-width="${crossingRoadWidth}" stroke-linecap="round" stroke-linejoin="round"/>`).join('');
+  const roads=(arena.roadCenterlines??[]).map(line=>`<polyline points="${line.map(point=>point.join(',')).join(' ')}" fill="none" stroke="${colors.road}" stroke-width="${crossingRoadWidth}" stroke-linecap="round" stroke-linejoin="round"/>`).join('');
   const crossing=arena.water
-    ? (arena.rough??[]).map(r=>rect(r,crossingColors.mud)).join('')+
-      arena.water.map(r=>rect(r,crossingColors.water)).join('')+
-      (arena.bridge?rect(arena.bridge,crossingColors.deck):'')
+    ? (arena.rough??[]).map(r=>rect(r,colors.mud)).join('')+
+      arena.water.map(r=>rect(r,colors.water)).join('')+
+      (arena.bridge?rect(arena.bridge,colors.deck):'')
     : '';
   const {width,height,base,playerStart}=arena;
   const scale=height/22;
   return `<svg class="arena-map" viewBox="0 0 ${width} ${height}" role="img" aria-label="Схема арены ${escape(arena.name)}">
     <rect width="${width}" height="${height}" fill="#789651"/>
     ${(arena.roads||[]).map(r=>rect(r,'#d8b77e')).join('')}${roads}${crossing}
-    ${arena.walls.map(r=>rect(r,r.style==='warehouse'?'#7797a7':'#96553c')).join('')}
+    ${arena.walls.map(r=>rect(r,r.style==='glasshouse'?colors.glass:r.style==='warehouse'?'#7797a7':'#96553c')).join('')}
     <g fill="#d94b34" stroke="#833421" stroke-width=".25">
     ${Object.values(arena.gates).map(g=>`<circle cx="${g.x}" cy="${g.y}" r="${.72*scale}"/>`).join('')}</g>
     <rect x="${base.x-scale}" y="${base.y-scale}" width="${2*scale}" height="${2*scale}" fill="#195d91" stroke="#e2fffb" stroke-width=".32"/>
@@ -65,7 +66,7 @@ function renderHangar(view,selection){
   </label>`);
   const vehicles=['tracks','wheels'].map(id=>{
     const open=profile.vehicles.includes(id),spec=VEHICLES[id];
-    const surface=arenaId==='mill-crossing'?'В пойме':'На камнях';
+    const surface=arenaId==='mill-crossing'?'В пойме':arenaId==='mirage-gardens'?'На гравии':'На камнях';
     const speed=n=>String(n).replace('.',',');
     return `<label class="vehicle-card${vehicle===id?' selected':''}${open?'':' locked'}">
       ${radio('vehicle',id,vehicle,open)}

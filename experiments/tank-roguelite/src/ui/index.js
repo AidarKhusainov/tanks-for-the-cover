@@ -299,6 +299,7 @@ function createUI({root,onAction,onPreview,storage}){
     if(destroyed)return;
     if(view?.arena!==next.arena){
       const {width,height,base,playerStart}=next.arena;
+      area.dataset.arena=next.arena.id;
       area.style.setProperty('--board-ratio',width/height);
       hud.base.style.left=100*base.x/width+'%';
       hud.base.style.top=100*(base.y+base.h/2+.45)/height+'%';

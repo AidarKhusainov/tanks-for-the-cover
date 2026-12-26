@@ -32,6 +32,7 @@ dialog>.quiet.large{padding-inline:12px}
 .hangar .locked .choice-mark{color:var(--muted)}
 .hangar .locked .icon{stroke-width:2}
 .arena-card{grid-template-columns:30% 1fr}
+.arena-card:last-child:nth-child(odd){grid-column:1/-1;grid-template-columns:14% 1fr}
 .arena-map{display:block;width:100%;border-radius:4px}
 .hangar-info{display:grid;gap:3px;line-height:1.22}
 .hangar-info strong,.gear-title{padding-right:14px}

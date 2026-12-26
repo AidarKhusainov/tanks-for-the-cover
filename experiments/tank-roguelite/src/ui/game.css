@@ -38,6 +38,9 @@ button:disabled,.locked,button[aria-disabled=true]{opacity:.64;cursor:default}
 .sr-only{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;white-space:nowrap;clip-path:inset(50%)}
 .arena{--field:min(calc(100vw - 16px),calc((100dvh - var(--field-margin)) * var(--board-ratio)));
   position:relative;display:grid;place-items:center;height:100dvh;min-height:296px;isolation:isolate;overflow:hidden}
+/* Leave the western gate below the scrap counter or fit the counter beside the board. */
+.arena[data-arena=mirage-gardens]{
+  --field-margin:clamp(16px,calc(100dvh - (100vw - 288px) / var(--board-ratio)),112px)}
 .landscape{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:-1}
 .board-frame{position:relative;width:var(--field);aspect-ratio:var(--board-ratio);
   box-shadow:0 0 0 2px #637e88,0 0 0 5px #0f2030,0 12px 40px #030e2177}
