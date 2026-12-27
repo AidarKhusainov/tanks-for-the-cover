@@ -51,15 +51,6 @@ test('panel art is offline, labelled by the button, with stable pricing and acti
   assert.match(html,/−4/);
 });
 
-test('the sustained damage in the gun preview excludes the first shot bonus',()=>{
-  const {weaponForecast}=require('../experiments/tank-roguelite/src/ui/field.js');
-  const gun={type:'cannon',upgrades:['opening-shot']};
-  const html=weaponForecast(gun);
-  assert.match(html,/24 урона каждые 0,42 с/);
-  assert.match(html,/38,4.*2 с/);
-  assert.doesNotMatch(weaponForecast({...gun,upgrades:[]}),/38,4/);
-});
-
 test('the shared panel leaves the firing tank on screen at either edge and on short screens',()=>{
   const {dockBounds}=require('../experiments/tank-roguelite/src/ui/map.js');
   for(const [width,height] of [[1366,768],[768,1024],[390,844],[320,450],[568,320],[844,390]]){

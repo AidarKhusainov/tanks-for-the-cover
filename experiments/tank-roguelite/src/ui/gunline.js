@@ -1,13 +1,14 @@
 'use strict';
 const {icon,badge}=require('./art.js');
 const {escape}=require('./dom.js');
-const {gateLabel,directionLabel,armorHint,weaponLabel,vehicleLabel}=require('./model.js');
+const {TESLA_TIMING,gateLabel,directionLabel,armorHint,weaponLabel,vehicleLabel}=require('./model.js');
 const {weaponStats}=require('../domain/battle/weapons.js');
 const {WEAPONS,UPGRADE_EFFECTS}=require('../content/weapons.js');
 const {ENEMIES}=require('../content/vehicles.js');
 
 const number=n=>String(+n.toFixed(2)).replace('.',',');
 const cells=n=>number(n)+' '+(!Number.isInteger(n)||n>=2&&n<=4?'клетки':'клеток');
+const interval=spec=>spec.capacity?TESLA_TIMING.interval:'Перезарядка';
 const names={light:'Лёгкий танк',medium:'Средний танк',heavy:'Тяжёлый танк',boss:'Сверхтяж'};
 const approaches={west:'с запада',east:'с востока',north:'с севера',south:'с юга'};
 const vehicleName=run=>({wheels:'Колёсный танк',tracks:'Гусеничный танк'})[run.vehicle]||vehicleLabel(run.vehicle);
@@ -54,7 +55,7 @@ function laneHeader(lane,lanes){
 function firingButton(spec,enabled,gun){
   if(!spec)return '<div class="trial-empty">На танке нет орудия</div>';
   const power=number(gun?.upgrades.includes('opening-shot')?WEAPONS[spec.id].damage:spec.damage*(spec.pellets||1)),range=number(spec.range),cooldown=number(spec.cooldown)+' с';
-  const description=`Урон ${power}. Дальность ${cells(spec.range)}. Перезарядка ${cooldown}.`;
+  const description=`Урон ${power}. Дальность ${cells(spec.range)}. ${interval(spec)} ${cooldown}.`;
   const hit='<svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="m12 2 2 6 7-2-4 6 5 4-7 1-3 5-3-5-7-1 5-4-4-6 7 2Z"/></svg>';
   return `<button type="button" class="primary" data-trial-fire aria-label="Пробный выстрел. ${description}"${enabled?'':' disabled'}>
     ${badge(spec.id)}<span>Пробный выстрел<span class="trial-stats">
@@ -89,8 +90,14 @@ function details(attack,entries,escort,run,canEquip,spec,gun){
     if(boss)notes.push('Сверхтяж выедет после шести танков.',armorHint(),
       'Зелёное кольцо после рывка означает двойной урон.');
   }
-  if(escort)notes.push(`Через ${escort.firstDelay} с после выезда Сверхтяжа начнёт подходить подкрепление. Пока он жив, танки выезжают по очереди ${approaches[escort.lane]} и ${approaches[escort.otherLane]}, не чаще раза в ${escort.interval} с.`,
-    'За двумя лёгкими идёт средний, затем снова два лёгких. Если на поле уже два танка помимо Сверхтяжа, остальные ждут.');
+  if(escort){
+    return `<details><summary>${summary}</summary>
+      <div class="trial-info" role="region" aria-label="Подкрепления" tabindex="0">
+        <p>Два лёгких танка, затем средний. Группа повторяется, пока жив Сверхтяж.</p>
+        <p>Через ${number(escort.firstDelay)} с после выезда Сверхтяжа. Подходят по очереди ${approaches[escort.lane]} и ${approaches[escort.otherLane]}, не чаще раза в ${number(escort.interval)} с.</p>
+        <p>Если на поле уже два танка помимо Сверхтяжа, остальные ждут.</p>
+      </div></details>`;
+  }
   if(!canEquip&&run.wave===2)notes.push('Подбейте носителя, чтобы получить огнемёт.');
   let stats='',origin='Без орудия';
   if(spec){
@@ -99,11 +106,11 @@ function details(attack,entries,escort,run,canEquip,spec,gun){
       {cannon:'Стартовая пушка',mg:'Стартовый пулемёт',flame:'Стартовый огнемёт',tesla:'Стартовая Тесла'}[gun.type];
     stats=`<div class="trial-facts">
       <span>Урон <b>${number(damage)}</b></span><span>Дальность <b>${cells(spec.range)}</b></span>
-      <span>Перезарядка <b>${number(spec.cooldown)} с</b></span>
+      <span>${interval(spec)} <b>${number(spec.cooldown)} с</b></span>
     </div>`;
     if(gun.upgrades.includes('opening-shot'))notes.push(`После паузы в ${UPGRADE_EFFECTS.openingRest} с первый выстрел наносит ${number(damage*UPGRADE_EFFECTS.openingShot)} урона.`);
     if(spec.coneAngle)notes.push('Угол обстрела '+Math.round(spec.coneAngle*180/Math.PI)+'°.');
-    if(spec.capacity)notes.push(`В батарее ${spec.capacity} зарядов. Перезарядка за ${number(spec.reload)} с. Третье попадание оглушает на 2 с.`);
+    if(spec.capacity)notes.push(`Батарея — ${spec.capacity} ${spec.capacity<5?'заряда':'зарядов'}. ${TESLA_TIMING.reload} ${number(spec.reload)} с. Третье попадание оглушает на 2 с.`);
     if(spec.burnTicks)notes.push(`Поджог на ${spec.burnTicks} с. Враг теряет 10% запаса HP в секунду, боссы — 5%.`);
     if(spec.cumulative)notes.push('Против средних и тяжёлых танков урон равен '+spec.cumulative+'.');
     if(spec.heavyMultiplier)notes.push('Половинный урон по тяжёлым танкам и Сверхтяжу.');

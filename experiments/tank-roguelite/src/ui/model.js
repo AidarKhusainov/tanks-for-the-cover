@@ -6,6 +6,7 @@ function armorHint(){
   return `Лобовая пластина (${frontPlateHp} HP) поглощает ${percent(frontalDamage)} урона, бортовые (по ${plateHp} HP) — ${percent(sideDamage)}. Корма и места без пластин получают полный урон.`;
 }
 const WEAPON_LABELS={cannon:'Пушка',mg:'Пулемёт',flame:'Огнемёт',tesla:'Тесла'};
+const TESLA_TIMING={interval:'Интервал выстрелов',reload:'Зарядка батареи'};
 const DIRECTIONS={west:'запад',east:'восток',north:'север',south:'юг'};
 function weaponLabel(type){return WEAPON_LABELS[type]||type;}
 function vehicleLabel(type){return VEHICLES[type]?.label||type;}
@@ -52,7 +53,7 @@ function preparationNavigation(){
     }
   };
 }
-function resultModel(view){const run=view.run,result=view.result,unlocks=result.unlocks;const wheels=unlocks.includes('wheels');return {...result,wave:result.wave,kills:result.kills,time:formatTime(result.battleTime),seed:run.seed,unlocks,retryVehicle:wheels?'wheels':run.vehicle,retryLabel:wheels?'Повторить на колёсах':'Повторить расклад'};}
+function resultModel(view){const run=view.run,result=view.result,unlocks=result.unlocks;const wheels=unlocks.includes('wheels');return {...result,wave:result.wave,kills:result.kills,time:formatTime(result.battleTime),seed:run.seed,unlocks,retryVehicle:wheels?'wheels':run.vehicle,retryLabel:'Повторить те же волны'};}
 function breachMarker(view){if(view.run.phase!=='result'||view.result.outcome!=='lost')return null;const breach=view.result.breach;if(!breach||!Number.isFinite(breach.x)||!Number.isFinite(breach.y))return null;return {x:breach.x,y:breach.y,targetX:view.run.world.base.x,targetY:view.run.world.base.y,label:'Прорыв'};}
 function visibleSectors(view,preview){return view.run.phase==='prep'?(preview?.ok?preview.sectors:view.sectors):[];}
 function fieldInputActive(view){return !view.screen&&!view.run.paused&&['deployment','prep','battle'].includes(view.run.phase);}
@@ -91,4 +92,4 @@ const REASONS={
  'upgrade-already-owned':'Это улучшение уже установлено.'
 };
 function reasonLabel(reason){return REASONS[reason]||reason||'Действие недоступно.';}
-module.exports={armorHint,preparationNavigation,preferredWeapon,preparationStep,breachMarker,visibleSectors,fieldInputActive,pathLayers,reasonLabel,weaponLabel,vehicleLabel,directionLabel,gateLabel,formatTime,barricadeReport,healthSegments,locationLabel,workshopModel,resultModel};
+module.exports={TESLA_TIMING,armorHint,preparationNavigation,preferredWeapon,preparationStep,breachMarker,visibleSectors,fieldInputActive,pathLayers,reasonLabel,weaponLabel,vehicleLabel,directionLabel,gateLabel,formatTime,barricadeReport,healthSegments,locationLabel,workshopModel,resultModel};

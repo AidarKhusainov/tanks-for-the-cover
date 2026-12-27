@@ -35,14 +35,14 @@ function offers(run){
   return card;
  }
  const cards=groups.filter(g=>g.length).map(pick);
- // Fill exhausted categories with remaining choices, always keeping a free plan.
+ // Fill exhausted categories with remaining choices.
  const rest=groups.flat();
  while(cards.length<3&&rest.length)cards.push(pick(rest));
  return cards.map(card=>{
-  const {title,description,cost}=descriptions[card.id];
+  const {title,description}=descriptions[card.id];
   const pump=card.id==='range'&&run.weapons[card.weaponId].type==='flame';
   return {...card,level:run.level,title:pump?'Улучшенный насос':title,description,
-   cost:card.kind==='blueprint'?0:cost,installation:card.kind==='blueprint'?cost:0};
+   cost:0,installation:BLUEPRINTS[card.id]?.cost??0};
  });
 }
 
@@ -59,7 +59,6 @@ function awardExperience(run,event){
 function selectUpgrade(run,{level,id,weaponId}){
  const card=run.levelOffers?.find(c=>c.id===id&&c.level===level&&c.weaponId===weaponId);
  if(!card)return {ok:false,reason:'Улучшение недоступно'};
- if(run.scrap<card.cost)return {ok:false,reason:'Недостаточно лома'};
  const player=run.world.player;
  if(card.kind==='weapon'){
   const gun=run.weapons[weaponId];
@@ -74,7 +73,6 @@ function selectUpgrade(run,{level,id,weaponId}){
   run.upgrades.push(id);
   if(id==='plating'){player.maxHp+=12;if(player.alive)player.hp+=12;}
  }
- run.scrap-=card.cost;
  run.levelOffers=null;
  run.paused=false;
  return {ok:true,card};

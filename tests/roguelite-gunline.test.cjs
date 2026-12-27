@@ -78,3 +78,111 @@ test('a carrier mini-boss exposes both HP and weapon type',()=>{
   const html=renderGunline(view,'west');
   assert.match(html,/aria-label="Мини-босс[^"]*Тесла[^"]*450 HP/);
 });
+
+const {renderObjectMenu}=require('../experiments/tank-roguelite/src/ui/workshop.js');
+const {createWeapon}=require('../experiments/tank-roguelite/src/domain/run/equipment.js');
+function workbench(){
+  const s=createHeadlessSession(),r=s.run;
+  Object.assign(r,{phase:'prep',wave:6,scrap:4});
+  const add=(type,wave)=>createWeapon(r,type,{kind:'reserve'},{runId:r.id,wave,enemyId:'enemy'+wave});
+  const equipment=(id,gun,page='equipment')=>{
+    const html=renderObjectMenu(s.view(),id,gun.id);
+    return html.split('data-page="'+page+'">')[1]?.split('</template>')[0]||'';
+  };
+  return {s,r,add,equipment};
+}
+const plain=html=>html.replace(/<[^>]*>/g,' ').replace(/\s+/g,' ');
+
+test('Tesla distinguishes shot interval, charges and battery reload. Escort help opens on the group',()=>{
+  const {s,r}=workbench();
+  const w=r.weapons[r.world.player.weaponId];
+  w.type='tesla';
+  for(const [mods,count] of [[[],'3 заряда'],[['battery','capacitor'],'5 зарядов']]){
+    w.upgrades=mods;
+    const info=plain(renderGunline(s.view()).split('<details>')[1]);
+    assert.match(info,/Интервал выстрелов 0,45 с/);
+    assert.ok(info.includes(count));
+    assert.ok(info.includes('Зарядка батареи '+(mods.length?'0,7':'1')+' с'));
+  }
+  r.wave=15;
+  const view=s.view(),escort=view.attack.groups.find(g=>g.whileBossAlive);
+  const support=renderGunline(view,escort.lane).split('<details>')[1];
+  assert.match(support,/лёгки.*средний/s);
+  assert.doesNotMatch(support,/trial-loadout|trial-facts|Зарядка батареи/);
+});
+
+test('HQ compares effective shots, range and reverse cooldown before charging for a trophy',()=>{
+  const {r,add,equipment}=workbench(),gun=add('cannon',5);
+  const before=structuredClone(r),html=equipment('base',gun),info=plain(html);
+  assert.match(info,/Урон за выстрел 2 → 24/);
+  assert.match(info,/По тяжёлым и боссу 1 → 24/);
+  assert.match(info,/Дальность, кл\. 6 → 8/);
+  assert.match(html,/class="better">24</);
+  assert.match(html,/class="worse">0,42</);
+  assert.match(info,/30 → 22/);
+  assert.doesNotMatch(info,/Склад освободится|Останется|попаданий/);
+  assert.deepEqual(r,before);
+  gun.upgrades=['opening-shot'];
+  r.world.base.upgrades=['base-optics'];
+  assert.match(plain(equipment('base',gun)),/6,9 → 9,2 .*После паузы 2 с .*38,4/);
+});
+
+test('only truly identical guns match, including secondary effects, origins and both swap sites',()=>{
+  const {r,add,equipment}=workbench(),gun=add('flame',5);
+  const original=r.weapons[r.world.player.weaponId];
+  original.type='flame';original.source={wave:2};
+  const text=()=>plain(equipment('player',gun));
+  assert.match(text(),/Характеристики совпадают/);
+  assert.match(text(),/волны 2/);
+  assert.match(text(),/волны 5/);
+  gun.upgrades=['napalm'];
+  assert.doesNotMatch(text(),/Характеристики совпадают/);
+  assert.match(text(),/Напалм/);
+  gun.upgrades=['sticky'];
+  assert.match(text(),/Ожог, с 3 → 5/);
+  gun.location={kind:'base'};r.world.base.weaponId=gun.id;
+  assert.match(text(),/Штаб/);
+  assert.match(text(),/Танк/);
+});
+
+test('overflow shows the actual slot count for salvage, an empty mount and a swap',()=>{
+  const {s,add}=workbench();
+  add('flame',2);add('cannon',5);const gun=add('tesla',4);
+  const html=plain(renderObjectMenu(s.view(),'reserve',gun.id));
+  assert.match(html,/Разобрать [^]*?2\/2/);
+  assert.match(html,/Обмен не освободит место [^]*?3\/2 [^]*?На танк Пушка → склад/);
+  assert.equal((html.match(/3\/2/g)||[]).length,1);
+  assert.match(html,/На штаб [^]*?2\/2/);
+  assert.doesNotMatch(html,/Склад переполнен/);
+  assert.match(plain(renderObjectMenu(s.view(),'base')),/Освободите одно место/);
+});
+
+test('new turret compares the selected trophy with its stock gun before any purchase',()=>{
+  const {r,add,equipment}=workbench();
+  r.world.wrecks.push({id:'site',type:'heavy',x:9,y:10,hp:70,r:.45});
+  const builtIn={id:'builtin'};
+  const stock=()=>plain(equipment('site',builtIn));
+  assert.match(stock(),/Урон 2 .*Дальность 5 клеток .*Перезарядка 0,25 с/);
+  const gun=add('cannon',5);
+  for(const free of [0,1]){
+    r.freeConnections=free;
+    const text=plain(equipment('site',gun));
+    assert.match(text,/Урон за выстрел 2 → 24/);
+    assert.match(text,/Дальность, кл\. 5 → 8/);
+    assert.match(stock(),/Урон 2 /);
+    assert.equal(r.freeConnections,free);
+  }
+});
+
+test('swapping the two Spider cannons keeps the shared guidance bonus',()=>{
+  const {r,add,equipment}=workbench(),p=r.world.player;
+  r.vehicle='spider';
+  const second=createWeapon(r,'cannon',{kind:'secondary'});
+  p.secondaryWeaponId=second.id;
+  const first=r.weapons[p.weaponId],reserve=add('cannon',5);
+  first.upgrades=['guidance'];
+  assert.match(plain(equipment('player',reserve)),/Быстрое наведение Да → Нет/);
+  assert.doesNotMatch(plain(equipment('player',second)),/Быстрое наведение/);
+  assert.doesNotMatch(plain(equipment('player',first,'secondary')),/Быстрое наведение/);
+  assert.doesNotMatch(plain(equipment('player',reserve,'secondary')),/Быстрое наведение/);
+});

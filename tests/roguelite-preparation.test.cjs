@@ -58,13 +58,13 @@ test('blocked start gives a remedy, warns before overflow and clears on undo',()
   const s=scene('difficult-preparation'),r=s.run;
   const id=r.world.emplacements[0].id;
   assert.match(plain(renderObjectMenu(s.view(),id)),/3\/2.*старт/i);
-  assert.match(plain(renderObjectMenu(s.view(),id)),/для новой турели нужен тяжёлый корпус/i);
+  assert.doesNotMatch(plain(renderObjectMenu(s.view(),id)),/для новой турели нужен тяжёлый корпус/i);
   apply(s,{type:'dismantle',pointId:id});
   assert.equal(s.action('start-wave').reason,'reserve-overflow');
   assert.doesNotMatch(dock(s),/data-action="start-wave"/);
   assert.match(dock(s),/data-action="open-storage"/);
-  assert.match(plain(dock(s)),/Склад 3\/2/);
-  assert.match(plain(dock(s)),/пуст.*разбер.*обмен/i);
+  assert.match(plain(dock(s)),/Освободить место · 3\/2/);
+  assert.doesNotMatch(plain(dock(s)),/пуст.*разбер.*обмен/i);
   assert.ok(s.action('undo').ok);
   assert.equal(preparationStep(s.view()),'ready');
   r.world.player.weaponId=null;
@@ -83,8 +83,8 @@ test('same-name swap shows both individual moves without hover and carries its u
   r.weapons[trophy.id].upgrades.push('range');
   const cmd={type:'swap',weaponId:first,target:{kind:'base'}};
   for(const copy of [plain(renderObjectMenu(s.view(),'base',first)),previewText(s.preview(cmd),cmd,r)]){
-    assert.match(copy,/Стартовый огнемёт.*на штаб/i);
-    assert.match(copy,/Трофейный огнемёт.*улучшенный насос.*на танк/i);
+    assert.match(copy,/Стартовое → Штаб/i);
+    assert.match(copy,/Трофей волны 2 · Улучшенный насос → Танк/i);
   }
   apply(s,cmd);
   assert.equal(r.world.player.weaponId,trophy.id);
@@ -114,7 +114,7 @@ test('undo after repair then bonus names repair and leaves the bonus on its reci
   assert.match(plain(dock(s)),/ремонт \+20/i);
   r.repairAvailable=0;
   r.world.base.hp=90;
-  assert.match(plain(dock(s)),/штаб падёт.*1 HP/i);
+  assert.match(plain(dock(s)),/не выдержит.*1 HP/i);
   r.world.base.hp=91;
   assert.match(plain(dock(s)),/останется 1 HP/i);
 });
@@ -133,6 +133,10 @@ test('settlement freezes actual gains, returned gun, losses and tank healing sep
   assert.match(dock(s),/data-action="receipt"/);
   const report=plain(receiptLine(s.view().receipt));
   assert.match(report,/Волна 3 отбита/);
+  const bar=dock(s);
+  assert.match(plain(bar),/Итоги 3-й/);
+  assert.match(plain(bar),/Начать волну\s*4\/15/);
+  assert.match(report,/За волну\+2.*За лёгкие танки\+3/);
   assert.match(report,/\+5/);
   assert.match(report,/штаб.*−30 HP.*ремонт.*20 HP/i);
   assert.match(report,/танк.*\+13 HP/i);
@@ -267,6 +271,24 @@ test('settled amounts are historical even after spending the free connection and
   assert.match(dock(s),/data-action="receipt"/);
   const html=plain(receiptLine(s.view().receipt));
   assert.match(html,/первое.*бесплатн/i);
-  assert.match(html,/ремонт.*10 HP.*за лом/i);
+  assert.match(html,/запас ремонта.*10 HP/i);
+  assert.doesNotMatch(html,/HP за лом|За волну\+2/i);
   assert.doesNotMatch(html,/можно оплатить ремонт/i);
+});
+
+test('a direct ram forecast separates installed shields from survival after a paid repair',()=>{
+  const s=scene('finale'),r=s.run;
+  const risk=()=>plain(dock(s).match(/<div class="risk .*?(?=<div class="wave-key")/s)[0]);
+  assert.match(risk(),/Ремонт \+20 HP.*После тарана 4 HP.*К ремонту/);
+  const link=dock(s).match(/<button [^>]*data-action="defend"[^>]*>.*?<\/button>/s)[0];
+  assert.match(link,/К ремонту/);
+  assert.doesNotMatch(link,/class="amount/);
+  assert.match(risk(),/больше 55 HP/);
+  assert.doesNotMatch(risk(),/Останется 0 лома|Щит установлен/i);
+  assert.equal(r.scrap,4);
+  assert.equal(r.world.base.hp,74);
+  r.upgrades.push('base-shield');
+  r.world.base.upgrades=['base-shield'];
+  assert.match(risk(),/Щит установлен.*первый удар.*не хватит 17 HP/i);
+  assert.doesNotMatch(risk(),/Без щита · Таран|штаб падёт/i);
 });

@@ -3,29 +3,16 @@ const {objectsFor,targetMarkup,anchorAt,nearbyMines,panelBounds,dockBounds,hqBou
 const {scrapMark,escape}=require('./dom.js');
 const {renderObjectMenu,barricadePreview,previewText,healthForecast,isBaseHealth}=require('./workshop.js');
 const {guideCard}=require('./onboarding.js');
-const {icon,badge}=require('./art.js');
-const {UPGRADE_EFFECTS}=require('../content/weapons.js');
+const {icon}=require('./art.js');
 const {drawBoard}=require('./board.js');
 const {trialFrame}=require('./trial.js');
 const {weaponStats}=require('../domain/battle/weapons.js');
-
-function weaponForecast({type,upgrades}){
-  const gun=weaponStats({world:{time:0},weapons:{preview:{type,upgrades,lastAttackAt:0}}},{weaponId:'preview'});
-  const fmt=n=>String(+n.toFixed(2)).replace('.',',');
-  const effect=upgrades.includes('opening-shot')?
-    fmt(gun.damage*UPGRADE_EFFECTS.openingShot)+' урона после паузы в '+fmt(UPGRADE_EFFECTS.openingRest)+' с':
-    {flame:'Бьёт по площади перед собой',cannon:'Бьёт по одной цели',mg:'Автоогонь по ближайшей цели',tesla:'Третье попадание оглушает на 2 с'}[type];
-  return `<div class="weapon-preview">${badge(type)}<b>${gun.label}</b>
-    <span>${fmt(gun.damage*(gun.pellets||1))} урона каждые ${fmt(gun.cooldown)} с</span><small>${effect}</small></div>`;
-}
 
 function createField(root,onPreview){
   const get=selector=>root.querySelector(selector);
   const frame=get('.board-frame'),canvas=get('canvas'),targets=get('[data-role="targets"]');
   const popup=get('[data-role="popup"]'),guide=get('[data-role="guide"]'),veil=get('.veil');
   const box=get('.popup-content'),area=get('.arena');
-  const hint=root.ownerDocument.createElement('div');
-  hint.className='field-preview';hint.hidden=true;hint.setAttribute('role','status');popup.append(hint);
   let view,items=[],signature='',id='',preview=null,command=null;
   let armed=null,tipId='',hovered='',trigger=null,dimensions='',page='',weapon='',placing=false;
   const stack=[];
@@ -58,25 +45,13 @@ function createField(root,onPreview){
       positionTrial();
       revealTarget(box.querySelector('[data-trial-index][aria-pressed=true]'));
     }
-    locateHint();
-  }
-  function locateHint(){
-    if(hint.hidden)return;
-    const a=point(items.find(o=>o.id===id));
-    const gap=a.r+12,w=hint.offsetWidth,h=hint.offsetHeight;
-    const below=box.offsetTop<a.y&&box.offsetTop+box.offsetHeight<=a.y;
-    const side=a.x<box.offsetLeft||a.x>box.offsetLeft+box.offsetWidth;
-    const left=side&&a.x>box.offsetLeft?box.offsetLeft+box.offsetWidth+8:8;
-    const right=side&&a.x<box.offsetLeft?box.offsetLeft-8:area.clientWidth-8;
-    const freeTop=side&&hint.querySelector('.weapon-preview');
-    const top=freeTop?box.offsetTop:(below||a.y<gap+h+10?a.y+gap:a.y-gap-h);
-    position(hint,{x:Math.max(left,Math.min(right-w,a.x-w/2)),y:Math.min(area.clientHeight-h-8,top)});
   }
   function clearPreview(force=false){
     if(!force&&(armed||page==='barricade'))return;
     armed?.classList.remove('confirm-touch');armed=null;
     if(isBaseHealth(command)&&!force)updateMeter();
-    preview=null;command=null;displayed=null;hint.hidden=true;
+    displayed?.classList.remove('range-preview');
+    preview=null;command=null;displayed=null;
     trigger?.classList.remove('mine-preview');
     box.querySelector('.after')?.remove();
     if(!force&&pinned)previewAction(pinned);
@@ -313,6 +288,7 @@ function createField(root,onPreview){
     if(el===displayed)return;
     const key=el.dataset.command||el.dataset.previewCommand;
     if(!key)return;
+    displayed?.classList.remove('range-preview');
     displayed=el;
     command=JSON.parse(key);
     const health=isBaseHealth(command);
@@ -324,14 +300,10 @@ function createField(root,onPreview){
     }
     preview=previews.get(key);
     trigger?.classList.toggle('mine-preview',preview.ok&&command.kind==='mine');
-    hint.hidden=true;
     box.querySelector('.after')?.remove();
     if(!preview.ok)return;
+    if(el.dataset.pickWeapon)el.classList.add('range-preview');
     if(health)updateMeter(preview.state);
-    if(command.type==='swap'||command.kind==='point'&&command.weaponId){
-      hint.innerHTML=weaponForecast(preview.state.weapons[command.weaponId]);
-      hint.hidden=false;locateHint();
-    }
     if(armed){
       const slot=el.querySelector('.operation-title');
       slot?.insertAdjacentHTML('beforeend',`<span class="after" role="status" aria-label="${escape(previewText(preview,command,view.run))}">Подтвердить</span>`);
@@ -454,4 +426,4 @@ function createField(root,onPreview){
     setHover(value){hovered=value;},
     get id(){return id;},get placing(){return placing;},get trigger(){return trigger;},get tipId(){return tipId;}};
 }
-module.exports={createField,weaponForecast};
+module.exports={createField};

@@ -55,13 +55,21 @@ test('the book persists skip and restart, keeping progress on movement, upgrades
 test('the book can replay a partial guide and explains fire discipline and the boss opening',()=>{
   const {helpPanel}=require('../experiments/tank-roguelite/src/ui/layout.js');
   const view=createHeadlessSession().view(),panel=helpPanel(view,true);
-  assert.match(panel,/data-action="enable-guide".*Повторить обучение/);
+  assert.match(panel,/<h2 tabindex="-1"[^>]*>.*Как играть/);
+  assert.match(panel,/<summary>.*Управление/);
+  assert.ok(panel.indexOf('<summary>')<panel.indexOf('<button'));
+  assert.match(panel,/data-action="enable-guide".*Показать подсказки заново/);
+  assert.match(panel,/Тренировка на 3 волны/);
+  assert.match(panel,/вернётесь к забегу/);
+  assert.match(panel,/Назад к паузе/);
   assert.match(panel,/data-action="skip-guide"/);
   assert.match(panel,/<details>.*Сверхтяж/s);
   assert.doesNotMatch(visible(panel),/·|→/);
   assert.match(visible(panel),/пропускать носителей/);
   assert.match(visible(panel),/орудий.*двойной урон/);
-  assert.match(helpPanel(view,false),/data-action="enable-guide".*Включить обучение/);
+  assert.match(helpPanel(view,false),/data-action="enable-guide".*Включить подсказки/);
+  view.run.phase='battle';
+  assert.doesNotMatch(helpPanel(view,true),/data-action="training"/);
   view.run.mode='training';
   assert.doesNotMatch(helpPanel(view,true),/enable-guide|skip-guide/);
 });
@@ -70,8 +78,43 @@ test('movement help shows keycaps without a second paragraph appearing on idle',
   const lesson=createGuide().show(createHeadlessSession().view());
   const card=guideCard(lesson);
   assert.match(card,/<kbd>W<\/kbd>/);
-  assert.doesNotMatch(card,/idle-tip" hidden/);
+  assert.doesNotMatch(card,/idle-tip|начать волну/i);
   assert.equal(card,guideCard({...lesson,idle:true}));
+});
+test('aiming shows a single gesture and keeps both explicit exits',()=>{
+  const {guideCard}=require('../experiments/tank-roguelite/src/ui/onboarding.js');
+  const s=createHeadlessSession(),guide=createGuide();
+  assert.doesNotMatch(guideCard(guide.show(s.view())),/начать волну/i);
+  s.step(.08,{y:-1});
+  const aim=guideCard(guide.show(s.view()));
+  assert.match(aim,/мышью.*ЛКМ.*пробел/);
+  assert.doesNotMatch(aim,/Можно сразу|Esc/);
+  for(const action of ['dismiss-guide','skip-guide'])assert.ok(aim.includes('data-action="'+action+'"'));
+});
+test('one machine gun hit clears the aiming lesson even if the target survives',()=>{
+  const s=createHeadlessSession(),guide=createGuide();
+  s.action('hangar');
+  assert.ok(s.action('start-run',{weaponType:'mg'}).ok);
+  s.step(.08,{y:-1});
+  assert.equal(guide.show(s.view()).id,'aim');
+  s.step(.22,{fire:true,aimX:15,aimY:13.3});
+  const target=s.run.world.enemies.find(e=>e.kind==='target');
+  assert.ok(target.alive&&target.hp<target.maxHp);
+  const defend=guide.show(s.view());
+  assert.equal(defend.id,'defend');
+  assert.equal((defend.title+' '+defend.text).match(/штаб/gi)?.length,1);
+  assert.match(defend.text,/Первая атака/);
+  assert.match(renderOnboarding(s.view()),/Попадание/);
+});
+test('pause keeps the download and gives the journal a secondary action with its own icon',()=>{
+  const {pausePanel}=require('../experiments/tank-roguelite/src/ui/layout.js');
+  const {icon}=require('../experiments/tank-roguelite/src/ui/art.js');
+  const html=pausePanel(createHeadlessSession().view());
+  assert.match(html,/data-action="download"/);
+  assert.match(html,/class="quiet[^"]*" data-action="export-journal"/);
+  assert.doesNotMatch(icon('file'),/undefined/);
+  assert.ok(html.includes(icon('file')));
+  assert.ok(html.includes(icon('book')));
 });
 test('a tall field menu keeps a separate band for previews above or below the selected object',()=>{
   const {anchorAt}=require('../experiments/tank-roguelite/src/ui/map.js');
@@ -135,7 +178,7 @@ test('first trophy is selected over an older reserve, showing free installation 
   const recent=createWeapon(r,'tesla',{kind:'reserve'},{runId:r.id,wave:4,enemyId:'electric'});
   assert.equal(preferredWeapon(r),recent.id);
   const html=renderObjectMenu(s.view(),'base',recent.id);
-  assert.match(visible(html),/на штаб/i);
+  assert.match(visible(html),/Орудие штаба/i);
   assert.match(visible(html),/бесплатно/i);
   assert.match(html,/&quot;amount&quot;:15/);
   assert.doesNotMatch(html,/&quot;amount&quot;:35/);

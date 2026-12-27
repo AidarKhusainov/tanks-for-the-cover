@@ -141,13 +141,12 @@ button:is(:focus-visible,.armed)>.tip,.launch[data-action=open-storage]>.tip{dis
   color:var(--fg);padding:14px}
 .guide{position:absolute;z-index:8;width:min(254px,88vw);padding:12px 14px}
 .guide h3{margin:0 0 4px;color:var(--gold)}
-.guide p,.idle-tip{font-size:13px;color:var(--text)}
+.guide p{font-size:13px;color:var(--text)}
 .guide-actions,.action-row,.eyebrow,.menu-grid{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .guide-actions{margin-top:9px;justify-content:space-between}
 .guide-actions button{min-height:34px;padding:5px 8px;font-size:12px}
 .eyebrow{font-size:11px;letter-spacing:1px;text-transform:uppercase;color:var(--blue);margin-bottom:6px;font-weight:bold}
 .guide .eyebrow{display:none}
-.idle-tip{display:block;margin-top:5px;color:var(--muted)}
 dialog{padding:clamp(16px,2.4vw,27px);width:min(93vw,560px);max-height:92dvh;overflow:auto;overscroll-behavior:contain}
 dialog::backdrop{background:#0613229e;backdrop-filter:blur(2px)}
 dialog[data-screen=pause]{width:min(94vw,372px)}
@@ -175,7 +174,6 @@ select{margin-top:4px;min-width:0;font-size:13px;padding:5px}
 }
 @media(max-height:360px){
   .guide{padding:6px 10px}
-  .guide .idle-tip{display:none}
   .guide[data-step=defend]{width:200px;padding:6px}
   .guide[data-step=defend] button{font-size:11px;padding-inline:3px}
   .guide-actions{margin-top:4px}

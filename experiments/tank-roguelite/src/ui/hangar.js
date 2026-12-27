@@ -78,36 +78,42 @@ function renderHangar(view,selection){
     return `<label class="vehicle-card${vehicle===id?' selected':''}${open?'':' locked'}">
       ${radio('vehicle',id,vehicle,open)}
       <span class="gear-title">${badge(id)}<strong>${vehicleLabel(id)}</strong></span>
-      <span class="gear-trait">${traits[id]}</span>
+      <span class="gear-trait">${open?traits[id]:'После первого боя'}</span>
       <span class="gear-stats"><span>Прочность <b>${spec.maxHp} HP</b></span>
       <span>На дороге <b>${speed(spec.speed.road)}</b></span><span>${surface} <b>${speed(spec.speed.rough)}</b></span></span>
     </label>`;
   });
   const guns=['cannon','mg','flame','tesla'];
-  const traitsByGun={cannon:'Дальний бой',mg:'Автоогонь',flame:'Поджог',tesla:'Оглушение'};
+  const traitsByGun={cannon:'Дальний бой',mg:'Автоогонь при отпущенной кнопке',flame:'Поджог',tesla:'Оглушение'};
   const gunChoices=(name,selected)=>guns.map(type=>{
     const open=weaponAvailable(profile,type);
-    return `<label class="gun-card${selected===type?' selected':''}${open?'':' locked'}">
+    return `<label title="${traitsByGun[type]}" class="gun-card${selected===type?' selected':''}${open?'':' locked'}">
       ${radio(name,type,selected,open)}${badge(type)}<span class="gun-name"><strong>${weaponLabel(type)}</strong><small>${traitsByGun[type]}</small></span>
     </label>`;
   }).join('');
-  const twin=vehicle==='spider';
+  const twin=vehicle==='spider',secondary=selection.secondaryWeaponType||'mg';
+  const arenaName=arenas.find(arena=>arena.id===arenaId)?.name;
+  const slot=(name,selected,title)=>`<fieldset>
+    <legend${twin?'':' class="sr-only"'}>${title}</legend>
+    <div class="gun-grid">${gunChoices(name,selected)}</div>
+  </fieldset>`;
   return `<section class="hangar" aria-labelledby="hangar-title">
-    <h2 id="hangar-title">${icon('hangar')} Ангар</h2>
-    <fieldset><legend>Карта</legend><div class="arena-grid">${arenaCards.join('')}</div></fieldset>
-    <fieldset><legend>Шасси <small>Скорость в клетках за секунду</small></legend><div class="vehicle-grid">${vehicles.join('')}</div>
-      ${!profile.vehicles.includes('wheels')?`<p class="lock-hint">${icon('lock')} Колёса откроются после первого боя.</p>`:''}
-    </fieldset>
-    <fieldset><legend>${twin?'Первое орудие':'Стартовое орудие'}</legend>
-      <div class="gun-grid">${gunChoices('hangar-weapon',weapon)}</div>
-    </fieldset>
-    ${twin?`<fieldset><legend>Второе орудие <small>Можно взять два одинаковых</small></legend>
-      <div class="gun-grid">${gunChoices('hangar-secondary',selection.secondaryWeaponType||'mg')}</div>
-    </fieldset>`:''}
-    ${weapon==='mg'||twin&&(selection.secondaryWeaponType||'mg')==='mg'?
-      `<p class="lock-hint">${icon('aim')} Отпустите огонь для автонаведения. Против тяжей пригодятся бронебойные патроны.</p>`:''}
-    ${guns.some(type=>!weaponAvailable(profile,type))?`<p class="lock-hint">${icon('lock')} Попадите по врагу из трофейного орудия, чтобы взять его на старте.</p>`:''}
-    ${recordList(profile,arenas)}
+    <div class="hangar-scroll">
+      <h2 id="hangar-title">${icon('hangar')} Ангар</h2>
+      <fieldset><legend>Карта</legend><div class="arena-grid">${arenaCards.join('')}</div></fieldset>
+      <fieldset><legend>Шасси <small>Скорость в клетках за секунду</small></legend><div class="vehicle-grid">${vehicles.join('')}</div></fieldset>
+      ${recordList(profile,arenas)}
+    </div>
+    <div class="hangar-loadout">
+      <div class="loadout-title">
+        <strong>${twin?'Стартовые орудия':'Стартовое орудие'}</strong>
+        <span>${icon('flag')} ${escape(arenaName)}</span>
+        <span>${badge(vehicle)} ${escape(vehicleLabel(vehicle))}</span>
+      </div>
+      ${slot('hangar-weapon',weapon,twin?'Башня I':'Стартовое орудие')}
+      ${twin?slot('hangar-secondary',secondary,'Башня II'):''}
+      ${guns.some(type=>!weaponAvailable(profile,type))?`<p class="lock-hint">${icon('lock')} Попадите по врагу из трофейного орудия, чтобы взять его на старте.</p>`:''}
+    </div>
   </section>`;
 }
 module.exports={renderHangar,arenaMap};

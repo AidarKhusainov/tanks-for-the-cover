@@ -157,7 +157,7 @@ test('both Spider slots show real trajectories, individual reloads and trials',(
   assert.equal(trialFrame(v,{entry,elapsed:.5,secondary:true}).damage,4.4);
   assert.deepEqual(s.run,copy);
   assert.match(loadout(s.run),/II.*Бронебойные патроны/);
-  assert.match(loadout(s.run),/Чертежи.*Активная защита/);
+  assert.match(loadout(s.run),/Щит танка.*Чертежи.*Щит штаба/);
 });
 
 test('both gates are telegraphed before the first crossfire in the eighth wave',()=>{
@@ -190,7 +190,7 @@ test('player can see the next XP reward, automatic gun behaviour and the current
   r.phase='battle';r.wave=8;r.world.duration=90;
   assert.equal(battleStatus(r),'','no experience in a diagnostic scene');
   r.mode='run';
-  assert.match(battleStatus(r),/1 опыт/);
+  assert.match(battleStatus(r),/Опыт 0\s*\/\s*50/);
   r.mode='diagnostic';
   r.wave=15;r.world.duration=0;
   const boss=enemyFixture({type:'boss',hp:417,bossPhase:'pause',phaseTime:1.5});

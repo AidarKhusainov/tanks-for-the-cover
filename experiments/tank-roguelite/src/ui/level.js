@@ -22,8 +22,8 @@ function battleStatus(run){
  if(run.mode!=='run')return '';
  const start=level===1?0:nextLevel-110;
  const progress=Math.min(100,100*(xp-start)/(nextLevel-start));
- const bonus=world.duration?'1 опыт за танк':'Лом '+run.scrap;
- return `<span>Ур. ${level}</span>${xp-start}/${nextLevel-start} ОП<i style="--progress:${progress}%"></i><b>${bonus}</b>`;
+ const scrap=run.phase==='battle'?`<b>Лом ${run.scrap}</b>`:'';
+ return `<span>Ур. ${level}</span>Опыт ${xp-start}/${nextLevel-start}<i style="--progress:${progress}%"></i>${scrap}`;
 }
 
 function levelPanel(run){
@@ -34,19 +34,21 @@ function levelPanel(run){
   const structure=card.id.split('-')[0];
   const art=blueprint?{base:'hq',point:'point',mine:'mine',barrier:'barricade'}[structure]:gun?.type||run.vehicle;
   const slot=!player.secondaryWeaponId?'':card.weaponId===player.weaponId?' · I':' · II';
-  const label=blueprint?'Чертёж · '+({base:'Штаб',point:'Турель',mine:'Мины',barrier:'Баррикада'}[structure]):gun?weaponLabel(gun.type)+slot:vehicleLabel(run.vehicle);
-  const cost=card.cost,poor=run.scrap<cost;
+  const shieldPlan=card.id==='base-shield';
+  const label=shieldPlan?'Мастерская':blueprint?'Чертёж · '+({base:'Штаб',point:'Турель',mine:'Мины',barrier:'Баррикада'}[structure]):gun?weaponLabel(gun.type)+slot:vehicleLabel(run.vehicle);
   const detail=card.installation
-    ?'Установка '+(structure==='base'?'в штабе':'на одну турель')+' за '+card.installation+' ед. лома'
-    :blueprint?'Для новых построек без доплаты':poor?'Не хватает '+(cost-run.scrap)+' ед. лома':'Действует сразу · Останется '+(run.scrap-cost)+' ед. лома';
-  return `<button type="button" data-level-card="${i}" data-kind="${card.kind}" ${poor?'disabled':''}>
+    ?'Установка '+(structure==='base'?'в штабе':'на одну турель')+' <span class="mount-cost">'+card.installation+' '+icon('scrap')+'<span class="sr-only"> ед. лома</span></span>'
+    :blueprint?(structure==='mine'?'Только для новых полей':'Только для новых баррикад')
+    :'';
+  return `<button type="button" data-level-card="${i}" data-kind="${card.kind}">
     <span class="level-kind">${blueprint?icon(art):badge(art)}${escape(label)}</span>
-    <strong>${escape(card.title)}</strong><span class="level-effect">${escape(card.description)}</span>
-    <small>${detail}</small><b>${blueprint?'Изучить бесплатно':'Установить за '+cost+' '+icon('scrap')}</b></button>`;
+    <strong>${shieldPlan?'Чертёж щита штаба':escape(card.title)}</strong><span class="level-effect">${escape(card.description).replace(/(\d) (с|HP)(?=[., ]|$)/g,'$1 $2')}</span>
+    <span class="level-action">${detail?`<small>${detail}</small>`:''}
+      <b>${blueprint?'Изучить бесплатно':gun?'Улучшить орудие':'Улучшить танк'}</b>
+    </span></button>`;
  });
- return `<div class="level-heading"><h2 tabindex="-1">${icon('up')} Уровень ${run.level}</h2>
-  <span>${icon('scrap')} Лом &nbsp;${run.scrap}</span></div>
-  <p>Выберите одно улучшение. ${run.phase==='battle'?'Бой на паузе.':'Волна отбита.'}</p>
+ return `<h2 class="level-heading" tabindex="-1">${icon('up')} Уровень ${run.level}</h2>
+  <p>Выберите одно улучшение. ${run.phase==='battle'?'Бой продолжится сразу.':'Волна отбита.'}</p>
   <div class="level-cards">${cards.join('')}</div>`;
 }
 

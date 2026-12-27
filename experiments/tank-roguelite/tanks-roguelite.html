@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#101724">
-<meta name="roguelite-build" content="b0d96db913f0">
+<meta name="roguelite-build" content="7c3adc215624">
 <title>Танчики — Трофейная оборона</title>
 <style>
 *{box-sizing:border-box}
@@ -150,13 +150,12 @@ button:is(:focus-visible,.armed)>.tip,.launch[data-action=open-storage]>.tip{dis
   color:var(--fg);padding:14px}
 .guide{position:absolute;z-index:8;width:min(254px,88vw);padding:12px 14px}
 .guide h3{margin:0 0 4px;color:var(--gold)}
-.guide p,.idle-tip{font-size:13px;color:var(--text)}
+.guide p{font-size:13px;color:var(--text)}
 .guide-actions,.action-row,.eyebrow,.menu-grid{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .guide-actions{margin-top:9px;justify-content:space-between}
 .guide-actions button{min-height:34px;padding:5px 8px;font-size:12px}
 .eyebrow{font-size:11px;letter-spacing:1px;text-transform:uppercase;color:var(--blue);margin-bottom:6px;font-weight:bold}
 .guide .eyebrow{display:none}
-.idle-tip{display:block;margin-top:5px;color:var(--muted)}
 dialog{padding:clamp(16px,2.4vw,27px);width:min(93vw,560px);max-height:92dvh;overflow:auto;overscroll-behavior:contain}
 dialog::backdrop{background:#0613229e;backdrop-filter:blur(2px)}
 dialog[data-screen=pause]{width:min(94vw,372px)}
@@ -184,7 +183,6 @@ select{margin-top:4px;min-width:0;font-size:13px;padding:5px}
 }
 @media(max-height:360px){
   .guide{padding:6px 10px}
-  .guide .idle-tip{display:none}
   .guide[data-step=defend]{width:200px;padding:6px}
   .guide[data-step=defend] button{font-size:11px;padding-inline:3px}
   .guide-actions{margin-top:4px}
@@ -351,8 +349,6 @@ button.spot.mine-preview i{visibility:hidden}
 .popup[data-page=place] .close{float:right;margin:-4px -4px 4px 8px}
 .popup-content h3{min-height:32px;padding-top:4px;margin:0 0 8px;color:var(--gold);font-size:17px}
 .popup-content h3 .icon{margin-right:5px}
-.field-preview{position:absolute;z-index:1;width:min(244px,calc(100% - 20px));pointer-events:none;
-  font-size:13px;line-height:1.3;color:var(--text);font-variant-numeric:tabular-nums}
 .popup-content .cost{display:inline-flex;align-items:center;gap:4px}
 .popup-content .cost .icon{width:16px;height:16px}
 .popup-content .operation:has(>.badge-art){grid-template-columns:auto minmax(0,1fr) auto}
@@ -391,12 +387,6 @@ button.spot.mine-preview i{visibility:hidden}
 @media(max-height:559px),(max-width:659px) and (orientation:portrait){
   .arena:has(.popup:not([hidden])) :is(.menu-key,.stat){visibility:hidden}
 }
-.weapon-preview{display:grid;grid-template-columns:auto 1fr;align-items:center;column-gap:8px;
-  padding:8px 10px;background:#112537fa;border:1px solid #80a0b1;border-radius:7px;box-shadow:0 3px 0 #0b1c2bbd;font-size:12px}
-.weapon-preview span{white-space:nowrap}
-.weapon-preview .badge-art{grid-row:1/4;width:36px;height:36px}
-.weapon-preview b{font-size:14px;color:var(--gold)}
-.weapon-preview small{font-size:12px;min-height:2.6em;color:var(--blue)}
 
 .popup-content{container-type:inline-size}
 .popup-content .object-title{display:flex;align-items:center;gap:7px;padding:0;color:var(--fg)}
@@ -427,10 +417,28 @@ button.spot.mine-preview i{visibility:hidden}
 .popup-content .armor-option button:disabled .cost{grid-column:3;grid-row:1/3}
 .popup-content .armor-option button:disabled .consequence{grid-column:2;grid-row:2;font-size:12px}
 .popup-content .operation .consequence{margin-top:0}
+.popup-content .stack p{margin:0 0 2px}
+.popup-content .warning{color:#ffcb82}
+.popup-content .operation[aria-pressed=false] b{color:var(--muted)}
+.popup-content .operation[aria-pressed=true] b{color:var(--green)}
+.popup-content [data-barricade-forecast] .object-facts{grid-template-columns:1fr minmax(0,1fr)}
+.popup-content [data-barricade-forecast] dd{font-size:13px}
+.popup-content [data-barricade-forecast] .slow{color:var(--green)}
+.popup-content [data-barricade-forecast] details{margin:10px 0 14px}
+.popup-content p+[data-equip-apply]{margin-top:10px}
 .popup-content .operation[data-branch]::after,.weapon-list [data-reserve]::after{
   content:"";width:7px;height:7px;border:solid var(--muted);border-width:2px 2px 0 0;transform:rotate(45deg);margin-right:4px}
 .popup-content .operation[data-branch]{grid-template-columns:auto minmax(0,1fr) auto auto;min-height:48px;padding-block:6px}
 .popup-content .operation[data-branch]>.badge-art{width:35px;height:32px}
+.branch-info{font-size:14px;color:var(--text)}
+.wreck-actions .operation[data-branch]{background:var(--pane);border-color:var(--line);box-shadow:none;color:var(--blue)}
+.wreck-actions .operation[data-branch]:hover{background:#254358;border-color:var(--blue)}
+.wreck-actions .operation[data-branch]::after{grid-column:4;grid-row:1/3;border-color:currentColor}
+.wreck-actions .operation[data-branch]>.badge-art{grid-row:1/3}
+.wreck-actions .branch-info{grid-column:2/4;display:flex;gap:4px;align-items:center;font-size:12px;color:var(--muted);font-weight:400}
+.wreck-actions .branch-info .icon{width:14px;height:14px}
+.wreck-actions .operation[data-command]:enabled:not(.danger){border-color:var(--gold)}
+.wreck-actions .danger .cost{color:var(--green)}
 
 .gun-stats{clear:both;display:grid;grid-template-columns:auto 1fr;align-items:center;gap:5px 9px;
   padding-top:9px;margin:9px 0 12px;border-top:1px solid #425d70}
@@ -448,12 +456,29 @@ button.spot.mine-preview i{visibility:hidden}
 .weapon-list [data-pick-weapon] .weapon-info{display:contents}
 .weapon-list [data-pick-weapon] small{grid-row:2;grid-column:2/-1;text-wrap:pretty}
 .weapon-reach{font-size:12px;color:var(--blue);font-weight:normal;white-space:nowrap}
+.weapon-list .range-preview .weapon-reach{color:var(--gold);text-decoration:underline;text-underline-offset:3px}
 .weapon-reach .icon{width:15px;height:15px}
-.popup-content [data-equip-apply]:enabled:not(.confirm-touch){background:#ffc34f;color:#312113;border-color:#ffe596;
+.popup-content :is([data-equip-apply],[data-barricade-forecast]+button):enabled:not(.confirm-touch){background:#ffc34f;color:#312113;border-color:#ffe596;
   box-shadow:0 0 0 2px #392211,0 4px 0 2px #5e3714,inset 0 -4px #dd8125,inset 0 3px #ffdc79}
-.popup-content [data-equip-apply]:enabled:not(.confirm-touch) .cost{color:inherit}
-.popup-content [data-equip-apply]:enabled:hover{filter:brightness(1.08)}
-.popup-content .gun-moves{min-height:2.7em}
+.popup-content :is([data-equip-apply],[data-barricade-forecast]+button):enabled:not(.confirm-touch) .cost{color:inherit}
+.popup-content :is([data-equip-apply],[data-barricade-forecast]+button):enabled:hover{filter:brightness(1.08)}
+.equipped{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto minmax(0,1fr);
+  align-items:center;gap:5px;margin:10px 0 6px;padding-top:9px;border-top:1px solid #425d70;font-size:13px}
+.equipped .weapon-info b{font-size:inherit}
+.equipped .weapon-info small{text-wrap:balance}
+.equipped .weapon-info{min-width:0;overflow-wrap:anywhere}
+.equipped>.badge-art{width:29px;height:26px}
+.equipped>b:last-child{color:var(--blue)}
+.gun-delta{gap:5px;font-variant-numeric:tabular-nums}
+.gun-delta dd{white-space:nowrap}
+.gun-delta dd span{font-weight:normal;color:var(--muted)}
+.gun-delta .worse{color:#ffac91}
+.gun-delta .better{color:var(--green)}
+@container (max-width:262px){
+  .equipped{grid-template-columns:1fr auto 1fr;font-size:12px}
+  .equipped>.badge-art{display:none}
+  .gun-delta,.gun-delta dd{font-size:12px}
+}
 .popup-content .gun-moves,.popup-content [data-barricade-forecast]{margin:12px 0 8px}
 .popup-content .field+button.operation{margin-top:10px}
 
@@ -783,22 +808,28 @@ dialog h2>.icon{width:24px;height:24px;color:var(--gold)}
 dialog:is([data-screen=hangar],[data-screen=help])[open]{
   display:grid;grid-template-rows:minmax(0,1fr) auto;gap:14px;overflow:hidden;
   height:min(94dvh,748px);max-height:94dvh;padding:clamp(12px,2.4vw,20px)}
-dialog[data-screen=hangar]{width:min(96vw,710px);grid-template-columns:minmax(0,1fr) auto}
-dialog[data-screen=hangar][open]{height:min(94dvh,698px)}
+dialog[data-screen=hangar]{width:min(96vw,870px);grid-template-columns:minmax(0,1fr) auto}
+dialog[data-screen=hangar][open]{height:min(94dvh,805px)}
+.hangar{grid-column:1/-1;display:grid;grid-template-rows:minmax(0,1fr) auto;min-height:0;min-width:0}
+.hangar-loadout{border-top:1px solid var(--line);padding-top:8px}
+.loadout-title,.loadout-title span{display:flex;align-items:center;gap:6px}
+.loadout-title{gap:16px;font-weight:700;font-size:13px}
+.loadout-title strong{margin-right:auto;font-size:15px}
+.loadout-title .badge-art{width:25px;height:20px}
+.loadout-title .icon{color:var(--gold);width:16px}
 dialog[data-screen=help]{width:min(96vw,590px)}
 dialog>.large{margin-top:0}
 dialog>.quiet.large{padding-inline:12px}
-.hangar,.help{grid-column:1/-1;min-width:0;min-height:0;overflow:auto;overscroll-behavior:contain;
+.hangar-scroll,.help{grid-column:1/-1;min-width:0;min-height:0;overflow:auto;overscroll-behavior:contain;
   padding:5px 7px 8px;margin:-5px -7px 0;scrollbar-gutter:stable}
 .hangar fieldset{min-width:0;border:0;margin:14px 0 0;padding:0}
 .hangar legend{color:var(--text);font-weight:700;font-size:15px;padding:0}
 .hangar legend small{color:var(--muted);font-weight:400;margin-left:6px}
 .arena-grid,.vehicle-grid,.gun-grid{display:grid;gap:10px;grid-template-columns:repeat(2,minmax(0,1fr));margin:7px 0 0}
-.gun-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
 .hangar label{position:relative;display:grid;align-items:center;gap:8px;min-width:0;padding:9px;
   border:2px solid var(--line);border-radius:6px;background:#1e394e;box-shadow:0 2px 0 var(--ink);
   color:var(--fg);font-size:13px;cursor:pointer;touch-action:manipulation}
-.hangar label:not(.locked):hover{border-color:var(--gold)}
+.hangar label:not(.locked,.selected):hover{border-color:var(--blue);background:#254358}
 .hangar label.selected{border-color:var(--green);background:#2d4c58}
 .hangar label:has(input:focus-visible){outline:2px solid #fff9b0;outline-offset:2px}
 .hangar input{position:absolute;top:0;left:0;width:1px;height:1px;margin:0;clip-path:inset(50%)}
@@ -814,6 +845,16 @@ dialog>.quiet.large{padding-inline:12px}
 .arena-map{display:block;width:100%;border-radius:4px}
 .hangar-info{display:grid;gap:3px;line-height:1.22}
 .hangar-info strong,.gear-title{padding-right:14px}
+@media(min-width:750px){
+  .hangar-scroll fieldset{margin-top:10px}
+  .arena-grid{grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+  .hangar .arena-card,.hangar .arena-card:last-child:nth-child(odd){
+    grid-column:auto;grid-template-columns:1fr;grid-template-rows:auto 1fr;padding:8px;gap:5px;text-align:center}
+  .arena-card .arena-map{height:60px;width:auto;max-width:100%;margin:auto}
+  .arena-card .hangar-info{align-self:stretch;grid-template-rows:auto 1fr auto}
+  .arena-card strong{padding:0;min-height:2.45em;text-wrap:balance}
+  .arena-card .hangar-info span{text-wrap:balance}
+}
 .hangar-info span,.hangar-info small,.gear-stats{font-size:12px;color:var(--muted)}
 .gear-title,.gun-card{display:flex;align-items:center;gap:7px}
 .vehicle-card .badge-art{width:32px;height:32px}
@@ -821,7 +862,7 @@ dialog>.quiet.large{padding-inline:12px}
 .gear-stats b{display:block;margin-top:2px;color:var(--fg);font-size:14px;white-space:nowrap}
 .gun-grid .gun-card{display:flex;justify-content:center;padding:6px 20px 6px 6px}
 .hangar .lock-hint,.records p,.battle-notes li{display:flex;align-items:flex-start;gap:7px;font-size:13px}
-.hangar .lock-hint{color:var(--muted);font-size:12px}
+.hangar .lock-hint{color:var(--muted);font-size:12px;margin-top:8px}
 .lock-hint .icon{height:16px;width:16px}
 .records p.reward{color:var(--green)}
 .record-list{padding:0;margin-top:10px;font-size:13px;list-style:none}
@@ -838,6 +879,10 @@ dialog[data-screen=pause]{width:min(95vw,402px)}
 .menu-grid{align-items:stretch;gap:12px}
 .menu-grid button{min-height:46px}
 .menu-grid button .icon{color:var(--blue)}
+.pause-panel .action-row{justify-content:space-between;margin-top:12px;gap:4px}
+.pause-panel .action-row button{font-size:13px}
+button.journal{color:var(--muted);font-weight:400}
+.journal .icon{width:16px;height:16px}
 .keys{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:8px 18px;
   background:var(--ink);border-radius:6px;padding:12px;font-size:14px}
 .keys dd{margin:0;text-align:right;color:var(--text)}
@@ -848,7 +893,6 @@ kbd+kbd{margin-left:3px}
 .guide .guide-actions{gap:5px;flex-wrap:nowrap}
 .guide-actions .quiet{padding-inline:3px}
 .guide-actions .secondary{padding-inline:10px}
-.guide .idle-tip{font-size:12px}
 .help details,.records{border-top:1px solid #3c576c;margin:0}
 .records{margin-top:14px}
 dialog summary{padding:10px 0;font-size:14px}
@@ -856,17 +900,26 @@ dialog summary:hover,dialog [open]>summary{color:var(--gold)}
 .help details[open]{padding-bottom:12px}
 .help details p:first-of-type{margin-top:0}
 .help details p{line-height:1.45}
-.help .action-row{justify-content:center}
+.help .action-row{justify-content:flex-start}
+.help h2:focus-visible{outline-offset:-1px}
+.help .guide-settings,.help .practice{border-top:1px solid #3c576c;padding:14px 0}
+.help .guide-settings h3{margin:0;display:flex;align-items:center;justify-content:space-between}
+.guide-settings h3 span{font-size:14px}
+.help .practice p{font-size:13px;color:var(--muted)}
+.help .keys{margin:0}
 .help .action-row button{font-size:13px}
 
 /* Result and wave report. */
-.result-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:15px 0 12px;background:var(--ink);
+.result h2{justify-content:space-between}
+.result-wave{display:inline-flex;align-items:center;gap:5px;color:var(--gold);font-size:17px;letter-spacing:0}
+.result [data-action=breach]{margin-top:5px}
+.result .reward{color:var(--green)}
+.result-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin:15px 0 12px;background:var(--ink);
   padding:10px 0;border-radius:6px;text-align:center;font-variant-numeric:tabular-nums}
 .result-stats>div+div{border-left:1px solid var(--line)}
 .result-stats strong{display:inline;font-size:18px;color:var(--fg)}
 .result-stats .icon{color:var(--gold);margin-right:5px;vertical-align:-3px}
 .result-stats span{display:block;color:var(--muted);font-size:13px}
-.result .muted{font-size:13px;color:var(--muted);text-align:center}
 .result .field{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:14px;color:var(--text)}
 .result select{max-width:53%;font-size:14px;padding:4px 10px}
 .result .field+.large{margin-top:10px}
@@ -899,9 +952,14 @@ dialog summary:hover,dialog [open]>summary{color:var(--gold)}
 [data-role=battle-wave] .icon+time{margin-left:-4px}
 .wave-key{max-width:calc(100vw - var(--edge) * 2)}
 .wave-key>div{max-width:100%}
-.wave-number{min-width:86px}
+.wave-number{min-width:86px;font-family:inherit;font-weight:700;font-size:14px}
 .wave-number .icon{color:var(--blue)}
 .wave-goal{max-width:82vw}
+@media(max-width:380px),(max-width:760px) and (orientation:landscape){
+  .wave-key>div{flex-direction:column;gap:7px}
+  .wave-key .wave-number,.wave-key .launch{border-radius:4px;min-height:36px;font-size:13px}
+  .wave-goal{font-size:12px;max-width:100%}
+}
 .undo-key .tip b{display:block;margin-bottom:5px;color:var(--gold)}
 
 /* Keep the ram warning and its button inside the arena even with a page scrollbar. */
@@ -918,12 +976,14 @@ dialog summary:hover,dialog [open]>summary{color:var(--gold)}
   overflow:auto;pointer-events:auto;font-size:14px;overscroll-behavior:contain}
 .final-prep>div{display:flex;align-items:center;gap:7px;color:var(--fg)}
 .final-prep>div b{margin-left:auto}
-.final-prep button.quiet{display:grid;grid-template-columns:auto 1fr auto;text-align:left;
-  color:var(--gold);background:#28465c;padding:7px}
+.final-prep>.shield-state{color:var(--green);font-weight:700}
+.defense-option{display:grid;grid-template-columns:auto 1fr auto;align-items:center;
+  gap:4px 7px;border-radius:6px;color:var(--gold);background:#203c51;padding:8px;font-weight:bold}
+.defense-option small{grid-column:2/-1;font-weight:400}
+.defense-option button.quiet{grid-column:1/-1;color:var(--blue);min-height:32px;padding:5px;font-size:13px}
 .final-prep small{color:var(--text);font-size:13px}
 .final-prep>small{display:flex;align-items:center;gap:7px;text-wrap:balance}
 .final-prep>small .icon{color:var(--blue)}
-.final-prep button.quiet small{display:block;font-size:12px;font-weight:400;margin-top:3px}
 @media(max-width:700px),(max-height:510px){
   .risk-key{font-size:12px;padding-inline:5px}
   .final-prep{padding:9px;gap:6px;font-size:13px}
@@ -952,8 +1012,7 @@ dialog summary:hover,dialog [open]>summary{color:var(--gold)}
   .arena-card{grid-template-columns:1fr;align-content:start}
   .arena-card .arena-map{max-width:84px;margin:auto}
   .hangar-info strong{padding:0}
-  .gun-grid .gun-card,.gear-title{display:grid;justify-items:center;gap:2px;padding-right:0}
-  .gun-grid .gun-card{padding:6px 2px}
+  .gear-title{display:grid;justify-items:center;gap:2px;padding-right:0}
   .gun-card .badge-art{width:36px}
   .hangar label{font-size:12px}
   .hangar legend small{font-size:11px}
@@ -969,23 +1028,19 @@ dialog summary:hover,dialog [open]>summary{color:var(--gold)}
   .hangar label{padding:6px}
   .hangar .choice-mark{top:2px;right:2px}
   .hangar .choice-mark .icon{width:14px;height:14px}
-  .hangar .gun-card{padding:6px 1px;font-size:11px}
   .gear-stats{font-size:11px}
   .gear-stats b{font-size:11px}
   .hangar-info strong{overflow-wrap:anywhere}
   dialog>.large{font-size:14px;padding-inline:6px}
   .result-stats .icon{display:block;margin:0 auto 4px}
   .menu-grid button{font-size:12px;gap:4px}
-  .result .action-row,.help .action-row{flex-direction:column}
+  .result .action-row,.help .action-row,.pause-panel .action-row{flex-direction:column}
   .wave-number{min-width:68px;gap:4px;padding-inline:6px}
   .wave-number .icon{width:16px;height:16px}
   .wave-key:has(.wave-number){max-width:calc(100vw - var(--edge) * 2 - 54px)}
   .result .large{font-size:14px;padding-inline:6px}
 }
 
-dialog[data-screen=hangar]{width:min(96vw,790px)}
-dialog[data-screen=hangar][open]{height:min(94dvh,805px)}
-.hangar .gun-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
 .gear-trait{font-size:12px;color:var(--text);line-height:1.25}
 .hangar .vehicle-card{align-content:start;grid-template-rows:auto 1fr auto}
 @media(min-width:651px){
@@ -997,21 +1052,50 @@ dialog[data-screen=hangar][open]{height:min(94dvh,805px)}
   .gear-stats b{font-size:13px;margin:0}
   .gear-trait{min-height:2.5em}
 }
-@media(max-width:650px){
-  .hangar .gun-card{display:grid;justify-items:center;gap:2px;padding:5px 2px}
-  .gear-trait{font-size:11px}
-}
-@media(max-width:370px){
-  .hangar .gun-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
-}
+.hangar-loadout fieldset{margin-top:7px}
+.hangar-loadout legend:not(.sr-only){float:left;width:74px;padding-block:12px;font-size:14px}
+.hangar .gun-grid{grid-template-columns:repeat(4,minmax(0,1fr));margin:0;gap:7px}
+.hangar .gun-card{min-height:44px;line-height:1.2}
 .gun-name{display:grid;gap:3px;text-align:left}
 .gun-name small{font-size:12px;color:var(--muted)}
-@media(max-width:650px){
-  .gun-name{text-align:center}
-  .gun-name small{font-size:10px}
+.hangar .gun-card .badge-art{width:35px;height:33px}
+.hangar-loadout:has([name=hangar-secondary]) .gun-name small{display:none}
+@media(max-width:710px),(max-height:600px){
+  dialog[data-screen=hangar][open]{gap:8px}
+  .loadout-title{font-size:12px;gap:8px}
+  .loadout-title strong{font-size:13px}
+  .hangar .gun-card{padding:5px 16px 5px 3px;font-size:12px;gap:4px}
+  .hangar .gun-card .badge-art{width:27px;height:25px}
+  .hangar .gun-name small{display:none}
 }
-@media(max-width:450px){
-  .hangar .gun-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(max-width:650px){
+  .gear-trait{font-size:11px}
+  .hangar-loadout legend:not(.sr-only){width:68px;font-size:12px}
+}
+@media(max-width:600px){
+  .hangar .gun-card{display:grid;justify-items:center;padding:5px 1px;font-size:11px;gap:3px}
+  .hangar .gun-grid{gap:4px}
+  .hangar .gun-card .choice-mark{right:1px;top:1px}
+  .hangar .gun-card .choice-mark .icon{width:12px;height:12px}
+  .hangar .gun-card .badge-art{width:29px;height:25px}
+  .hangar-loadout legend:not(.sr-only){float:none;width:auto;padding:0 0 4px}
+}
+@media(max-width:480px){
+  .loadout-title{justify-content:space-between;flex-wrap:wrap;gap:3px}
+  .loadout-title strong{width:100%}
+  .loadout-title span{gap:3px;font-size:11px}
+  .loadout-title :is(.badge-art,.icon){display:none}
+  .hangar .lock-hint{font-size:11px}
+}
+@media(max-height:430px){
+  dialog[data-screen=hangar][open]{padding:9px 12px 12px;gap:7px}
+  .hangar-loadout{padding-top:4px}
+  .hangar-loadout fieldset{margin-top:4px}
+  .hangar-loadout legend:not(.sr-only){float:left;width:68px;padding:8px 0;white-space:nowrap}
+  .hangar .gun-card{padding:4px 12px 4px 2px;min-height:34px}
+  .hangar .gun-card .badge-art{display:none}
+  .hangar .lock-hint{margin-top:4px;font-size:11px}
+  dialog[data-screen=hangar]>.large{min-height:36px;font-size:13px}
 }
 
 .experience{position:absolute;z-index:3;top:var(--edge);left:var(--edge);display:grid;grid-template-columns:auto auto;gap:5px 14px;
@@ -1020,38 +1104,36 @@ dialog[data-screen=hangar][open]{height:min(94dvh,805px)}
 .experience i{grid-column:1/-1;background:#081321;border-radius:3px;overflow:hidden}
 .experience i:before{content:"";display:block;height:4px;width:var(--progress);background:var(--blue)}
 dialog[data-screen=level]{width:min(840px,96vw);padding:clamp(14px,2.4vw,24px)}
-.level-heading{display:flex;justify-content:space-between;align-items:center;gap:10px;color:var(--gold);font-size:18px;font-weight:800}
+.level-heading{color:var(--gold)}
 .level-heading+p{margin:6px 0 18px;color:var(--text)}
 .level-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
-.level-cards button{display:grid;grid-template-rows:auto auto 1fr auto auto;justify-content:stretch;align-items:start;text-align:left;gap:12px;padding:14px;line-height:1.4}
+.level-cards button{display:grid;grid-template-rows:auto auto 1fr auto;justify-content:stretch;align-items:start;text-align:left;gap:12px;padding:14px;line-height:1.4}
 .level-cards strong{font-size:18px;line-height:1.15}
 .level-kind{display:flex;align-items:center;gap:9px;color:var(--blue);min-height:40px}
 .level-kind svg{width:44px;height:40px}
 .level-kind .icon{padding:4px;color:var(--green)}
 .level-effect{font-weight:400;color:var(--text)}
-.level-cards small{font-size:13px;color:var(--muted)}
+.level-cards small{display:block;font-size:13px;color:var(--text);margin-bottom:7px}
+.mount-cost{white-space:nowrap}
+.level-cards small .icon{width:16px;height:16px;color:var(--gold)}
 .level-cards b{display:flex;align-items:center;justify-content:center;gap:7px;color:var(--gold);padding-top:10px;border-top:1px solid var(--line)}
-.level-cards button:disabled{opacity:.73}
-.level-cards button:disabled small{color:#ffac98}
 .level-cards button[data-kind=blueprint] b{color:var(--green)}
 .loadout{font-size:14px;color:var(--text)}
 .loadout p{margin-top:5px}
 @media(max-width:690px){
  .level-cards{grid-template-columns:1fr;gap:9px}
  .level-cards button{grid-template-columns:1fr auto;grid-template-rows:auto auto auto auto;gap:3px 8px;padding:10px}
- .level-kind,.level-cards strong,.level-cards b{grid-column:1/-1}
+ .level-kind,.level-cards strong,.level-action{grid-column:1/-1}
  .level-kind,.level-kind svg{height:24px;min-height:24px}
  .level-effect,.level-cards small{grid-column:1/-1;font-size:13px}
  .level-cards b{padding:3px 0 0;justify-content:start}
 }
 
-.level-heading h2:focus{outline:none}
+.level-heading:focus{outline:none}
 .experience b{grid-column:1/-1;color:var(--gold);font:600 12px/1.3 system-ui}
-.planning{position:absolute;top:calc(var(--edge) + 50px);left:var(--edge);z-index:2;pointer-events:none;
-  border-radius:4px;padding:5px 8px;color:#c3eeff;background:#102236eb;font:600 12px/1.3 system-ui}
-.arena:has(.popup:not([hidden])) .planning{display:none}
+.arena[data-phase=prep] .experience{top:calc(var(--edge) + 50px)}
+.arena:has(.popup:not([hidden])) .experience{display:none}
 @media(max-width:650px),(max-height:540px){
- .planning{display:none}
  .experience{font-size:11px;padding:4px 7px;gap:3px 7px}
  .experience b{font-size:11px}
 }
@@ -1530,9 +1612,9 @@ const ARMOR=Object.freeze({
 });
 const BLUEPRINTS=Object.freeze({
   'base-armor':{title:'Укреплённый штаб',description:'+35 к прочности штаба.',cost:7,hp:35},
-  'base-repair':{title:'Ремонтная бригада',description:'Бесплатно чинит 70% урона штаба за волну вместо платного ремонта этих повреждений.',cost:9},
+  'base-repair':{title:'Ремонтная бригада',description:'После волны штаб бесплатно восстанавливает 70% потерянных за неё HP.',cost:9},
   'base-optics':{title:'Оптика штаба',description:'+15% к дальности, на 50% быстрее меняет цель.',cost:4},
-  'base-shield':{title:'Активная защита',description:'Раз в 10 с блокирует один удар по штабу, включая таран.',cost:8},
+  'base-shield':{title:'Щит штаба',description:'Раз в 10 с блокирует один удар по штабу, включая таран.',cost:8},
   'point-optics':{title:'Оптика турели',description:'+15% к дальности, на 50% быстрее меняет цель.',cost:4},
   'point-slow':{title:'Зыбкая земля у турели',description:'Враги движутся на 20% медленнее в радиусе огня.',cost:5,speed:.8},
   'mine-extra':{title:'Дополнительные мины',description:'У новых минных полей 4 заряда вместо 3.',cost:0},
@@ -1548,10 +1630,10 @@ module.exports={ECONOMY,DEFENSES,ARMOR,BLUEPRINTS};
 const {BLUEPRINTS}=require('./economy.js');
 
 const vehicle={
- regen:['Авторемонт','Через 3 с после попадания машина начинает восстанавливать 1 HP в секунду.',4],
- plating:['Бронепластины','Добавляет 12 HP к текущей и максимальной прочности.',4],
- shield:['Активная защита','Блокирует один выстрел. Щит возвращается через 10 с.',6],
- drive:['Усиленный привод','Скорость движения выше на 12%.',3]
+ regen:['Авторемонт','Через 3 с после попадания машина начинает восстанавливать 1 HP в секунду.'],
+ plating:['Бронепластины','Добавляет 12 HP к текущей и максимальной прочности.'],
+ shield:['Щит танка','Блокирует один выстрел. Щит возвращается через 10 с.'],
+ drive:['Усиленный привод','Скорость движения +12%']
 };
 const weapons={
  mg:['range','twin','piercing','cooling'],
@@ -1560,22 +1642,22 @@ const weapons={
  tesla:['battery','capacitor','chain','overcharge']
 };
 const parts={
- range:['Удлинённый ствол','Дальность огня увеличивается на 25%.',4],
- twin:['Спаренные пулемёты','Две пули за выстрел. Каждая наносит 70% обычного урона.',6],
- piercing:['Бронебойные патроны','Урон выше на 10%. Тяжёлые танки и босс получают полный урон.',5],
- cooling:['Охлаждение','Интервал между выстрелами сокращается на 20%.',4],
- cumulative:['Кумулятивные снаряды','Средние и тяжёлые танки получают 33 урона вместо 24.',5],
- loader:['Механизм подачи','Перезарядка занимает 0,35 с вместо 0,42 с.',5],
- guidance:['Механизм наведения','Поворот башни быстрее на 50%. У Паука ускоряются обе башни.',3],
- sticky:['Липкая смесь','Огонь обжигает цель 5 раз вместо 3.',4],
- napalm:['Напалм','Земля горит 3 с. Проезжая по огню, враг получает ожог.',5],
- battery:['Улучшенные батареи','Два дополнительных выстрела до перезарядки.',4],
- capacitor:['Суперконденсаторы','Перезарядка занимает 0,7 с вместо 1 с.',4],
- chain:['Цепная молния','Рядом с целью разряд наносит соседним врагам 20% урона.',5],
- overcharge:['Форсированный заряд','Урон выше на 40%. В батарее на один выстрел меньше.',5]
+ range:['Удлинённый ствол','Дальность огня увеличивается на 25%.'],
+ twin:['Спаренные пулемёты','Две пули за выстрел. Каждая наносит 70% обычного урона.'],
+ piercing:['Бронебойные патроны','Урон выше на 10%. Тяжёлые танки и босс получают полный урон.'],
+ cooling:['Охлаждение','Интервал между выстрелами сокращается на 20%.'],
+ cumulative:['Кумулятивные снаряды','Урон по средним и тяжёлым 24 → 33'],
+ loader:['Механизм подачи','Перезарядка 0,42 → 0,35 с'],
+ guidance:['Механизм наведения','Поворот башни быстрее на 50%. У Паука ускоряются обе башни.'],
+ sticky:['Липкая смесь','Огонь обжигает цель 5 раз вместо 3.'],
+ napalm:['Напалм','Земля горит 3 с. Проезжая по огню, враг получает ожог.'],
+ battery:['Улучшенные батареи','Два дополнительных выстрела до перезарядки.'],
+ capacitor:['Суперконденсаторы','Зарядка батареи 1 → 0,7 с'],
+ chain:['Цепная молния','Рядом с целью разряд наносит соседним врагам 20% урона.'],
+ overcharge:['Форсированный заряд','Урон выше на 40%. В батарее на один выстрел меньше.']
 };
 const descriptions={...BLUEPRINTS};
-for(const [id,[title,description,cost]] of Object.entries({...vehicle,...parts})) descriptions[id]={title,description,cost};
+for(const [id,[title,description]] of Object.entries({...vehicle,...parts})) descriptions[id]={title,description};
 module.exports={descriptions,vehicle,weapons};
 
 },
@@ -1617,14 +1699,14 @@ function offers(run){
   return card;
  }
  const cards=groups.filter(g=>g.length).map(pick);
- // Fill exhausted categories with remaining choices, always keeping a free plan.
+ // Fill exhausted categories with remaining choices.
  const rest=groups.flat();
  while(cards.length<3&&rest.length)cards.push(pick(rest));
  return cards.map(card=>{
-  const {title,description,cost}=descriptions[card.id];
+  const {title,description}=descriptions[card.id];
   const pump=card.id==='range'&&run.weapons[card.weaponId].type==='flame';
   return {...card,level:run.level,title:pump?'Улучшенный насос':title,description,
-   cost:card.kind==='blueprint'?0:cost,installation:card.kind==='blueprint'?cost:0};
+   cost:0,installation:BLUEPRINTS[card.id]?.cost??0};
  });
 }
 
@@ -1641,7 +1723,6 @@ function awardExperience(run,event){
 function selectUpgrade(run,{level,id,weaponId}){
  const card=run.levelOffers?.find(c=>c.id===id&&c.level===level&&c.weaponId===weaponId);
  if(!card)return {ok:false,reason:'Улучшение недоступно'};
- if(run.scrap<card.cost)return {ok:false,reason:'Недостаточно лома'};
  const player=run.world.player;
  if(card.kind==='weapon'){
   const gun=run.weapons[weaponId];
@@ -1656,7 +1737,6 @@ function selectUpgrade(run,{level,id,weaponId}){
   run.upgrades.push(id);
   if(id==='plating'){player.maxHp+=12;if(player.alive)player.hp+=12;}
  }
- run.scrap-=card.cost;
  run.levelOffers=null;
  run.paused=false;
  return {ok:true,card};
@@ -5548,6 +5628,7 @@ function createSession({core,store=createProfileStore(null),seed=1,arenaId='fork
   if(type==='wave-start'||type==='run-start')attackLanes.clear();
   if(type==='enemy-killed'&&opening&&event.inGate&&['medium','heavy'].includes(event.enemyType))opening.atGate++;
   if(type==='enemy-spawned')attackLanes.set(event.enemyId,event.lane);
+  if(type==='record-improved')run.result.recordImproved=true;
   if(type==='profile-unlocked')notice=event.kind==='vehicle'?'Открыты колёса: быстрее на дороге, меньше прочность.':event.kind==='weapon'?`${event.id==='flame'?'Огнемёт':'Тесла'} попал по противнику — чертёж открыт.`:'Цель мастерства выполнена.';
   if(type==='shot'&&event.mountId==='player'&&!run.firstShot){
    run.firstShot=true;
@@ -5570,7 +5651,7 @@ function createSession({core,store=createProfileStore(null),seed=1,arenaId='fork
  function openRun(run,startingWeapon,scene){
   session.run=run;opening=null;run.choices=planWave(run).branches;
   session.simulation=createSimulation(core,ARENAS[run.arenaId]);
-  unlocksAtStart.set(run.id,[...session.profile.vehicles,...session.profile.weapons]);
+  unlocksAtStart.set(run.id,[...session.profile.vehicles,...session.profile.weapons,...session.profile.mastery]);
   screen=null;notice='';pathKey='';
   publish('run-start',{vehicle:run.vehicle,weaponType:startingWeapon,...(scene?{sceneId:scene}:{})});
   return{ok:true};
@@ -5604,6 +5685,7 @@ function createSession({core,store=createProfileStore(null),seed=1,arenaId='fork
    barricadeSlow:barricadeSummary(run,opening)};
   publish('run-result',{...run.result,vehicle:run.vehicle});
   const before=unlocksAtStart.get(run.id)||[];
+  run.result.mastery=session.profile.mastery.filter(x=>!before.includes(x));
   run.result.unlocks=[...session.profile.vehicles,...session.profile.weapons].filter(x=>!before.includes(x));
  }
  function launchStatus(run){
@@ -5630,7 +5712,7 @@ function createSession({core,store=createProfileStore(null),seed=1,arenaId='fork
    const {world}=run;
    const lost=opening.sites.filter(site=>!world.emplacements.some(p=>p.id===site.id));
    receipts.set(run,{
-    wave:settlement.wave,scrap:run.scrap-opening.scrap+opening.spent,spent:opening.spent,payout:settlement.scrap,repair:settlement.repair,
+    wave:settlement.wave,scrap:run.scrap-opening.scrap,spent:0,payout:settlement.scrap,repair:settlement.repair,
     damage:opening.base-world.base.hp+(settlement.autoRepair||0),autoRepair:settlement.autoRepair||0,healed:world.player.hp-playerHp,revived:dead&&world.player.alive,
     deaths:run.stats.deaths-opening.deaths,kills:run.stats.kills-opening.kills,
     guns:settlement.recovered.map(id=>{
@@ -5659,8 +5741,6 @@ function createSession({core,store=createProfileStore(null),seed=1,arenaId='fork
    const result=selectUpgrade(run,payload);
    if(result.ok){
     const {level,id,weaponId,cost}=result.card;
-    if(opening)opening.spent+=cost;
-    else if(receipts.has(run))receipts.get(run).spent+=cost;
     publish('level-upgrade',{level,id,weaponId,cost});
    }
    return result;
@@ -5699,7 +5779,7 @@ function createSession({core,store=createProfileStore(null),seed=1,arenaId='fork
   }
   if(type==='start-wave'){
    const allowed=launchStatus(run);if(!allowed.ok)return allowed;
-   opening={scrap:run.scrap,spent:0,base:run.world.base.hp,kills:run.stats.kills,deaths:run.stats.deaths,
+   opening={scrap:run.scrap,base:run.world.base.hp,kills:run.stats.kills,deaths:run.stats.deaths,
     sites:run.world.emplacements.map(({id,kind,weaponId})=>({id,kind,weaponId})),
     barricade:run.world.emplacements.some(p=>p.kind==='barricade'&&p.hp>0&&Array.isArray(p.sections)),
     fields:run.world.mines.length,free:run.freeConnections,atGate:0};
@@ -5902,6 +5982,7 @@ function armorHint(){
   return `Лобовая пластина (${frontPlateHp} HP) поглощает ${percent(frontalDamage)} урона, бортовые (по ${plateHp} HP) — ${percent(sideDamage)}. Корма и места без пластин получают полный урон.`;
 }
 const WEAPON_LABELS={cannon:'Пушка',mg:'Пулемёт',flame:'Огнемёт',tesla:'Тесла'};
+const TESLA_TIMING={interval:'Интервал выстрелов',reload:'Зарядка батареи'};
 const DIRECTIONS={west:'запад',east:'восток',north:'север',south:'юг'};
 function weaponLabel(type){return WEAPON_LABELS[type]||type;}
 function vehicleLabel(type){return VEHICLES[type]?.label||type;}
@@ -5948,7 +6029,7 @@ function preparationNavigation(){
     }
   };
 }
-function resultModel(view){const run=view.run,result=view.result,unlocks=result.unlocks;const wheels=unlocks.includes('wheels');return {...result,wave:result.wave,kills:result.kills,time:formatTime(result.battleTime),seed:run.seed,unlocks,retryVehicle:wheels?'wheels':run.vehicle,retryLabel:wheels?'Повторить на колёсах':'Повторить расклад'};}
+function resultModel(view){const run=view.run,result=view.result,unlocks=result.unlocks;const wheels=unlocks.includes('wheels');return {...result,wave:result.wave,kills:result.kills,time:formatTime(result.battleTime),seed:run.seed,unlocks,retryVehicle:wheels?'wheels':run.vehicle,retryLabel:'Повторить те же волны'};}
 function breachMarker(view){if(view.run.phase!=='result'||view.result.outcome!=='lost')return null;const breach=view.result.breach;if(!breach||!Number.isFinite(breach.x)||!Number.isFinite(breach.y))return null;return {x:breach.x,y:breach.y,targetX:view.run.world.base.x,targetY:view.run.world.base.y,label:'Прорыв'};}
 function visibleSectors(view,preview){return view.run.phase==='prep'?(preview?.ok?preview.sectors:view.sectors):[];}
 function fieldInputActive(view){return !view.screen&&!view.run.paused&&['deployment','prep','battle'].includes(view.run.phase);}
@@ -5987,7 +6068,7 @@ const REASONS={
  'upgrade-already-owned':'Это улучшение уже установлено.'
 };
 function reasonLabel(reason){return REASONS[reason]||reason||'Действие недоступно.';}
-module.exports={armorHint,preparationNavigation,preferredWeapon,preparationStep,breachMarker,visibleSectors,fieldInputActive,pathLayers,reasonLabel,weaponLabel,vehicleLabel,directionLabel,gateLabel,formatTime,barricadeReport,healthSegments,locationLabel,workshopModel,resultModel};
+module.exports={TESLA_TIMING,armorHint,preparationNavigation,preferredWeapon,preparationStep,breachMarker,visibleSectors,fieldInputActive,pathLayers,reasonLabel,weaponLabel,vehicleLabel,directionLabel,gateLabel,formatTime,barricadeReport,healthSegments,locationLabel,workshopModel,resultModel};
 
 },
 "ui/art.js":function(module,exports,require){
@@ -6017,6 +6098,7 @@ const paths={
   tesla:'M14 2 4 14h7l-1 8 10-13h-7z',
   hangar:'M3 21V8l9-5 9 5v13M7 21V11h10v10M7 15h10m-10 4h10',
   book:'M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14',
+  file:'M5 2h9l5 5v15H5zM14 2v6h5M9 12h6m-6 4h6',
   download:'M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5',
   pause:'M7 5h3v14H7zM14 5h3v14h-3z',
   play:'M6 4v16l13-8Z',
@@ -7736,13 +7818,14 @@ module.exports={drawBoard,renderArena,drawWorld};
 'use strict';
 const {icon,badge}=require('./art.js');
 const {escape}=require('./dom.js');
-const {gateLabel,directionLabel,armorHint,weaponLabel,vehicleLabel}=require('./model.js');
+const {TESLA_TIMING,gateLabel,directionLabel,armorHint,weaponLabel,vehicleLabel}=require('./model.js');
 const {weaponStats}=require('../domain/battle/weapons.js');
 const {WEAPONS,UPGRADE_EFFECTS}=require('../content/weapons.js');
 const {ENEMIES}=require('../content/vehicles.js');
 
 const number=n=>String(+n.toFixed(2)).replace('.',',');
 const cells=n=>number(n)+' '+(!Number.isInteger(n)||n>=2&&n<=4?'клетки':'клеток');
+const interval=spec=>spec.capacity?TESLA_TIMING.interval:'Перезарядка';
 const names={light:'Лёгкий танк',medium:'Средний танк',heavy:'Тяжёлый танк',boss:'Сверхтяж'};
 const approaches={west:'с запада',east:'с востока',north:'с севера',south:'с юга'};
 const vehicleName=run=>({wheels:'Колёсный танк',tracks:'Гусеничный танк'})[run.vehicle]||vehicleLabel(run.vehicle);
@@ -7789,7 +7872,7 @@ function laneHeader(lane,lanes){
 function firingButton(spec,enabled,gun){
   if(!spec)return '<div class="trial-empty">На танке нет орудия</div>';
   const power=number(gun?.upgrades.includes('opening-shot')?WEAPONS[spec.id].damage:spec.damage*(spec.pellets||1)),range=number(spec.range),cooldown=number(spec.cooldown)+' с';
-  const description=`Урон ${power}. Дальность ${cells(spec.range)}. Перезарядка ${cooldown}.`;
+  const description=`Урон ${power}. Дальность ${cells(spec.range)}. ${interval(spec)} ${cooldown}.`;
   const hit='<svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="m12 2 2 6 7-2-4 6 5 4-7 1-3 5-3-5-7-1 5-4-4-6 7 2Z"/></svg>';
   return `<button type="button" class="primary" data-trial-fire aria-label="Пробный выстрел. ${description}"${enabled?'':' disabled'}>
     ${badge(spec.id)}<span>Пробный выстрел<span class="trial-stats">
@@ -7824,8 +7907,14 @@ function details(attack,entries,escort,run,canEquip,spec,gun){
     if(boss)notes.push('Сверхтяж выедет после шести танков.',armorHint(),
       'Зелёное кольцо после рывка означает двойной урон.');
   }
-  if(escort)notes.push(`Через ${escort.firstDelay} с после выезда Сверхтяжа начнёт подходить подкрепление. Пока он жив, танки выезжают по очереди ${approaches[escort.lane]} и ${approaches[escort.otherLane]}, не чаще раза в ${escort.interval} с.`,
-    'За двумя лёгкими идёт средний, затем снова два лёгких. Если на поле уже два танка помимо Сверхтяжа, остальные ждут.');
+  if(escort){
+    return `<details><summary>${summary}</summary>
+      <div class="trial-info" role="region" aria-label="Подкрепления" tabindex="0">
+        <p>Два лёгких танка, затем средний. Группа повторяется, пока жив Сверхтяж.</p>
+        <p>Через ${number(escort.firstDelay)} с после выезда Сверхтяжа. Подходят по очереди ${approaches[escort.lane]} и ${approaches[escort.otherLane]}, не чаще раза в ${number(escort.interval)} с.</p>
+        <p>Если на поле уже два танка помимо Сверхтяжа, остальные ждут.</p>
+      </div></details>`;
+  }
   if(!canEquip&&run.wave===2)notes.push('Подбейте носителя, чтобы получить огнемёт.');
   let stats='',origin='Без орудия';
   if(spec){
@@ -7834,11 +7923,11 @@ function details(attack,entries,escort,run,canEquip,spec,gun){
       {cannon:'Стартовая пушка',mg:'Стартовый пулемёт',flame:'Стартовый огнемёт',tesla:'Стартовая Тесла'}[gun.type];
     stats=`<div class="trial-facts">
       <span>Урон <b>${number(damage)}</b></span><span>Дальность <b>${cells(spec.range)}</b></span>
-      <span>Перезарядка <b>${number(spec.cooldown)} с</b></span>
+      <span>${interval(spec)} <b>${number(spec.cooldown)} с</b></span>
     </div>`;
     if(gun.upgrades.includes('opening-shot'))notes.push(`После паузы в ${UPGRADE_EFFECTS.openingRest} с первый выстрел наносит ${number(damage*UPGRADE_EFFECTS.openingShot)} урона.`);
     if(spec.coneAngle)notes.push('Угол обстрела '+Math.round(spec.coneAngle*180/Math.PI)+'°.');
-    if(spec.capacity)notes.push(`В батарее ${spec.capacity} зарядов. Перезарядка за ${number(spec.reload)} с. Третье попадание оглушает на 2 с.`);
+    if(spec.capacity)notes.push(`Батарея — ${spec.capacity} ${spec.capacity<5?'заряда':'зарядов'}. ${TESLA_TIMING.reload} ${number(spec.reload)} с. Третье попадание оглушает на 2 с.`);
     if(spec.burnTicks)notes.push(`Поджог на ${spec.burnTicks} с. Враг теряет 10% запаса HP в секунду, боссы — 5%.`);
     if(spec.cumulative)notes.push('Против средних и тяжёлых танков урон равен '+spec.cumulative+'.');
     if(spec.heavyMultiplier)notes.push('Половинный урон по тяжёлым танкам и Сверхтяжу.');
@@ -7877,7 +7966,7 @@ module.exports={renderGunline};
 },
 "ui/workshop.js":function(module,exports,require){
 'use strict';
-const {workshopModel,weaponLabel,reasonLabel}=require('./model.js');
+const {TESLA_TIMING,workshopModel,weaponLabel,reasonLabel,directionLabel}=require('./model.js');
 const {renderGunline}=require('./gunline.js');
 const {escape,commandButton,button}=require('./dom.js');
 const {descriptions}=require('../content/upgrades.js');
@@ -7886,8 +7975,9 @@ const {FINAL_WAVE}=require('../content/waves.js');
 const {ENEMIES,BATTLE}=require('../content/vehicles.js');
 const {WEAPONS,UPGRADE_EFFECTS}=require('../content/weapons.js');
 const {mineReach,isMineHidden}=require('../domain/battle/defenses.js');
+const {spottedFields}=require('../domain/battle/sapper.js');
 const {BARRICADE_SPEED}=require('../domain/battle/barricades.js');
-const {weaponStats}=require('../domain/battle/weapons.js');
+const {weaponStats,projectileDamage}=require('../domain/battle/weapons.js');
 const {armorOffer,connectionCost}=require('../domain/run/workshop.js');
 
 const price=cost=>cost?`${cost} ед. лома`:'бесплатно';
@@ -7899,12 +7989,42 @@ const stack=content=>`<div class="stack">${content}</div>`;
 const number=n=>String(+n.toFixed(2)).replace('.',',');
 const quantity=(n,one,two,many)=>`${number(n)} ${!Number.isInteger(n)?two:n%100>=11&&n%100<=14?many:n%10===1?one:n%10>=2&&n%10<=4?two:many}`;
 const cells=n=>quantity(+n.toFixed(2),'клетка','клетки','клеток');
-const facts=rows=>`<dl class="object-facts">${rows.map(([title,value])=>`<dt>${escape(title)}</dt><dd>${escape(value)}</dd>`).join('')}</dl>`;
-const sapperHint=run=>run.wave<BATTLE.sapper.firstWave?'':' Если на пути два поля и хотя бы пять зарядов, враг может вызвать сапёра.';
+const facts=rows=>`<dl class="object-facts">${rows.map(([title,value,slow])=>`<dt>${escape(title)}</dt><dd${slow?' class="slow"':''}>${escape(value)}</dd>`).join('')}</dl>`;
 const delay=kind=>kind==='mine'?`Первый взрыв остановит Сверхтяжа. Он будет уязвим на ${number(DEFENSES.mine.extraPause)} с дольше. Следующие взрывы только наносят урон.`:
   `После тарана Сверхтяж задержится на ${number(DEFENSES.barricade.extraPause)} с дольше.`;
 function mineLegend(mine){
   return `Сплошной круг для танков (${cells(mineReach(mine,ENEMIES.medium))}), пунктир для Сверхтяжа (${cells(mineReach(mine,ENEMIES.boss))}). Считается расстояние до центра машины.`;
+}
+
+function sapperRisk({run,paths,trialGeometry},mine){
+  const {firstWave,fields}=BATTLE.sapper;
+  if(run.wave<firstWave||run.world.mines.length<fields||isMineHidden(mine)||!trialGeometry)return false;
+  // Sample the forecast route at half-cell intervals. The real check for
+  // visibility, proximity and charge count stays in the battle rules.
+  return paths.some(({type,points})=>{
+    if(type==='boss'||type==='sapper')return false;
+    const actor={r:ENEMIES[type].r};
+    let index=1;
+    const geometry={visible:(...args)=>!trialGeometry.raycast(...args),path:()=>[actor,...points.slice(index)]};
+    for(;index<points.length;index++){
+      const a=points[index-1],b=points[index],dx=b.x-a.x,dy=b.y-a.y;
+      const steps=Math.ceil(Math.hypot(dx,dy)*2);
+      for(let j=0;j<steps;j++){
+        actor.x=a.x+dx*j/steps;actor.y=a.y+dy*j/steps;
+        if(spottedFields(run,actor,geometry).includes(mine.id))return true;
+      }
+    }
+    return false;
+  });
+}
+function mineInfo(view,mine){
+  const boss=view.run.wave===FINAL_WAVE;
+  const {firstWave,fields,charges}=BATTLE.sapper;
+  const rules=`С волны ${firstWave} враг может вызвать сапёра, если заметит на пути ${fields} поля и хотя бы ${charges} зарядов.`;
+  return (sapperRisk(view,mine)?'<p class="warning">На этом пути возможен вызов сапёра.</p>':'')+
+    (boss?note(delay('mine')):'')+
+    '<details><summary>Радиусы и особые цели</summary>'+note(mineLegend(mine))+
+    (boss?'':note(delay('mine')))+note(rules)+'</details>';
 }
 
 function purchase(view,label,action,symbol,detail='',danger=false,equipApply=false){
@@ -7914,7 +8034,7 @@ function purchase(view,label,action,symbol,detail='',danger=false,equipApply=fal
   const move=equipApply&&result.ok;
   const command=commandButton(label,action,{artwork:symbol,danger,equipApply,cost:result.required??result.cost,refund:result.refund,
     disabled:!result.ok,detail:result.ok?(move?'':detail):reason});
-  return move?command+`<p class="gun-moves">${escape(detail)}</p>`:command;
+  return move&&detail?command+`<p class="gun-moves">${escape(detail)}</p>`:command;
 }
 
 function health(object){
@@ -7931,9 +8051,10 @@ function fortify(view,object){
 function targeting(view,object){
   if(!object.weaponId&&!object.builtin)return '';
   const active=!!object.skipCarriers;
-  return purchase(view,active?'Стрелять по всем':'Пропускать носителей',
-    {type:'skip-carriers',pointId:object.id,enabled:!active},'aim',
-    active?'Сейчас носители вне обстрела.':'Сейчас под огнём все враги.');
+  const action={type:'skip-carriers',pointId:object.id,enabled:!active};
+  return `<button type="button" class="operation" data-command="${escape(JSON.stringify(action))}"
+    title="Не стрелять по танкам с трофейным орудием" aria-pressed="${active}"${view.quote(action).ok?'':' disabled'}>${icon('aim')}
+    <span class="operation-title">Пропускать носителей</span><b aria-hidden="true">${active?'Вкл.':'Выкл.'}</b></button>`;
 }
 
 function blueprints(view,object){
@@ -7957,15 +8078,76 @@ function stats(run,gun,object){
   const opening=gun?.upgrades.includes('opening-shot');
   const damage=opening?WEAPONS[gun.type].damage:spec.damage;
   const rows=[['Урон',(spec.pellets>1?spec.pellets+' × ':'')+number(damage)],['Дальность',cells(spec.range)],
-    [spec.capacity?'Между выстрелами':'Перезарядка',number(spec.cooldown)+' с']];
+    [spec.capacity?TESLA_TIMING.interval:'Перезарядка',number(spec.cooldown)+' с']];
   if(opening)rows.push(['После паузы в '+number(UPGRADE_EFFECTS.openingRest)+' с',number(damage*UPGRADE_EFFECTS.openingShot)]);
   if(spec.cumulative)rows.push(['По средним и тяжёлым',spec.cumulative]);
   if(spec.heavyMultiplier)rows.push(['По тяжёлым и боссу',number(damage*spec.heavyMultiplier)]);
   if(spec.coneAngle)rows.push(['Угол обстрела',Math.round(spec.coneAngle*180/Math.PI)+'°']);
   if(spec.burnTicks)rows.push(['Ожог',number(spec.burnTicks)+' с']);
-  if(spec.capacity)rows.push(['Зарядов',spec.capacity],['Перезарядка',number(spec.reload)+' с']);
+  if(spec.capacity)rows.push(['Батарея',quantity(spec.capacity,'заряд','заряда','зарядов')],[TESLA_TIMING.reload,number(spec.reload)+' с']);
   const gunLabel=gun?weaponInfo(gun):badge('mg')+'<b>Встроенный пулемёт</b>';
   return `<div class="gun-stats">${gunLabel}${facts(rows)}</div>`;
+}
+
+// Both guns use the receiving mount's optics. Show the base shot even when
+// the next shot has already earned a pause bonus in the simulation.
+function firingProfile(run,mount,gun){
+  const object=mount?.object||(mount?.kind==='base'?run.world.base:run.world.player);
+  const opening=gun?.upgrades.includes('opening-shot');
+  const weapon=opening?{...gun,lastAttackAt:run.world.time}:gun;
+  const spec=weaponStats(opening?{...run,weapons:{[gun.id]:weapon}}:run,
+    {...object,weaponId:gun?.id});
+  if(!spec)return null;
+  // Spider shares the targeting drive across both barrels. When the two
+  // swap places the displaced gun becomes the other barrel.
+  const player=run.world.player;
+  const otherId=mount.kind==='tank'?player.secondaryWeaponId:mount.kind==='secondary'?player.weaponId:null;
+  const other=otherId&&otherId===gun?.id?mount.weapon:run.weapons[otherId];
+  const guidance=[gun,other].some(w=>w?.upgrades.includes('guidance'));
+  const damage=type=>projectileDamage(spec,{kind:'enemy',type})*(spec.pellets||1);
+  return {shot:damage('light'),heavy:damage('heavy'),medium:damage('medium'),boss:damage('boss'),
+    range:spec.range,interval:spec.cooldown,speed:spec.speed,
+    opening:opening?damage('light')*UPGRADE_EFFECTS.openingShot:null,
+    angle:spec.coneAngle&&Math.round(spec.coneAngle*180/Math.PI),
+    burn:spec.burnTicks,capacity:spec.capacity,reload:spec.reload,
+    chain:spec.jumpRange,napalm:!!spec.napalm,guidance};
+}
+
+function comparison(run,target,gun){
+  const old=target.weapon;
+  const before=firingProfile(run,target,old),after=firingProfile(run,target,gun);
+  if(!before)return stats(run,gun);
+  const current=old?weaponInfo(old):badge('mg')+'<b>Встроенный пулемёт</b>';
+  const header=`<div class="equipped">${current}<span>→</span>${badge(gun.type)}<b>${weaponLabel(gun.type)}</b></div>`;
+  const tesla=before.capacity||after.capacity;
+  const rows=[];
+  function row(key,title,lowerBetter=false){
+    const a=before[key],b=after[key];
+    if(a===b||a==null&&b==null)return;
+    const fmt=n=>n==null?'—':typeof n==='boolean'?(n?'Да':'Нет'):number(n);
+    // A cone and a projectile are different mechanics, not a numerical gain.
+    const change=a==null||b==null?'':(b>a)!==lowerBetter?'better':'worse';
+    rows.push(`<dt>${title}</dt><dd>${fmt(a)} <span>→</span> <b class="${change}">${fmt(b)}</b></dd>`);
+  }
+  row('shot','Урон за выстрел');
+  const separate=before.medium!==before.shot||after.medium!==after.shot;
+  if(separate)row('medium','По средним');
+  if(separate||before.heavy!==before.shot||after.heavy!==after.shot){
+    row('heavy',separate?'По тяжёлым':'По тяжёлым и боссу');
+    if(separate&&(before.boss!==before.shot||after.boss!==after.shot))row('boss','По боссу');
+  }
+  row('range','Дальность, кл.');
+  row('interval',(tesla?TESLA_TIMING.interval:'Перезарядка')+', с',true);
+  row('speed','Скорость снаряда, кл/с');
+  row('opening','После паузы '+number(UPGRADE_EFFECTS.openingRest)+' с');
+  row('angle','Угол обстрела, °');
+  row('burn','Ожог, с');
+  row('capacity','Заряды');
+  row('reload',TESLA_TIMING.reload+', с',true);
+  row('chain','Цепная молния, кл.');
+  row('napalm','Напалм');
+  row('guidance','Быстрое наведение');
+  return header+(rows.length?`<dl class="object-facts gun-delta" aria-label="Изменения при замене">${rows.join('')}</dl>`:note('Характеристики совпадают'));
 }
 
 function sourceName(model,gun){
@@ -7987,89 +8169,86 @@ function weaponInfo(gun,location='',range=''){
     ${details.length?`<small>${escape(details.join(', '))}</small>`:''}</span>
     ${range?`<span class="weapon-reach">${icon('aim')} ${range}</span>`:''}`;
 }
-function gunName(gun){
-  const stem=gun.source?'Трофейн':'Стартов';
-  const name=['flame','mg'].includes(gun.type)?stem+'ый '+weaponLabel(gun.type).toLowerCase():stem+'ая '+(gun.type==='tesla'?'Тесла':'пушка');
-  const mods=bonuses(gun);
-  return name+(gun.source?' из волны '+gun.source.wave:'')+(mods?' ('+mods+')':'');
+function reserveEffect(model,freed){
+  if(!model.overflow)return '';
+  const count=model.reserve.length-Number(freed);
+  return (freed?'Склад ':'Переполнение · ')+count+'/2';
 }
 
-function moves(run,action,brief=false){
+function moves(run,action){
   const model=workshopModel(run),gun=run.weapons[action.weaponId];
-  if(action.kind==='point'&&!gun)return 'Турель начнёт стрелять из встроенного пулемёта. Трофей можно установить позже.';
   const target=action.target;
   const site=target&&model.mounts.find(m=>m.kind===target.kind&&(!target.id||m.id===target.id));
-  const destination=mount=>mount?.kind==='point'?'на '+mount.title.replace('Турель','турель'):
-    mount?.kind==='base'?'на штаб':mount?.kind==='secondary'?'во второй слот Паука':
-    mount?.kind==='tank'?(run.world.player.secondaryWeaponId?'в первый слот Паука':'на танк'):'на новую турель';
-  const old=site?.weapon;
-  const label=g=>{
-    if(!model.weapons.some(other=>other!==g&&other.type===g.type))return weaponLabel(g.type);
-    const name=gunName(g);
-    if(model.weapons.some(other=>other!==g&&gunName(other)===name))return name+' ('+sourceName(model,g)+')';
-    return name;
-  };
-  const free=!old&&(target?.kind==='point'||!connectionCost(run));
+  const old=site?.weapon,source=model.mounts.find(m=>m.weapon?.id===gun?.id);
   const lines=[];
-  if(brief&&!old&&gun.location.kind==='reserve'){
-    if(free)lines.push('Установить '+destination(site)+' можно бесплатно.');
-    if(!model.overflow)lines.push(model.reserve.length===1?'Склад освободится.':'На складе останется одно орудие.');
-  }else if(!brief||!old||gun.type===old.type)lines.push(label(gun)+' встанет '+destination(site)+'.');
-  if(old){
-    const source=model.mounts.find(m=>m.weapon?.id===gun.id);
-    lines.push(label(old)+(source?' перейдёт '+destination(source):' вернётся на склад')+'.');
+  if(gun&&source&&old){
+    const label=w=>gun.type===old.type?
+      [w.source?'Трофей волны '+w.source.wave:'Стартовое',bonuses(w)].filter(Boolean).join(' · '):weaponLabel(w.type);
+    lines.push(label(gun)+' → '+site.title,label(old)+' → '+source.title);
   }
-  if(!brief&&free)lines.push('Сейчас установка бесплатна.');
-  if(gun.location.kind==='reserve'&&model.overflow)lines.push(old?'Обмен не освободит место на складе.':'На складе освободится одно место.');
+  if(!old&&!connectionCost(run)&&(target?.kind==='base'||action.kind==='point')){
+    lines.push('Первое подключение бесплатно');
+  }
+  if(gun?.location.kind==='reserve'&&model.overflow)lines.push(reserveEffect(model,!old));
   return lines.join('\n');
 }
 function removal(run,id){
   const model=workshopModel(run),gun=model.mounts.find(m=>m.id===id)?.weapon;
-  if(!gun)return 'Постройка исчезнет. Лом и корпус не вернутся.';
+  if(!gun)return {loss:'Без возврата лома и корпуса.'};
   const count=model.reserve.length+1;
-  const fallback=id==='base'?'Штаб продолжит стрелять из пулемёта. ':'';
-  return `${weaponLabel(gun.type)} вернётся на склад (${count}/2).${count>2?' До старта освободите место.':''}\n`+
-    `${fallback}Без возврата лома. ${id==='base'?'':'Для новой турели нужен тяжёлый корпус. '}Повторная установка — ${price(connectionCost(run))}.`;
+  const fallback=id==='base'?` Штаб продолжит стрелять из пулемёта. Повторная установка — ${price(connectionCost(run))}.`:'';
+  return {loss:'Без возврата лома.'+fallback,overflow:count>2,
+    storage:`${weaponLabel(gun.type)} вернётся на склад${count>2?' ('+count+'/2). До старта освободите место.':'.'}`};
 }
 function unmountHint(model,weapon){
   const count=model.reserve.length+1;
-  return `${weaponLabel(weapon.type)} вернётся на склад (${count}/2). Турель продолжит стрелять из пулемёта.${count>2?' До старта освободите место.':''}`;
+  return `Вернётся пулемёт. ${weaponLabel(weapon.type)} → склад${count>2?' '+count+'/2. До старта освободите место.':'.'}`;
 }
 function remove(view,id,label){
-  return purchase(view,label,{type:'dismantle',pointId:id},'undo',removal(view.run,id),true);
+  const {loss,storage,overflow}=removal(view.run,id);
+  return purchase(view,label,{type:'dismantle',pointId:id},'undo','',true)+note(loss)+
+    (storage?`<p class="${overflow?'warning':'muted'}">${escape(storage)}</p>`:'');
 }
 function installation(view,model,selectedId,target,body){
   const {run}=view;
   const choices=model.weapons.filter(g=>!run.pendingWeapons.includes(g.id)&&
     (g.location.kind==='reserve'||(target?.weapon&&target.weapon.id!==g.id)));
+  const stock={kind:'point',builtin:true};
+  const builtin={id:'builtin',type:'mg'};
+  if(body)choices.push(builtin);
   if(!choices.length)return '';
   const gun=choices.find(g=>g.id===selectedId)||
-    choices.find(g=>g.location.kind==='reserve'&&g.source?.wave===run.wave-1)||
-    choices.find(g=>g.location.kind==='reserve')||choices[0];
-  const actionFor=g=>body?{type:'build',kind:'point',wreckId:body.id,weaponId:g.id}:
+    choices.find(g=>g.location?.kind==='reserve'&&g.source?.wave===run.wave-1)||
+    choices.find(g=>g.location?.kind==='reserve')||choices[0];
+  const actionFor=g=>body?{type:'build',kind:'point',wreckId:body.id,weaponId:g===builtin?undefined:g.id}:
     {type:'swap',weaponId:g.id,target:target.kind==='point'?{kind:'point',id:target.id}:{kind:target.kind}};
   const options=choices.map(g=>{
     const object=target?.kind==='base'?run.world.base:target?.object;
-    const range=weaponStats(run,{weaponId:g.id,upgrades:object?.upgrades}).range;
+    const range=weaponStats(run,g===builtin?stock:{weaponId:g.id,upgrades:object?.upgrades}).range;
+    const label=g===builtin?badge('mg')+'<b>Встроенный пулемёт</b><span class="weapon-reach">'+icon('aim')+' '+cells(range)+'</span>':
+      weaponInfo(g,sourceName(model,g),cells(range));
     return `<button type="button" data-pick-weapon="${escape(g.id)}" aria-pressed="${g===gun}"
-      data-preview-command="${escape(JSON.stringify(actionFor(g)))}">${weaponInfo(g,sourceName(model,g),cells(range))}</button>`;
+      data-preview-command="${escape(JSON.stringify(actionFor(g)))}">${label}</button>`;
   });
   const action=actionFor(gun);
   const name={mg:'пулемёт',cannon:'пушку',tesla:'Теслу',flame:'огнемёт'}[gun.type];
-  const title=body?'Построить турель':'Установить '+name;
+  const exchange=gun.location?.kind==='reserve'?'Обменять со складом':'Обменять';
+  const title=body?'Построить турель':target.weapon?exchange:'Установить '+name;
+  const compare=gun===builtin?stats(run,null,stock):comparison(run,target||{kind:'point',object:stock},gun);
   return `<div class="weapon-list">${options.join('')}</div>`+
-    purchase(view,title,action,body?'point':'swap',moves(run,action,true),false,true);
+    compare+
+    purchase(view,title,action,body?'point':'swap',moves(run,action),false,true);
 }
 
 function branchButton(id,symbol,label,tag=''){
-  return `<button type="button" class="operation" data-branch="${id}">${badge(symbol)}<span class="operation-title">${label}</span>${tag?`<b class="cost">${tag}</b>`:''}</button>`;
+  return `<button type="button" class="operation" data-branch="${id}">${badge(symbol)}<span class="operation-title">${label}</span>${tag?`<b class="branch-info">${tag}</b>`:''}</button>`;
 }
 function branch(id,symbol,label,content,tag){
   return branchButton(id,symbol,label,tag)+`<template data-page="${id}">${content}</template>`;
 }
 function storageMenu(model){
   return heading('Склад','reserve',`<b>${model.reserve.length}/2</b>`)+
-    (model.overflow?note('Склад переполнен. Разберите орудие или установите на свободное место. Обмен не освободит место.'):'')+
+    (model.overflow?note('Освободите '+(model.overflow===1?'одно место':quantity(model.overflow,'место','места','мест'))):'')+
     (model.freeConnections&&model.reserve.length?note('Первое орудие можно поставить бесплатно.'):'')+
     (model.reserve.length?`<div class="weapon-list">${model.reserve.map(gun=>`<button type="button" data-reserve="${escape(gun.id)}">${weaponInfo(gun,sourceName(model,gun))}</button>`).join('')}</div>`:note('Склад пуст.'));
 }
@@ -8077,15 +8256,17 @@ function reserveMenu(view,model,gun){
   if(!gun)return '';
   const swap=(kind,title)=>{
     const action={type:'swap',weaponId:gun.id,target:{kind}};
-    const [move,...rest]=moves(view.run,action).split('\n');
-    return purchase(view,title,action,kind==='base'?'shield':'tank',rest.join('\n')||move);
+    const current=model.mounts.find(m=>m.kind===kind)?.weapon;
+    const detail=current?weaponLabel(current.type)+' → склад':moves(view.run,action);
+    return purchase(view,title,action,kind==='base'?'shield':'tank',detail);
   };
   const mounts=view.run.world.player.secondaryWeaponId?swap('tank','Первое орудие')+swap('secondary','Второе орудие'):swap('tank','На танк');
+  const warning=model.overflow&&model.mounts.some(m=>m.kind!=='point'&&m.weapon)
+    ?`<p class="warning">Обмен не освободит место · <b>${model.reserve.length}/2</b></p>`:'';
   return heading(sourceName(model,gun),'reserve')+stats(view.run,gun)+
-    (model.overflow?note('Склад переполнен'):'')+
-    stack(button('Выбрать на карте','place-weapon',{symbol:'aim',className:'primary'})+
-      purchase(view,'Разобрать',{type:'scrap-weapon',weaponId:gun.id},'salvage',gun.upgrades.length?'Улучшения пропадут.':'',true))+
-    '<details><summary>Быстрая установка</summary>'+stack(mounts+swap('base','На штаб'))+'</details>';
+    stack(button('Выбрать место на карте','place-weapon',{symbol:'aim',className:'primary'})+
+      purchase(view,'Разобрать',{type:'scrap-weapon',weaponId:gun.id},'salvage',[gun.upgrades.length?'Улучшения пропадут.':'',reserveEffect(model,true)].filter(Boolean).join(' '),true))+
+    '<details><summary>Быстрая установка</summary>'+warning+stack(mounts+swap('base','На штаб'))+'</details>';
 }
 
 function repairAmount(model){
@@ -8112,31 +8293,29 @@ function repair(view,model){
 }
 
 const sectionSlow=Math.round((1-BARRICADE_SPEED)*100);
-const sectionHint=`Ежи с проволокой замедляют лёгкие, средние танки и сапёра на ${sectionSlow}%.`;
+const sectionHint=run=>`Ежи замедляют лёгкие и средние танки${run.wave>=BATTLE.sapper.firstWave?', а также сапёра':''} на ${sectionSlow}%.`;
 function barricadePanel(view,body){
   const action={type:'build',kind:'barricade',wreckId:body.id,orientation:0,distribution:'split'};
   return heading('Баррикада','barricade')+
-    note(sectionHint)+
     '<label class="field">Направление секций<select data-role="barricade-orientation"><option value="0">Запад — восток</option><option value="90">Север — юг</option></select></label>'+
-    '<label class="field">Расположение<select data-role="barricade-distribution"><option value="split">По обе стороны</option><option value="negative">Обе к западу</option><option value="positive">Обе к востоку</option></select></label>'+
-    commandButton('Построить',action,{artwork:'barricade',cost:ECONOMY.barricade,disabled:!view.quote(action).ok})+
-    '<div id="barricade-forecast" data-barricade-forecast aria-live="polite"></div>';
+    '<label class="field">Расположение<select data-role="barricade-distribution"><option value="split">По одной с каждой стороны</option><option value="negative">Обе к западу</option><option value="positive">Обе к востоку</option></select></label>'+
+    '<div id="barricade-forecast" data-barricade-forecast aria-live="polite"></div>'+
+    commandButton('Построить',action,{artwork:'barricade',cost:ECONOMY.barricade,disabled:!view.quote(action).ok});
 }
 
 function wreckMenu(view,model,body,selectedId){
   const heavy=body.type==='heavy';
   const charges=DEFENSES.mine.charges+(view.run.upgrades.includes('mine-extra')?1:0);
-  const camo=view.run.upgrades.includes('mine-camo')?' Маскировка до последнего заряда.':'';
+  const camo=view.run.upgrades.includes('mine-camo')?'. Маскировка до последнего заряда.':'';
   const actions=heavy
     ?(model.mounts.filter(m=>m.kind==='point').length>=2?note('Уже стоят две турели. Сначала уберите одну.'):
-      branch('equipment','point','Турель',heading('Орудие турели','point')+installation(view,model,selectedId,null,body)+
-        purchase(view,'Встроенный пулемёт',{type:'build',kind:'point',wreckId:body.id},'mg','Построить турель. Трофей можно установить позже.')))
-    :branch('barricade','barricade','Баррикада',barricadePanel(view,body),'−'+ECONOMY.barricade+icon('scrap'))+
-      purchase(view,'Мины',{type:'build',kind:'mine',wreckId:body.id},'mine',
-        `${quantity(charges,'заряд','заряда','зарядов')} по ${DEFENSES.mine.damage} урона. Проход останется открыт.${camo}`);
-  const expiry=body.expiresAfterWave?note(`Исчезнет после ${body.expiresAfterWave}-й волны.`):'';
+      branch('equipment','point','Выбрать орудие турели',heading('Орудие турели','point')+installation(view,model,selectedId,null,body)))
+    :branch('barricade','barricade','Настроить баррикаду',barricadePanel(view,body),'Постройка за '+ECONOMY.barricade+icon('scrap')+'<span class="sr-only"> ед. лома</span>')+
+      purchase(view,'Поставить мины',{type:'build',kind:'mine',wreckId:body.id},'mine')+
+      note(`${quantity(charges,'заряд','заряда','зарядов')} × ${DEFENSES.mine.damage} урона · Проезд открыт${camo}`);
+  const expiry=body.expiresAfterWave?note(`До конца ${body.expiresAfterWave}-й волны`):'';
   return heading(heavy?'Тяжёлый корпус':'Средний корпус',body.type)+expiry+
-    stack(actions+purchase(view,'Разобрать',{type:'scrap-wreck',wreckId:body.id},'salvage','Открыть проход',true));
+    '<div class="stack wreck-actions">'+actions+purchase(view,'Разобрать',{type:'scrap-wreck',wreckId:body.id},'salvage','',true)+'</div>';
 }
 
 const approach={west:'с запада',east:'с востока',north:'с севера',south:'с юга'};
@@ -8205,9 +8384,10 @@ function mountMenu(view,model,mount,selectedId){
   const guns=installation(view,model,selectedId,mount);
   if(guns||base&&current||weapon&&object.builtin){
     const detach=!weapon?'':base?remove(view,id,'Снять орудие'):
-      object.builtin?purchase(view,'Снять орудие',{type:'unmount',pointId:id},'undo',unmountHint(model,weapon)):'';
+      object.builtin?purchase(view,'Снять орудие',{type:'unmount',pointId:id},'undo')+
+        `<p class="${model.reserve.length>=2?'warning':'muted'}">${escape(unmountHint(model,weapon))}</p>`:'';
     const option=heading(base?'Орудие штаба':'Орудие турели',base?'hq':'point')+
-      (base?current:'')+guns+stack(detach+(base?targeting(view,object):''));
+      (guns||current)+stack(detach+(base?targeting(view,object):''));
     const label=base&&current?weaponLabel(weapon?.type||'mg'):weapon?'Сменить орудие':'Установить орудие';
     actions.push(branch('equipment',base&&current?weapon?.type||'mg':'swap',label,option));
   }
@@ -8235,51 +8415,60 @@ function renderObjectMenu(view,id,selectedWeaponId){
   if(body)return wreckMenu(view,model,body,selectedWeaponId);
   const barricade=run.world.emplacements.find(p=>p.id===id&&p.kind==='barricade');
   if(barricade)return heading('Баррикада','barricade')+health(barricade)+
-    (barricade.sections?.length?note(sectionHint):'')+note(delay('barricade'))+
+    (barricade.sections?.length?note(sectionHint(run)):'')+(run.wave===FINAL_WAVE?note(delay('barricade')):'')+
     (barricade.upgrades?.includes('barrier-slow')?note('Зыбкая земля замедляет врагов на 30% в радиусе двух клеток.'):'')+
     stack(fortify(view,barricade)+remove(view,id,'Убрать баррикаду'));
   const mine=run.world.mines.find(m=>m.id===id);
   if(mine)return heading(`Мины №${run.world.mines.indexOf(mine)+1}`,'mine')+
     facts([['Заряды',`${mine.charges} из ${mine.maxCharges??DEFENSES.mine.charges}`],['Урон за въезд',mine.damage]])+
     (mine.upgrades?.includes('mine-camo')?note(isMineHidden(mine)?'Маскировка действует. Враг увидит только последний заряд.':'Маскировка снята.'):'')+
-    note(mineLegend(mine))+note(delay('mine')+sapperHint(run))+stack(remove(view,id,'Убрать мины'));
+    mineInfo(view,mine)+stack(remove(view,id,'Убрать мины'));
   return '';
 }
 
 function barricadeDetails(result){
-  const summary=[],warning=[],routes=[];
+  const summary=[],warning=[],routes=[],effects=[];
   const point=result.state.world.emplacements.at(-1);
   const access=result.access||[];
-  summary.push(`В центре ${point.hp} HP. Цена ${price(result.cost)}.`);
+  summary.push(`Центр — ${point.hp} HP`);
   if(point.upgrades?.includes('barrier-slow'))summary.push(BLUEPRINTS['barrier-slow'].description);
   if(!point.sections?.length)summary.push('Места для секций нет.');
   const current=access.find(route=>route.kind==='current');
   const niche=access.find(route=>route.kind==='niche');
-  if(current)summary.push(`Путь отсюда к штабу ${current.points.length?'открыт':'перекрыт'}.`);
-  if(niche)summary.push(`Выезд из ниши ${niche.points.length?'открыт':'перекрыт'}.`);
-  if(result.warning)warning.push(barricadeWarning(result.warning));
+  if(current&&!current.points.length)warning.push('Путь отсюда к штабу перекрыт.');
+  if(niche&&!niche.points.length)warning.push('Выезд из ниши перекрыт.');
+  if(result.warning)warning.push(warning.length&&result.warning==='last-exit-blocked'?
+    'Можно строить и начать волну.':barricadeWarning(result.warning));
   const forecast=result.barricadeForecast||[];
   if(forecast.length){
     const decisions={blocked:'не проедет',breach:'пойдёт напролом',
       'clear-barricade':'пробьёт центр','clear-wreck':'расчистит проход'};
-    routes.push(...forecast.map(route=>{
-      const estimate=route.delay>.05?`задержится примерно на ${route.delay.toFixed(1).replace('.',',')} с`:'';
-      const effect=decisions[route.decision]||estimate||
-        (route.replanned?'обойдёт баррикаду':'замедлится на ежах');
-      return `${units[route.type]} ${approach[route.lane]} ${effect}`;
-    }));
+    for(const {lane,type,decision,replanned,delay} of forecast){
+      const seconds=delay>.05?delay.toFixed(1).replace('.',',')+' с':'';
+      const effect=decisions[decision]||(seconds?'задержится примерно на '+seconds:
+        replanned?'обойдёт баррикаду':'замедлится');
+      routes.push(`${units[type]} ${approach[lane]} ${effect}`);
+      if(lane!==forecast[0].lane)continue;
+      const side=directionLabel(lane);
+      const path=result.paths?.find(path=>path.lane===lane&&path.type===type);
+      const wire=path?.barricadeIds?.includes(point.id)&&!point.upgrades?.includes('barrier-slow');
+      const label=decisions[decision]||(wire?`−${sectionSlow}% скорости`:
+        seconds?'Задержка ≈ '+seconds:replanned?'Объедет':'Замедлится');
+      effects.push([side[0].toUpperCase()+side.slice(1)+' · '+units[type].toLowerCase(),label[0].toUpperCase()+label.slice(1),wire&&!decisions[decision]]);
+    }
   }else summary.push('Следующая атака обойдёт баррикаду.');
+  if(point.sections?.length)routes.push(sectionHint(result.state));
   routes.push('Пунктир показывает путь врагов. Бирюзовые линии показывают, где проедет ваш танк.');
   if(result.unaffordable)warning.push('Не хватает лома.');
-  return {summary,warning,routes};
+  return {summary,warning,routes,effects};
 }
 
 function barricadePreview(result){
   if(!result.ok)return note(reasonLabel(result.reason));
-  const {summary,warning,routes}=barricadeDetails(result);
+  const {summary,warning,routes,effects}=barricadeDetails(result);
   return warning.map(line=>`<p class="warning">${escape(line)}</p>`).join('')+
-    summary.map(note).join('')+
-    '<details><summary>'+icon('compass')+' Маршруты на карте</summary>'+routes.map(note).join('')+'</details>';
+    summary.map(note).join('')+(effects.length?facts(effects):'')+
+    '<details><summary>'+icon('compass')+' Маршруты и обозначения</summary>'+routes.map(note).join('')+'</details>';
 }
 
 function previewText(result,command,run){
@@ -8306,9 +8495,13 @@ function previewText(result,command,run){
     const model=workshopModel(run);
     detail.push(unmountHint(model,model.mounts.find(m=>m.id===command.pointId).weapon));
   }
-  if(command?.type==='dismantle')detail.push(removal(run,command.pointId));
+  if(command?.type==='dismantle'){
+    const {loss,storage}=removal(run,command.pointId);
+    detail.push(loss);
+    if(storage)detail.push(storage);
+  }
   if(command?.type==='repair')detail.push(`Штаб получит ${command.amount} HP.`);
-  if(command?.type==='swap'||command?.kind==='point')detail.push(moves(run,command));
+  if(command?.type==='swap'||command?.kind==='point')return moves(run,command)||'Подтвердить';
   if(result.refund)detail.push(`Получите: ${result.refund} лома.`);
   if(result.cost)detail.push(`Цена ${price(result.cost)}.`);
   detail.push(`Остаток: ${result.state.scrap}.`);
@@ -8320,7 +8513,7 @@ function barricadeWarning(reason,applied=false){
     :'Постройка перекроет мост. Можно строить и начать волну.';
   return applied?'Проход закрыт. Можно начать волну.':'Проход будет закрыт. Можно строить и начать волну.';
 }
-module.exports={healthForecast,isBaseHealth,renderObjectMenu,barricadePreview,previewText,barricadeWarning,moves,gunName,repairAmount,rescueRepair};
+module.exports={healthForecast,isBaseHealth,renderObjectMenu,barricadePreview,previewText,barricadeWarning,repairAmount,rescueRepair};
 
 },
 "ui/choices.js":function(module,exports,require){
@@ -8691,11 +8884,14 @@ const {escape,button}=require('./dom.js');
 const {icon}=require('./art.js');
 const {weaponLabel}=require('./model.js');
 const fromGate={north:'с севера',east:'с востока',west:'с запада',south:'с юга'};
+function untouchedTarget(world){
+  return world.enemies.find(e=>e.kind==='target'&&e.alive&&e.hp===e.maxHp);
+}
 function renderOnboarding(view,showLaunch=true){
   const run=view.run,tutorial=view.tutorial;
   if(run.mode==='training'){
     const [title,text]=tutorial.complete?['Три волны отбиты','Можно вернуться в свой забег. Награды и потери в него не перейдут.']:
-      tutorial.canContinue?['Первая атака отбита','На второй волне появится танк с огнемётом.']:
+      tutorial.canContinue?['Волна 2 — Огнемёт','Подбейте тяжёлый танк за разметкой ворот, чтобы остался корпус.']:
       tutorial.step===1?['Защитите штаб','Двигайтесь клавишами WASD. Наводите мышь на врагов и стреляйте левой кнопкой.']:
       run.wave===2?['Добудьте огнемёт','Дайте тяжёлому танку выехать из восточных ворот. Подбейте его за разметкой, чтобы остался корпус.']:
       ['Удержите оборону','Поставьте трофей на танк, штаб или тяжёлый корпус. Можно начать бой и без трофея.'];
@@ -8707,11 +8903,11 @@ function renderOnboarding(view,showLaunch=true){
       <span class="eyebrow">${icon('aim')} Тренировка</span><h2>${title}</h2><p>${text}</p>
       <div class="action-row">
       ${showLaunch&&tutorial.canStart?button('Начать учебную волну','start-wave',{className:'primary large',symbol:'play'}):''}
-      ${tutorial.canContinue?button('Следующий эпизод','training-next',{className:'primary large',symbol:'play'}):''}
+      ${tutorial.canContinue?button('К подготовке','training-next',{className:'primary large',symbol:'tool'}):''}
       ${button('Вернуться к забегу','training-exit',{className:tutorial.complete?'primary':'quiet',symbol:'undo'})}
       </div></section>`;
   }
-  const hit=!run.world.enemies.some(e=>e.kind==='target'&&e.alive);
+  const hit=!untouchedTarget(run.world);
   return `<strong>${hit?'Попадание!':'Защитите штаб'}</strong><small>Первая атака ${fromGate[view.attack.groups[0].lane]}</small>`;
 }
 
@@ -8752,7 +8948,7 @@ function createGuide(storage){
     const {world}=run;
     const lesson=(id,target,symbol,title,text)=>current={id,target,symbol,title,text};
     if(run.phase==='deployment'){
-      const dummy=world.enemies.find(e=>e.kind==='target'&&e.alive);
+      const dummy=untouchedTarget(world);
       if(!dummy)complete('move','aim');
       else if(run.firstMovement)complete('move');
       if(dummy&&!run.firstMovement&&seen.has('move'))return null;
@@ -8760,9 +8956,9 @@ function createGuide(storage){
         return lesson('move','player','tank','Выведите танк','WASD или стрелки');
       if(dummy&&seen.has('aim'))return null;
       if(dummy)
-        return lesson('aim',dummy.id,'aim','Сбейте мишень','Наведите мышь на мишень и нажмите левую кнопку.');
+        return lesson('aim',dummy.id,'aim','Попадите в мишень','Цельтесь мышью. Выстрел — ЛКМ или пробел.');
       if(!seen.has('defend'))
-        return lesson('defend','base','shield','Защитите штаб',`Удержите штаб 15 волн. Первая атака ${fromGate[view.attack.groups[0].lane]}.`);
+        return lesson('defend','base','shield','Удержите штаб 15 волн',`Первая атака ${fromGate[view.attack.groups[0].lane]}.`);
       return null;
     }
     if(run.wave===4&&run.upgradeChosen)complete('upgrade');
@@ -8787,12 +8983,19 @@ function guideCard(tip){
   return `
     <div class="guide-copy">
       <h3>${icon(tip.symbol)} ${escape(tip.title)}</h3><p>${hint}</p>
-      <small class="idle-tip">${['move','aim'].includes(tip.id)?'Можно сразу начать волну.':'Esc закроет подсказку.'}</small>
       <div class="guide-actions">${button('Без подсказок','skip-guide',{className:'quiet'})}
         ${button('Понятно','dismiss-guide',{className:'secondary'})}</div>
     </div>`;
 }
-module.exports={renderOnboarding,createGuide,guideCard};
+function guideSettings(enabled,restarted=false){
+  const status=restarted?'Включены заново':enabled?'Вкл.':'Выкл.';
+  return `<h3>Подсказки <span role="status" class="${enabled?'reward':''}">${status}</span></h3>
+    <div class="action-row">
+      ${button(enabled?'Показать подсказки заново':'Включить подсказки','enable-guide',{symbol:enabled?'undo':'check'})}
+      ${enabled?button('Отключить','skip-guide',{className:'quiet'}):''}
+    </div>`;
+}
+module.exports={renderOnboarding,createGuide,guideCard,guideSettings};
 
 },
 "ui/hangar.js":function(module,exports,require){
@@ -8876,36 +9079,42 @@ function renderHangar(view,selection){
     return `<label class="vehicle-card${vehicle===id?' selected':''}${open?'':' locked'}">
       ${radio('vehicle',id,vehicle,open)}
       <span class="gear-title">${badge(id)}<strong>${vehicleLabel(id)}</strong></span>
-      <span class="gear-trait">${traits[id]}</span>
+      <span class="gear-trait">${open?traits[id]:'После первого боя'}</span>
       <span class="gear-stats"><span>Прочность <b>${spec.maxHp} HP</b></span>
       <span>На дороге <b>${speed(spec.speed.road)}</b></span><span>${surface} <b>${speed(spec.speed.rough)}</b></span></span>
     </label>`;
   });
   const guns=['cannon','mg','flame','tesla'];
-  const traitsByGun={cannon:'Дальний бой',mg:'Автоогонь',flame:'Поджог',tesla:'Оглушение'};
+  const traitsByGun={cannon:'Дальний бой',mg:'Автоогонь при отпущенной кнопке',flame:'Поджог',tesla:'Оглушение'};
   const gunChoices=(name,selected)=>guns.map(type=>{
     const open=weaponAvailable(profile,type);
-    return `<label class="gun-card${selected===type?' selected':''}${open?'':' locked'}">
+    return `<label title="${traitsByGun[type]}" class="gun-card${selected===type?' selected':''}${open?'':' locked'}">
       ${radio(name,type,selected,open)}${badge(type)}<span class="gun-name"><strong>${weaponLabel(type)}</strong><small>${traitsByGun[type]}</small></span>
     </label>`;
   }).join('');
-  const twin=vehicle==='spider';
+  const twin=vehicle==='spider',secondary=selection.secondaryWeaponType||'mg';
+  const arenaName=arenas.find(arena=>arena.id===arenaId)?.name;
+  const slot=(name,selected,title)=>`<fieldset>
+    <legend${twin?'':' class="sr-only"'}>${title}</legend>
+    <div class="gun-grid">${gunChoices(name,selected)}</div>
+  </fieldset>`;
   return `<section class="hangar" aria-labelledby="hangar-title">
-    <h2 id="hangar-title">${icon('hangar')} Ангар</h2>
-    <fieldset><legend>Карта</legend><div class="arena-grid">${arenaCards.join('')}</div></fieldset>
-    <fieldset><legend>Шасси <small>Скорость в клетках за секунду</small></legend><div class="vehicle-grid">${vehicles.join('')}</div>
-      ${!profile.vehicles.includes('wheels')?`<p class="lock-hint">${icon('lock')} Колёса откроются после первого боя.</p>`:''}
-    </fieldset>
-    <fieldset><legend>${twin?'Первое орудие':'Стартовое орудие'}</legend>
-      <div class="gun-grid">${gunChoices('hangar-weapon',weapon)}</div>
-    </fieldset>
-    ${twin?`<fieldset><legend>Второе орудие <small>Можно взять два одинаковых</small></legend>
-      <div class="gun-grid">${gunChoices('hangar-secondary',selection.secondaryWeaponType||'mg')}</div>
-    </fieldset>`:''}
-    ${weapon==='mg'||twin&&(selection.secondaryWeaponType||'mg')==='mg'?
-      `<p class="lock-hint">${icon('aim')} Отпустите огонь для автонаведения. Против тяжей пригодятся бронебойные патроны.</p>`:''}
-    ${guns.some(type=>!weaponAvailable(profile,type))?`<p class="lock-hint">${icon('lock')} Попадите по врагу из трофейного орудия, чтобы взять его на старте.</p>`:''}
-    ${recordList(profile,arenas)}
+    <div class="hangar-scroll">
+      <h2 id="hangar-title">${icon('hangar')} Ангар</h2>
+      <fieldset><legend>Карта</legend><div class="arena-grid">${arenaCards.join('')}</div></fieldset>
+      <fieldset><legend>Шасси <small>Скорость в клетках за секунду</small></legend><div class="vehicle-grid">${vehicles.join('')}</div></fieldset>
+      ${recordList(profile,arenas)}
+    </div>
+    <div class="hangar-loadout">
+      <div class="loadout-title">
+        <strong>${twin?'Стартовые орудия':'Стартовое орудие'}</strong>
+        <span>${icon('flag')} ${escape(arenaName)}</span>
+        <span>${badge(vehicle)} ${escape(vehicleLabel(vehicle))}</span>
+      </div>
+      ${slot('hangar-weapon',weapon,twin?'Башня I':'Стартовое орудие')}
+      ${twin?slot('hangar-secondary',secondary,'Башня II'):''}
+      ${guns.some(type=>!weaponAvailable(profile,type))?`<p class="lock-hint">${icon('lock')} Попадите по врагу из трофейного орудия, чтобы взять его на старте.</p>`:''}
+    </div>
   </section>`;
 }
 module.exports={renderHangar,arenaMap};
@@ -8940,44 +9149,40 @@ function battleNotes(run,result){
     const loss=run.lastPointLoss?`Турель уничтожена на ${run.lastPointLoss.wave}-й волне.`:'';
     const saved=count===1?'Одна турель уцелела.':count===2?'Обе турели уцелели.':'';
     add('point',[loss,saved].filter(Boolean).join(' '));
-    const trophy=Object.keys(run.stats.weaponUsage||{}).map(id=>run.weapons[id]).find(gun=>gun?.source);
-    if(trophy&&!result.unlocks.includes(trophy.type))add(trophy.type,trophy.type==='flame'?'Трофейный огнемёт поразил цель.':trophy.type==='cannon'?'Трофейная пушка поразила цель.':'Трофейная «Тесла» поразила цель.');
-  }else{
-    add('point',result.lastPoint);
-    add('medal',result.highlight);
-  }
+  }else add('point',result.lastPoint);
   return notes.length?`<ul class="battle-notes">${notes.join('')}</ul>`:'';
 }
 
 function renderResult(view,retryVehicle){
   const result=resultModel(view),won=result.outcome==='won',training=view.run.mode==='training';
   const vehicle=retryVehicle||result.retryVehicle;
-  const title=won?'Штаб устоял':`Штаб потерян на ${result.wave}-й волне`;
-  const intro=won?'Сверхтяж уничтожен. Все 15 волн отбиты.':breachText(result.breach);
-  const retryLabel=vehicle==='wheels'&&result.retryVehicle==='wheels'?'Повторить на колёсах':'Повторить расклад';
+  const title=won?'Штаб устоял':'Штаб потерян';
+  const intro=won?'':breachText(result.breach);
   const controls=training?`<p>Ваш забег сохранён.</p>${button('Вернуться к забегу','training-exit',{className:'primary large',symbol:'undo'})}`:
     `<label class="field">Шасси для повтора<select data-role="retry-vehicle">${[...new Set([...view.profile.vehicles,'spider','hover'])].map(id=>
       `<option value="${id}"${vehicle===id?' selected':''}>${vehicleLabel(id)}</option>`).join('')}</select></label>
-      ${button(retryLabel,'retry',{className:'primary large',symbol:'undo'})}
-      <p class="muted">При повторе состав и направления атак сохранятся.</p>
-      ${button('Новый забег','new-run',{className:'secondary large',symbol:'hangar'})}`;
+      ${button(result.retryLabel,'retry',{className:'primary large',symbol:'undo',title:'При повторе состав и направления атак сохранятся'})}
+      ${button('В ангар','new-run',{className:'secondary large',symbol:'hangar'})}`;
   const unlocks=result.unlocks.map(id=>`<span>${badge(id)} ${id==='wheels'?vehicleLabel(id):weaponLabel(id)}</span>`);
+  const achievements={'victory-wheels':'Победа на колёсах','gun-tank-and-point':'Попадания одним орудием с танка и турели'};
+  const awards=(result.mastery||[]).map(id=>achievements[id]).filter(Boolean);
+  if(result.recordImproved)awards.push('Личный рекорд');
   const breach=!won&&Number.isFinite(result.breach?.x)&&Number.isFinite(result.breach?.y);
   return `<section class="result" aria-labelledby="result-title">
     <span class="eyebrow">${icon(won?'medal':'flag')} ${escape(view.arena.name)}</span>
-    <h2 id="result-title">${title}</h2>
+    <h2 id="result-title">${title} <span class="result-wave">${icon('flag')}<span class="sr-only">Волна </span>${result.wave}/${training?3:15}</span></h2>
     ${intro?`<p class="result-intro">${escape(intro)}</p>`:''}
+    ${breach?button('Показать место прорыва','breach',{className:'quiet',symbol:'pin'}):''}
     <div class="result-stats">
-      <div>${icon('flag')}<strong>${result.wave}/${training?3:15}</strong><span>Волна</span></div>
       <div>${icon('clock')}<strong>${result.time}</strong><span>В бою</span></div>
       <div>${icon('aim')}<strong>${result.kills}</strong><span>Подбито</span></div>
     </div>
     ${unlocks.length?`<div class="unlock"><h3>Теперь в ангаре</h3>${unlocks.join('')}</div>`:''}
-    ${controls}
-    ${breach?button('Показать место прорыва','breach',{className:'large',symbol:'pin'}):''}
+    ${awards.map(text=>`<p class="reward">${icon('medal')} ${text}</p>`).join('')}
     ${battleNotes(view.run,result)}
-    <div class="action-row">${button('Выгрузить журнал','export-journal',{className:'quiet',symbol:'book'})}
-      ${button('Скачать игру','download',{className:'quiet',symbol:'download'})}</div>
+    ${controls}
+    <div class="action-row">${button('Скачать игру','download',{className:'quiet',symbol:'download'})}
+      ${button('Экспорт журнала','export-journal',{className:'quiet journal',symbol:'file'})}</div>
   </section>`;
 }
 module.exports={renderResult};
@@ -9045,8 +9250,8 @@ function battleStatus(run){
  if(run.mode!=='run')return '';
  const start=level===1?0:nextLevel-110;
  const progress=Math.min(100,100*(xp-start)/(nextLevel-start));
- const bonus=world.duration?'1 опыт за танк':'Лом '+run.scrap;
- return `<span>Ур. ${level}</span>${xp-start}/${nextLevel-start} ОП<i style="--progress:${progress}%"></i><b>${bonus}</b>`;
+ const scrap=run.phase==='battle'?`<b>Лом ${run.scrap}</b>`:'';
+ return `<span>Ур. ${level}</span>Опыт ${xp-start}/${nextLevel-start}<i style="--progress:${progress}%"></i>${scrap}`;
 }
 
 function levelPanel(run){
@@ -9057,19 +9262,21 @@ function levelPanel(run){
   const structure=card.id.split('-')[0];
   const art=blueprint?{base:'hq',point:'point',mine:'mine',barrier:'barricade'}[structure]:gun?.type||run.vehicle;
   const slot=!player.secondaryWeaponId?'':card.weaponId===player.weaponId?' · I':' · II';
-  const label=blueprint?'Чертёж · '+({base:'Штаб',point:'Турель',mine:'Мины',barrier:'Баррикада'}[structure]):gun?weaponLabel(gun.type)+slot:vehicleLabel(run.vehicle);
-  const cost=card.cost,poor=run.scrap<cost;
+  const shieldPlan=card.id==='base-shield';
+  const label=shieldPlan?'Мастерская':blueprint?'Чертёж · '+({base:'Штаб',point:'Турель',mine:'Мины',barrier:'Баррикада'}[structure]):gun?weaponLabel(gun.type)+slot:vehicleLabel(run.vehicle);
   const detail=card.installation
-    ?'Установка '+(structure==='base'?'в штабе':'на одну турель')+' за '+card.installation+' ед. лома'
-    :blueprint?'Для новых построек без доплаты':poor?'Не хватает '+(cost-run.scrap)+' ед. лома':'Действует сразу · Останется '+(run.scrap-cost)+' ед. лома';
-  return `<button type="button" data-level-card="${i}" data-kind="${card.kind}" ${poor?'disabled':''}>
+    ?'Установка '+(structure==='base'?'в штабе':'на одну турель')+' <span class="mount-cost">'+card.installation+' '+icon('scrap')+'<span class="sr-only"> ед. лома</span></span>'
+    :blueprint?(structure==='mine'?'Только для новых полей':'Только для новых баррикад')
+    :'';
+  return `<button type="button" data-level-card="${i}" data-kind="${card.kind}">
     <span class="level-kind">${blueprint?icon(art):badge(art)}${escape(label)}</span>
-    <strong>${escape(card.title)}</strong><span class="level-effect">${escape(card.description)}</span>
-    <small>${detail}</small><b>${blueprint?'Изучить бесплатно':'Установить за '+cost+' '+icon('scrap')}</b></button>`;
+    <strong>${shieldPlan?'Чертёж щита штаба':escape(card.title)}</strong><span class="level-effect">${escape(card.description).replace(/(\d) (с|HP)(?=[., ]|$)/g,'$1 $2')}</span>
+    <span class="level-action">${detail?`<small>${detail}</small>`:''}
+      <b>${blueprint?'Изучить бесплатно':gun?'Улучшить орудие':'Улучшить танк'}</b>
+    </span></button>`;
  });
- return `<div class="level-heading"><h2 tabindex="-1">${icon('up')} Уровень ${run.level}</h2>
-  <span>${icon('scrap')} Лом &nbsp;${run.scrap}</span></div>
-  <p>Выберите одно улучшение. ${run.phase==='battle'?'Бой на паузе.':'Волна отбита.'}</p>
+ return `<h2 class="level-heading" tabindex="-1">${icon('up')} Уровень ${run.level}</h2>
+  <p>Выберите одно улучшение. ${run.phase==='battle'?'Бой продолжится сразу.':'Волна отбита.'}</p>
   <div class="level-cards">${cards.join('')}</div>`;
 }
 
@@ -9103,7 +9310,7 @@ const {BATTLE}=require('../content/vehicles.js');
 const {ECONOMY,ARMOR,BLUEPRINTS}=require('../content/economy.js');
 const {renderChoices,attackSummary}=require('./choices.js');
 const {rescueRepair}=require('./workshop.js');
-const {renderOnboarding}=require('./onboarding.js');
+const {renderOnboarding,guideSettings}=require('./onboarding.js');
 function controlHints({run,screen},help=false){
   if(help||screen)return '<span><kbd>Esc</kbd> Назад</span>';
   if(run.phase==='result')return '<span>Забег завершён</span>';
@@ -9127,7 +9334,6 @@ function shell(){
         <div class="respawn" hidden></div>
       </div>
       <div class="experience" data-hud="experience" hidden></div>
-      <div data-hud="planning" class="planning" hidden></div>
       <div class="stat scrap">${icon('scrap')}<span>Лом</span><strong data-hud="scrap"></strong></div>
       <button class="square menu-key" type="button" data-action="pause-toggle" aria-label="Меню и пауза" title="Меню (Esc)">${icon('pause')}</button>
       <footer data-role="dock" aria-label="Управление волной"></footer>
@@ -9143,14 +9349,19 @@ function shell(){
 function finalPreparation(view){
   const {run}=view,{base}=run.world,{structureDamage,tankDamage}=BATTLE.boss;
   const lethal=base.hp<=structureDamage,amount=rescueRepair(run,workshopModel(run));
+  const installed=base.upgrades?.includes('base-shield');
   const options=[];
   function suggest(command,symbol,title){
     const result=view.quote(command);
     const shield=command.upgradeId==='base-shield';
     if(!result.ok||(!shield&&result.state.world.base.hp<=structureDamage))return;
-    const after=shield?'Поглотит первый удар':'Итого '+Math.ceil(result.state.world.base.hp)+' HP';
-    options.push(`<button type="button" class="quiet" data-action="defend" data-defense="${escape(JSON.stringify(command))}">
-      ${icon(symbol)}<span>${title}<small>${after} · Останется ${result.state.scrap} лома</small></span>${scrapMark(-result.cost)}</button>`);
+    const after=shield?'Блокирует первый удар':'После тарана '+Math.ceil(result.state.world.base.hp-structureDamage)+' HP';
+    const link={repair:'К ремонту',fortify:'К броне',install:'К чертежам'}[command.type];
+    options.push(`<section class="defense-option">
+      ${icon(symbol)}<span>${title}</span>${scrapMark(-result.cost)}
+      <small>${after}</small>
+      <button type="button" class="quiet" data-action="defend" data-defense="${escape(JSON.stringify(command))}"
+        aria-label="${link} — ${title}">${link} ›</button></section>`);
   }
   if(lethal&&amount)suggest({type:'repair',amount},'tool',`Ремонт +${amount} HP`);
   if(lethal&&!base.fortified)suggest({type:'fortify',pointId:'base'},'armor',`Броня +${ARMOR.base.hp} HP`);
@@ -9160,11 +9371,13 @@ function finalPreparation(view){
   const insufficient=!base.fortified&&run.scrap>=ARMOR.base.cost&&base.hp+ARMOR.base.hp<=structureDamage;
   const mine=run.world.mines.some(m=>m.charges>0);
   const canMine=!mine&&run.world.wrecks.some(w=>w.type==='medium'&&view.quote({type:'build',kind:'mine',wreckId:w.id}).ok);
-  const outcome=lethal?'Штаб падёт. Не хватает '+(Math.floor(structureDamage-base.hp)+1)+' HP.':
-    'После удара останется '+Math.ceil(base.hp-structureDamage)+' HP.';
+  const missing=Math.floor(structureDamage-base.hp)+1;
+  const outcome=lethal
+    ?(installed?'Если щит разряжен, не хватит ':'Штаб не выдержит прямого тарана. Не хватает ')+missing+' HP.'
+    :(installed?'При разряженном щите после тарана':'После тарана')+' останется '+Math.ceil(base.hp-structureDamage)+' HP.';
   return `<div class="final-prep${lethal?' danger':''}">
     <div>${icon('hq')} Штаб <b>${Math.ceil(base.hp)} HP</b></div>
-    ${base.upgrades?.includes('base-shield')?'<small>Готовый щит поглотит первый выстрел или таран. Расчёт ниже дан без щита.</small>':''}
+    ${installed?`<div class="shield-state">${icon('shield')} Щит установлен</div><small>Готовый щит блокирует первый удар. Его может снять выстрел.</small>`:''}
     <strong>${outcome}</strong>
     ${options.join('')}
     ${insufficient?`<small>Броня +${ARMOR.base.hp} HP (таран останется смертельным)</small>`:''}
@@ -9178,9 +9391,8 @@ function receiptLine(r){
   const line=(symbol,title,value,kind='')=>`<div class="receipt-line ${kind}">${icon(symbol)}<span>${title}</span><b>${value}</b></div>`;
   const facts=[line('scrap','Получено лома','+'+r.scrap,'gain')];
   if(r.damage)facts.push(line('hq','Штаб','−'+Math.ceil(r.damage)+' HP','loss'));
-  if(r.spent)facts.push(line('scrap','Улучшения','−'+r.spent,'loss'));
   if(r.autoRepair)facts.push(line('tool','Ремонтная бригада','+'+r.autoRepair+' HP','gain'));
-  if(r.repair)facts.push(line('tool','Ремонт штаба',r.repair+' HP за лом'));
+  if(r.repair)facts.push(line('tool','Запас ремонта вырос на',r.repair+' HP'));
   if(r.healed>0)facts.push(line('tank',r.revived?'Танк вернулся':'Танк','+'+Math.ceil(r.healed)+' HP бесплатно','gain'));
   if(r.turrets)facts.push(line('point','Турели','−'+r.turrets,'loss'));
   if(r.barricades)facts.push(line('barricade','Баррикады','−'+r.barricades,'loss'));
@@ -9188,8 +9400,8 @@ function receiptLine(r){
   if(r.barricadeSlow)facts.push(`<p>${icon('barricade')} ${barricadeReport(r.barricadeSlow)}</p>`);
   for(const g of r.guns)facts.push(line(g.type,g.returned?'Вернулось с турели':'Трофей на складе',weaponLabel(g.type)));
   if(r.free)facts.push(`<p>${icon('check')} Бонус за волну — первое орудие на штаб или турель бесплатно.</p>`);
-  const extra=[line('scrap','За волну','+'+r.payout)];
-  if(r.scrap>r.payout)extra.push(line('scrap','За лёгкие танки','+'+(r.scrap-r.payout)));
+  const extra=[];
+  if(r.scrap>r.payout)extra.push(line('scrap','За волну','+'+r.payout),line('scrap','За лёгкие танки','+'+(r.scrap-r.payout)));
   extra.push(line('aim','Подбито врагов',r.kills),line('tank','Потери танка',r.deaths),line('medium','Корпусов на поле',r.wrecks));
   if(r.atGate)extra.push(line('flag','Без корпуса у ворот',r.atGate));
   return `<section class="receipt"><h2>${icon('check')} Волна ${r.wave} отбита</h2>${facts.join('')}
@@ -9228,18 +9440,19 @@ function waveKey(view,step){
   const states={
     upgrade:['show-choice','up','Выбрать бонус',noTarget?'Отмените разбор орудия, чтобы применить бонус.':'Бонус действует до конца забега.'],
     weapon:['equip-tank','tank','Вооружить танк','Поставьте орудие на танк. Без него нельзя начать бой.'],
-    overflow:['open-storage','reserve','Склад '+count+'/2','Поставьте орудие на пустое место или разберите его. Обмен не освободит место.'],
+    overflow:['open-storage','reserve','Освободить место · '+count+'/2',''],
     ready:['start-wave','play',run.wave===15?'Начать финал':'Начать волну','']
   };
   const [action,symbol,label,hint]=states[step]||states.ready;
   const a=view.attack;
-  const note=a?.duration?`Удержите штаб ${formatTime(a.duration)}. ${gateLabel(a.queue[0].lane)}`:
+  const xp=run.mode==='run'?' · +1 очко опыта за танк':'';
+  const note=a?.duration?`Удержите штаб ${formatTime(a.duration)}. ${gateLabel(a.queue[0].lane)}${xp}`:
     a?.miniHp?`У мини-босса ${a.miniHp} HP`:
     run.wave===14?'Сверхтяж на 15-й волне. '+gateLabel(view.futureAttack?.queue.find(q=>q.type==='boss')?.lane):'';
-  const receipt=view.receipt?`<button type="button" class="wave-number" data-action="receipt" aria-label="Волна ${number}. Итоги волны ${view.receipt.wave}" title="Итоги волны ${view.receipt.wave}">${icon('book')}${number}</button>`:'';
+  const receipt=view.receipt?`<button type="button" class="wave-number" data-action="receipt" aria-label="Итоги ${view.receipt.wave}-й волны">${icon('book')}Итоги ${view.receipt.wave}-й</button>`:'';
   return `<div class="wave-key">
     ${note?`<span class="wave-goal">${escape(note)}</span>`:''}
-    <div>${receipt}<button class="primary launch${noTarget?' armed':''}" data-action="${action}" type="button">${icon(symbol)}${label}${receipt?'':'<span class="counter">'+number+'</span>'}
+    <div>${receipt}<button class="primary launch${noTarget?' armed':''}" data-action="${action}" type="button">${icon(symbol)}${label}${action==='start-wave'?' <span class="counter">'+number+'</span>':''}
     ${hint?`<span class="tip">${hint}</span>`:''}</button></div></div>`;
 }
 function dockContent(view,step,selectedWeapon,help,panel=''){
@@ -9251,7 +9464,7 @@ function dockContent(view,step,selectedWeapon,help,panel=''){
     return renderOnboarding(view);
   if(panel)return `<div class="decisions ${panel}">${renderChoices(view,panel)}</div>`;
   const final=run.wave===15?`<div class="risk ${run.world.base.hp<=BATTLE.boss.structureDamage?'lethal':''}">
-    <button type="button" class="risk-key" data-action="risk" aria-expanded="false" aria-controls="defense" title="Как защитить штаб от тарана">${icon('shield')}${run.world.base.upgrades?.includes('base-shield')?'Без щита · ':''}Таран −${BATTLE.boss.structureDamage} HP</button>
+    <button type="button" class="risk-key" data-action="risk" aria-expanded="false" aria-controls="defense" title="Как защитить штаб от тарана">${icon('shield')}Таран −${BATTLE.boss.structureDamage} HP</button>
     <div id="defense" hidden>${finalPreparation(view)}</div></div>`:'';
   const lesson=run.mode==='training'?renderOnboarding(view,false):'';
   return lesson+final+undoControl(view)+waveKey(view,step);
@@ -9266,23 +9479,24 @@ function pausePanel(view){
     ${training?button('Вернуться к забегу','training-exit',{className:'large',symbol:'undo'}):button('Ангар','hangar',{className:'large',symbol:'hangar'})}
     <div class="menu-grid">
     ${button('Как играть','help',{symbol:'book'})}
-    ${button('Звук','sound',{symbol:'mute'})}
-    ${button('Скачать игру','download',{symbol:'download'})}
-    ${button('Выгрузить журнал','export-journal',{symbol:'book'})}</div>
+    ${button('Звук','sound',{symbol:'mute'})}</div>
+    <div class="action-row">
+    ${button('Скачать игру','download',{className:'quiet',symbol:'download'})}
+    ${button('Экспорт журнала','export-journal',{className:'quiet journal',symbol:'file'})}</div>
     ${view.run.mode==='run'&&view.profileStatus?.persistent===false?`<p>${escape(view.profileStatus.message)}</p>`:''}</section>`;
 }
 function helpPanel(view,guided){
   const topic=(symbol,title,...paragraphs)=>`<details><summary>${icon(symbol)} ${title}</summary>${paragraphs.map(text=>`<p>${text}</p>`).join('')}</details>`;
   return `<section class="help">
-    <h2>${icon('book')} Как играть</h2>
+    <h2 tabindex="-1" autofocus>${icon('book')} Как играть</h2>
     <p>${view.run.mode==='training'?'Удержите штаб три волны. Результаты тренировки не повлияют на забег.':'Отбейте 15 волн и уничтожьте Сверхтяжа. Потеря штаба завершает забег.'} Подбитый танк вернётся через 4 секунды.</p>
     ${view.run.phase==='prep'?attackSummary(view.attack):''}
-    <dl class="keys">
+    <details open><summary>${icon('mouse')} Управление</summary><dl class="keys">
       <dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> или стрелки</dt><dd>Движение</dd>
       <dt>${icon('mouse')} Мышь</dt><dd>Прицел</dd>
       <dt><kbd>ЛКМ</kbd> или <kbd>Пробел</kbd></dt><dd>Огонь</dd>
       <dt><kbd>Esc</kbd> или <kbd>P</kbd></dt><dd>Пауза</dd>
-    </dl>
+    </dl></details>
     ${topic('compass','Подготовка к бою',
       'Нажмите на ворота или свой танк. Выберите врага в очереди и попробуйте выстрелить. Мишень появится в пределах дальности пушки.',
       'Нажмите на танк, штаб, корпус или постройку. Для управления с клавиатуры используйте <kbd>Tab</kbd> и <kbd>Enter</kbd>. Клавиша <kbd>Esc</kbd> вернёт на шаг назад.',
@@ -9295,8 +9509,8 @@ function helpPanel(view,guided){
       'Поставьте орудие на танк, штаб или тяжёлый корпус. Первое орудие на штабе или турели устанавливается бесплатно. При выборе орудия белый пунктир показывает дальность огня. Зелёным отмечена зона автоогня штаба и турелей.')}
     ${topic('up','Опыт и улучшения',
       'До финала уничтоженный танк даёт 5 опыта, мини-босс — 40. В обороне на время каждый танк даёт 1 опыт. Засчитываются и победы турелей, штаба и мин. Сапёр опыта не даёт.',
-      'При повышении уровня бой остановится. Улучшение машины или орудия сразу тратит лом. При переносе пушки её улучшения сохраняются.',
-      'Чертёж бесплатный. В подготовке выберите штаб или турель и оплатите установку. Новые баррикады и мины получают улучшения без доплаты.',
+      'За каждый уровень выберите одно бесплатное улучшение. Танк или орудие усилятся сразу. При переносе орудия его улучшения сохраняются.',
+      'Для установки по чертежу выберите штаб или турель между волнами и заплатите ломом. Новые баррикады и мины получают улучшения без доплаты.',
       'Попадите по врагу из трофейного орудия, чтобы открыть его в ангаре.')}
     ${topic('mine','Мины и баррикады',
       'Из среднего корпуса получатся мины или баррикада. Поверните секции ежей и проверьте проходы до покупки. За лом можно усилить броню штаба, турели и баррикады.',
@@ -9317,10 +9531,12 @@ function helpPanel(view,guided){
       `Красная полоса показывает направление тарана. После разгона на ${String(BATTLE.boss.runUp).replace('.',',')} клетки удар снимет у штаба ${BATTLE.boss.structureDamage} HP. Каждое минное поле останавливает Сверхтяжа один раз. Дальше мины только наносят урон.`,
       `Чтобы перехватить удар, встаньте на пути Сверхтяжа. У танка должно быть больше ${BATTLE.boss.tankDamage} HP. Столько он потеряет при ударе с разгона. Подбитый танк не остановит Сверхтяжа.`,
       'До тарана есть 1,55 с. Когда у Сверхтяжа останется 1200 HP, время сократится до 1,4 с, а при 600 HP — до 1,25 с.')}
-    ${view.run.mode==='run'?`<div class="action-row">${button(guided?'Повторить обучение':'Включить обучение','enable-guide',{symbol:'book'})}
-      ${guided?button('Пропустить обучение','skip-guide',{className:'quiet'}):''}
-      ${view.run.phase!=='battle'?button('Тренировка без сохранения','training',{symbol:'aim'}):''}</div>`:''}
-  </section>${button('Назад','help',{className:'primary large'})}`;
+    ${view.run.mode==='run'?`<section class="guide-settings">${guideSettings(guided)}</section>
+      ${view.run.phase!=='battle'?`<section class="practice">
+        ${button('Тренировка на 3 волны','training',{symbol:'aim'})}
+        <p>После тренировки вернётесь к забегу.</p>
+      </section>`:''}`:''}
+  </section>${button('Назад к паузе','help',{className:'primary large'})}`;
 }
 module.exports={undoLabel,shell,dockContent,receiptLine,pausePanel,helpPanel,controlHints};
 
@@ -9445,29 +9661,16 @@ const {objectsFor,targetMarkup,anchorAt,nearbyMines,panelBounds,dockBounds,hqBou
 const {scrapMark,escape}=require('./dom.js');
 const {renderObjectMenu,barricadePreview,previewText,healthForecast,isBaseHealth}=require('./workshop.js');
 const {guideCard}=require('./onboarding.js');
-const {icon,badge}=require('./art.js');
-const {UPGRADE_EFFECTS}=require('../content/weapons.js');
+const {icon}=require('./art.js');
 const {drawBoard}=require('./board.js');
 const {trialFrame}=require('./trial.js');
 const {weaponStats}=require('../domain/battle/weapons.js');
-
-function weaponForecast({type,upgrades}){
-  const gun=weaponStats({world:{time:0},weapons:{preview:{type,upgrades,lastAttackAt:0}}},{weaponId:'preview'});
-  const fmt=n=>String(+n.toFixed(2)).replace('.',',');
-  const effect=upgrades.includes('opening-shot')?
-    fmt(gun.damage*UPGRADE_EFFECTS.openingShot)+' урона после паузы в '+fmt(UPGRADE_EFFECTS.openingRest)+' с':
-    {flame:'Бьёт по площади перед собой',cannon:'Бьёт по одной цели',mg:'Автоогонь по ближайшей цели',tesla:'Третье попадание оглушает на 2 с'}[type];
-  return `<div class="weapon-preview">${badge(type)}<b>${gun.label}</b>
-    <span>${fmt(gun.damage*(gun.pellets||1))} урона каждые ${fmt(gun.cooldown)} с</span><small>${effect}</small></div>`;
-}
 
 function createField(root,onPreview){
   const get=selector=>root.querySelector(selector);
   const frame=get('.board-frame'),canvas=get('canvas'),targets=get('[data-role="targets"]');
   const popup=get('[data-role="popup"]'),guide=get('[data-role="guide"]'),veil=get('.veil');
   const box=get('.popup-content'),area=get('.arena');
-  const hint=root.ownerDocument.createElement('div');
-  hint.className='field-preview';hint.hidden=true;hint.setAttribute('role','status');popup.append(hint);
   let view,items=[],signature='',id='',preview=null,command=null;
   let armed=null,tipId='',hovered='',trigger=null,dimensions='',page='',weapon='',placing=false;
   const stack=[];
@@ -9500,25 +9703,13 @@ function createField(root,onPreview){
       positionTrial();
       revealTarget(box.querySelector('[data-trial-index][aria-pressed=true]'));
     }
-    locateHint();
-  }
-  function locateHint(){
-    if(hint.hidden)return;
-    const a=point(items.find(o=>o.id===id));
-    const gap=a.r+12,w=hint.offsetWidth,h=hint.offsetHeight;
-    const below=box.offsetTop<a.y&&box.offsetTop+box.offsetHeight<=a.y;
-    const side=a.x<box.offsetLeft||a.x>box.offsetLeft+box.offsetWidth;
-    const left=side&&a.x>box.offsetLeft?box.offsetLeft+box.offsetWidth+8:8;
-    const right=side&&a.x<box.offsetLeft?box.offsetLeft-8:area.clientWidth-8;
-    const freeTop=side&&hint.querySelector('.weapon-preview');
-    const top=freeTop?box.offsetTop:(below||a.y<gap+h+10?a.y+gap:a.y-gap-h);
-    position(hint,{x:Math.max(left,Math.min(right-w,a.x-w/2)),y:Math.min(area.clientHeight-h-8,top)});
   }
   function clearPreview(force=false){
     if(!force&&(armed||page==='barricade'))return;
     armed?.classList.remove('confirm-touch');armed=null;
     if(isBaseHealth(command)&&!force)updateMeter();
-    preview=null;command=null;displayed=null;hint.hidden=true;
+    displayed?.classList.remove('range-preview');
+    preview=null;command=null;displayed=null;
     trigger?.classList.remove('mine-preview');
     box.querySelector('.after')?.remove();
     if(!force&&pinned)previewAction(pinned);
@@ -9755,6 +9946,7 @@ function createField(root,onPreview){
     if(el===displayed)return;
     const key=el.dataset.command||el.dataset.previewCommand;
     if(!key)return;
+    displayed?.classList.remove('range-preview');
     displayed=el;
     command=JSON.parse(key);
     const health=isBaseHealth(command);
@@ -9766,14 +9958,10 @@ function createField(root,onPreview){
     }
     preview=previews.get(key);
     trigger?.classList.toggle('mine-preview',preview.ok&&command.kind==='mine');
-    hint.hidden=true;
     box.querySelector('.after')?.remove();
     if(!preview.ok)return;
+    if(el.dataset.pickWeapon)el.classList.add('range-preview');
     if(health)updateMeter(preview.state);
-    if(command.type==='swap'||command.kind==='point'&&command.weaponId){
-      hint.innerHTML=weaponForecast(preview.state.weapons[command.weaponId]);
-      hint.hidden=false;locateHint();
-    }
     if(armed){
       const slot=el.querySelector('.operation-title');
       slot?.insertAdjacentHTML('beforeend',`<span class="after" role="status" aria-label="${escape(previewText(preview,command,view.run))}">Подтвердить</span>`);
@@ -9896,7 +10084,7 @@ function createField(root,onPreview){
     setHover(value){hovered=value;},
     get id(){return id;},get placing(){return placing;},get trigger(){return trigger;},get tipId(){return tipId;}};
 }
-module.exports={createField,weaponForecast};
+module.exports={createField};
 
 },
 "ui/index.js":function(module,exports,require){
@@ -9908,7 +10096,7 @@ const {ARENAS}=require('../content/arenas.js');
 const {button,escape,scrapMark}=require('./dom.js');
 const {icon}=require('./art.js');
 const {createAudio}=require('./audio.js');
-const {createGuide}=require('./onboarding.js');
+const {createGuide,guideSettings}=require('./onboarding.js');
 const {createField}=require('./field.js');
 const {undoLabel,shell,dockContent,receiptLine,pausePanel,helpPanel}=require('./layout.js');
 const {weaponLabel,preferredWeapon,preparationNavigation,preparationStep,resultModel,reasonLabel,fieldInputActive}=require('./model.js');
@@ -9928,12 +10116,12 @@ function createUI({root,onAction,onPreview,storage}){
   let showingBreach=false,showReceipt=false,soundOn=false,confirmUndo=false;
   const hud={};for(const element of root.querySelectorAll('[data-hud]'))hud[element.dataset.hud]=element;
   let view,phaseKey='',dockKey='',sheetKey='',selectedWeapon='',sheetKind='';
-  let hangarSelection={},retryVehicle=null,help=false,resumeAfterHelp=false;
+  let hangarSelection={},retryVehicle=null,help=false;
   let levelReadyAt=0,levelPress=null;
   let expires=0,lastNotice='',destroyed=false,lastChange=null;
   const navigation=preparationNavigation();
   const input=createInput({canvas,arena:()=>view?.arena||ARENAS.fork,
-    active:()=>!!view&&!sheetKind&&!navigation.panel(view)&&!field.id&&fieldInputActive(view),onPause:togglePause,onStart(){
+    active:()=>!!view&&!sheetKind&&!navigation.panel(view)&&!field.id&&fieldInputActive(view)&&!riskOpen(),onPause:togglePause,onStart(){
       if(!view.launch.ok)return false;
       act('start-wave');return true;
     }});
@@ -9954,7 +10142,7 @@ function createUI({root,onAction,onPreview,storage}){
     if(!view||view.run.levelOffers)return;
     if(showingBreach){showingBreach=false;render(view);return;}
     if(showReceipt){receipt(false);return;}
-    if(key==='Escape'&&get('.risk-key[aria-expanded=true]')){toggleRisk(false);return;}
+    if(key==='Escape'&&riskOpen()){toggleRisk(false);return;}
     if(key==='Escape'&&confirmUndo){undoHint(false);return;}
     const details=dock.querySelector('details[open]');
     if(details&&key==='Escape'&&!field.id){
@@ -9972,12 +10160,8 @@ function createUI({root,onAction,onPreview,storage}){
     if(view.run.phase!=='result')act(view.run.paused?'resume':'pause');
   }
   function toggleHelp(){
-    if(!help){
-      resumeAfterHelp=!view.screen&&!view.run.paused&&view.run.phase!=='result';
-      help=true;if(resumeAfterHelp)act('pause');else render(view);
-    }else{
-      help=false;if(resumeAfterHelp)act('resume');else render(view);
-    }
+    help=!help;
+    if(help&&!view.run.paused)act('pause');else render(view);
   }
   function act(type,payload={}){
     input.clear();
@@ -10003,7 +10187,8 @@ function createUI({root,onAction,onPreview,storage}){
       announce(`Отменено — ${undoLabel(previous)}.${bonus}`,state.scrap-scrap);
     }
     if(type==='workshop'){
-      const changes={install:'Улучшение установлено',unmount:'Штатный пулемёт возвращён',repair:'Штаб отремонтирован',swap:'Орудие установлено',build:'Оборона построена',dismantle:'Демонтировано',
+      const changes={install:'Улучшение установлено',unmount:'Штатный пулемёт возвращён',repair:'Штаб отремонтирован',swap:'Орудие установлено',
+        build:({mine:'Мины',barricade:'Баррикада',point:'Турель'})[command.kind]||'Оборона построена',dismantle:'Демонтировано',
         fortify:'Броня усилена','skip-carriers':payload.command.enabled?'Орудие пропускает носителей':'Орудие снова стреляет по всем'};
       const mount=command.type==='swap'?command.target.kind:command.kind;
       const where={tank:'на танке',secondary:'на второй башне',base:'в штабе',point:'на турели'}[mount];
@@ -10020,7 +10205,7 @@ function createUI({root,onAction,onPreview,storage}){
       if(event.target.closest('.popup,dialog,.risk,.guide'))return;
       if(field.id){field.close();focusBoard();}
       if(confirmUndo)undoHint(false);
-      if(get('.risk-key[aria-expanded=true]'))toggleRisk(false);
+      if(riskOpen())toggleRisk(false);
       return;
     }
     if(target.disabled)return;
@@ -10031,7 +10216,7 @@ function createUI({root,onAction,onPreview,storage}){
     if(lastChange&&event.detail&&event.timeStamp-lastChange.time<420&&
       Math.hypot(event.clientX-lastChange.x,event.clientY-lastChange.y)<16)return;
     if(data.levelCard!=null){
-      // A shot in progress must never buy a permanent upgrade under the cursor.
+      // A shot in progress must never select a card under the cursor.
       if(event.detail&&target!==levelPress)return;
       levelPress=null;
       const card=view.run.levelOffers?.[Number(data.levelCard)];
@@ -10054,7 +10239,7 @@ function createUI({root,onAction,onPreview,storage}){
     if(data.reserve){field.enter('reserve',data.reserve,undefined,event.detail===0);return;}
     if(data.action==='place-weapon'){field.enter('place',undefined,undefined,event.detail===0);return;}
     if(data.action==='risk'){toggleRisk(target.getAttribute('aria-expanded')!=='true');return;}
-    if(get('.risk-key[aria-expanded=true]'))toggleRisk(false);
+    if(riskOpen())toggleRisk(false);
     if(data.command||data.action==='undo-health'||data.upgrade||data.upgradeTarget||['undo','apply-upgrade','start-wave'].includes(data.action))
       lastChange={time:event.timeStamp,x:event.clientX,y:event.clientY};
     if(data.action==='undo-health'||data.command&&target.closest('[data-health-actions]')){
@@ -10094,9 +10279,14 @@ function createUI({root,onAction,onPreview,storage}){
       case 'skip-guide':
       case 'enable-guide':
         if(data.action==='skip-guide')guide.skip();else guide.restart();
-        if(help)toggleHelp();else render(view);
-        if(view.run.paused)act('resume');
-        if(!sheetKind&&!upgrades.active)focusBoard();
+        if(help){
+          const settings=sheet.querySelector('.guide-settings');
+          settings.innerHTML=guideSettings(guide.enabled,data.action==='enable-guide');
+          settings.querySelector('button').focus();
+        }else{
+          render(view);
+          if(!sheetKind&&!upgrades.active)focusBoard();
+        }
         break;
       case 'dismiss-guide':guide.dismiss();render(view);focusBoard();break;
       case 'help': toggleHelp();break;
@@ -10112,8 +10302,11 @@ function createUI({root,onAction,onPreview,storage}){
       default:if(data.action)act(data.action);
     }
   }
+  function riskOpen(){
+    return view.run.phase==='prep'&&view.run.wave===15&&dock.querySelector('.risk-key[aria-expanded=true]');
+  }
   function toggleRisk(open){
-    field.close();
+    input.clear();field.close();
     const key=get('.risk-key');
     key.setAttribute('aria-expanded',String(open));key.nextElementSibling.hidden=!open;
     if(!open)key.focus({preventScroll:true});
@@ -10177,6 +10370,7 @@ function createUI({root,onAction,onPreview,storage}){
 
   function updateSheet(kind){
     const facilitator=view.run.mode==='diagnostic';
+    const previous=sheetKind;
     sheetKind=kind;
     const key=kind+phaseKey+(kind==='hangar'?JSON.stringify(hangarSelection):kind==='result'?retryVehicle:'');
     if(key===sheetKey)return;
@@ -10188,12 +10382,12 @@ function createUI({root,onAction,onPreview,storage}){
     }
     input.clear();
     const active=doc.activeElement,role=active.dataset?.role,name=active.name;
-    const scroll=(sheet.querySelector('.hangar')||sheet).scrollTop;
+    const scroll=(sheet.querySelector('.hangar-scroll')||sheet).scrollTop;
     let content='';
     switch(kind){
       case 'level':content=levelPanel(view.run);break;
       case 'help':content=helpPanel(view,guide.enabled);break;
-      case 'hangar':content=renderHangar(view,hangarSelection)+button(['battle','prep'].includes(view.run.phase)?'Завершить текущий и начать новый':'Начать новый забег','start-run',{className:'primary large'})+button('Назад','close-hangar',{className:'quiet large'});break;
+      case 'hangar':content=renderHangar(view,hangarSelection)+button(['battle','prep'].includes(view.run.phase)?'Завершить забег и начать новый':'Начать новый забег','start-run',{className:'primary large'})+button('Назад','close-hangar',{className:'quiet large'});break;
       case 'result':content=renderResult(view,retryVehicle);break;
       case 'receipt':content=receiptLine(view.receipt)+button('К карте','close-receipt',{className:'primary large'});break;
       case 'pause':content=pausePanel(view);break;
@@ -10213,9 +10407,18 @@ function createUI({root,onAction,onPreview,storage}){
       levelReadyAt=doc.defaultView.performance.now()+350;
       levelPress=null;
       sheet.querySelector('h2').focus({preventScroll:true});sheet.scrollTop=0;return;}
+    if(kind==='help'){
+      sheet.querySelector('.help').scrollTop=0;
+      sheet.querySelector('h2').focus({preventScroll:true});
+      return;
+    }
+    if(previous==='help'&&kind==='pause'){
+      sheet.querySelector('[data-action="help"]').focus();
+      return;
+    }
     const replacement=role?sheet.querySelector(`[data-role="${role}"]`):name?sheet.querySelector(`input[name="${name}"]:checked`):null;
     (replacement||sheet.querySelector('button:enabled,input:checked,select'))?.focus({preventScroll:true});
-    (sheet.querySelector('.hangar')||sheet).scrollTop=replacement?scroll:0;
+    (sheet.querySelector('.hangar-scroll')||sheet).scrollTop=replacement?scroll:0;
   }
   function html(el,value){
     if(el._last===value)return;
@@ -10267,12 +10470,10 @@ function createUI({root,onAction,onPreview,storage}){
     if(area.dataset.phase!==run.phase)area.dataset.phase=run.phase;
     if(area.dataset.panel!==panel)area.dataset.panel=panel;
     html(hud.scrap,String(run.scrap));
-    const status=run.phase==='battle'&&!modal?battleStatus(run):'';
+    const showStatus=run.phase==='battle'||run.phase==='prep'&&run.wave<15;
+    const status=showStatus&&!modal?battleStatus(run):'';
     hud.experience.hidden=!status;
     if(status)html(hud.experience,status);
-    const planning=run.mode==='run'&&run.phase==='prep'&&run.wave<15&&!modal;
-    hud.planning.hidden=!planning;
-    if(planning)html(hud.planning,'До уровня '+(run.level+1)+' ещё '+(run.nextLevel-run.xp)+' ОП');
     pause.hidden=run.phase==='result';
     pause.disabled=!!modal;
     if(view.notice&&view.notice!==lastNotice&&run.phase!=='battle'&&!view.receipt)announce(view.notice);
@@ -10289,7 +10490,7 @@ function createUI({root,onAction,onPreview,storage}){
       html(dock,modal?'':dockContent(view,step,selectedWeapon,help,panel));
     }
     const trainingDone=run.mode==='training'&&(view.tutorial.complete||view.tutorial.canContinue);
-    const tip=panel||modal?null:guide.show(view);
+    const tip=panel||modal||riskOpen()?null:guide.show(view);
     field.render(picking?{...view,pickingUpgrade:true,sectors:[]}:view,tip,!!modal||trainingDone||!!panel);
     upgrades.render(view,picking,run.wave===4&&guide.enabled&&!guide.seen('upgrade')&&run.mode==='run');
   }

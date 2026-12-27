@@ -37,7 +37,9 @@ test('HQ opens storage independently of its installed gun',()=>{
 test('survival starts immediately and counts down only in battle',()=>{
   const s=scene('survival');
   assert.match(controls(s),/1:30/);
-  assert.doesNotMatch(controls(s),/data-scout/);
+  assert.doesNotMatch(controls(s),/data-scout|опыта за танк/);
+  s.run.mode='run';
+  assert.match(controls(s),/1 очко опыта за танк/);
   assert.ok(s.action('start-wave').ok);
   assert.match(controls(s),/5\/15.*<time[^>]*>1:30<\/time>/s);
   for(let i=0;i<10;i++)s.step(.1);

@@ -3,11 +3,14 @@ const {escape,button}=require('./dom.js');
 const {icon}=require('./art.js');
 const {weaponLabel}=require('./model.js');
 const fromGate={north:'с севера',east:'с востока',west:'с запада',south:'с юга'};
+function untouchedTarget(world){
+  return world.enemies.find(e=>e.kind==='target'&&e.alive&&e.hp===e.maxHp);
+}
 function renderOnboarding(view,showLaunch=true){
   const run=view.run,tutorial=view.tutorial;
   if(run.mode==='training'){
     const [title,text]=tutorial.complete?['Три волны отбиты','Можно вернуться в свой забег. Награды и потери в него не перейдут.']:
-      tutorial.canContinue?['Первая атака отбита','На второй волне появится танк с огнемётом.']:
+      tutorial.canContinue?['Волна 2 — Огнемёт','Подбейте тяжёлый танк за разметкой ворот, чтобы остался корпус.']:
       tutorial.step===1?['Защитите штаб','Двигайтесь клавишами WASD. Наводите мышь на врагов и стреляйте левой кнопкой.']:
       run.wave===2?['Добудьте огнемёт','Дайте тяжёлому танку выехать из восточных ворот. Подбейте его за разметкой, чтобы остался корпус.']:
       ['Удержите оборону','Поставьте трофей на танк, штаб или тяжёлый корпус. Можно начать бой и без трофея.'];
@@ -19,11 +22,11 @@ function renderOnboarding(view,showLaunch=true){
       <span class="eyebrow">${icon('aim')} Тренировка</span><h2>${title}</h2><p>${text}</p>
       <div class="action-row">
       ${showLaunch&&tutorial.canStart?button('Начать учебную волну','start-wave',{className:'primary large',symbol:'play'}):''}
-      ${tutorial.canContinue?button('Следующий эпизод','training-next',{className:'primary large',symbol:'play'}):''}
+      ${tutorial.canContinue?button('К подготовке','training-next',{className:'primary large',symbol:'tool'}):''}
       ${button('Вернуться к забегу','training-exit',{className:tutorial.complete?'primary':'quiet',symbol:'undo'})}
       </div></section>`;
   }
-  const hit=!run.world.enemies.some(e=>e.kind==='target'&&e.alive);
+  const hit=!untouchedTarget(run.world);
   return `<strong>${hit?'Попадание!':'Защитите штаб'}</strong><small>Первая атака ${fromGate[view.attack.groups[0].lane]}</small>`;
 }
 
@@ -64,7 +67,7 @@ function createGuide(storage){
     const {world}=run;
     const lesson=(id,target,symbol,title,text)=>current={id,target,symbol,title,text};
     if(run.phase==='deployment'){
-      const dummy=world.enemies.find(e=>e.kind==='target'&&e.alive);
+      const dummy=untouchedTarget(world);
       if(!dummy)complete('move','aim');
       else if(run.firstMovement)complete('move');
       if(dummy&&!run.firstMovement&&seen.has('move'))return null;
@@ -72,9 +75,9 @@ function createGuide(storage){
         return lesson('move','player','tank','Выведите танк','WASD или стрелки');
       if(dummy&&seen.has('aim'))return null;
       if(dummy)
-        return lesson('aim',dummy.id,'aim','Сбейте мишень','Наведите мышь на мишень и нажмите левую кнопку.');
+        return lesson('aim',dummy.id,'aim','Попадите в мишень','Цельтесь мышью. Выстрел — ЛКМ или пробел.');
       if(!seen.has('defend'))
-        return lesson('defend','base','shield','Защитите штаб',`Удержите штаб 15 волн. Первая атака ${fromGate[view.attack.groups[0].lane]}.`);
+        return lesson('defend','base','shield','Удержите штаб 15 волн',`Первая атака ${fromGate[view.attack.groups[0].lane]}.`);
       return null;
     }
     if(run.wave===4&&run.upgradeChosen)complete('upgrade');
@@ -99,9 +102,16 @@ function guideCard(tip){
   return `
     <div class="guide-copy">
       <h3>${icon(tip.symbol)} ${escape(tip.title)}</h3><p>${hint}</p>
-      <small class="idle-tip">${['move','aim'].includes(tip.id)?'Можно сразу начать волну.':'Esc закроет подсказку.'}</small>
       <div class="guide-actions">${button('Без подсказок','skip-guide',{className:'quiet'})}
         ${button('Понятно','dismiss-guide',{className:'secondary'})}</div>
     </div>`;
 }
-module.exports={renderOnboarding,createGuide,guideCard};
+function guideSettings(enabled,restarted=false){
+  const status=restarted?'Включены заново':enabled?'Вкл.':'Выкл.';
+  return `<h3>Подсказки <span role="status" class="${enabled?'reward':''}">${status}</span></h3>
+    <div class="action-row">
+      ${button(enabled?'Показать подсказки заново':'Включить подсказки','enable-guide',{symbol:enabled?'undo':'check'})}
+      ${enabled?button('Отключить','skip-guide',{className:'quiet'}):''}
+    </div>`;
+}
+module.exports={renderOnboarding,createGuide,guideCard,guideSettings};

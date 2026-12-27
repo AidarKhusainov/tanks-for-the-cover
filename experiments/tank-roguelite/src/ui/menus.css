@@ -5,22 +5,28 @@ dialog h2>.icon{width:24px;height:24px;color:var(--gold)}
 dialog:is([data-screen=hangar],[data-screen=help])[open]{
   display:grid;grid-template-rows:minmax(0,1fr) auto;gap:14px;overflow:hidden;
   height:min(94dvh,748px);max-height:94dvh;padding:clamp(12px,2.4vw,20px)}
-dialog[data-screen=hangar]{width:min(96vw,710px);grid-template-columns:minmax(0,1fr) auto}
-dialog[data-screen=hangar][open]{height:min(94dvh,698px)}
+dialog[data-screen=hangar]{width:min(96vw,870px);grid-template-columns:minmax(0,1fr) auto}
+dialog[data-screen=hangar][open]{height:min(94dvh,805px)}
+.hangar{grid-column:1/-1;display:grid;grid-template-rows:minmax(0,1fr) auto;min-height:0;min-width:0}
+.hangar-loadout{border-top:1px solid var(--line);padding-top:8px}
+.loadout-title,.loadout-title span{display:flex;align-items:center;gap:6px}
+.loadout-title{gap:16px;font-weight:700;font-size:13px}
+.loadout-title strong{margin-right:auto;font-size:15px}
+.loadout-title .badge-art{width:25px;height:20px}
+.loadout-title .icon{color:var(--gold);width:16px}
 dialog[data-screen=help]{width:min(96vw,590px)}
 dialog>.large{margin-top:0}
 dialog>.quiet.large{padding-inline:12px}
-.hangar,.help{grid-column:1/-1;min-width:0;min-height:0;overflow:auto;overscroll-behavior:contain;
+.hangar-scroll,.help{grid-column:1/-1;min-width:0;min-height:0;overflow:auto;overscroll-behavior:contain;
   padding:5px 7px 8px;margin:-5px -7px 0;scrollbar-gutter:stable}
 .hangar fieldset{min-width:0;border:0;margin:14px 0 0;padding:0}
 .hangar legend{color:var(--text);font-weight:700;font-size:15px;padding:0}
 .hangar legend small{color:var(--muted);font-weight:400;margin-left:6px}
 .arena-grid,.vehicle-grid,.gun-grid{display:grid;gap:10px;grid-template-columns:repeat(2,minmax(0,1fr));margin:7px 0 0}
-.gun-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
 .hangar label{position:relative;display:grid;align-items:center;gap:8px;min-width:0;padding:9px;
   border:2px solid var(--line);border-radius:6px;background:#1e394e;box-shadow:0 2px 0 var(--ink);
   color:var(--fg);font-size:13px;cursor:pointer;touch-action:manipulation}
-.hangar label:not(.locked):hover{border-color:var(--gold)}
+.hangar label:not(.locked,.selected):hover{border-color:var(--blue);background:#254358}
 .hangar label.selected{border-color:var(--green);background:#2d4c58}
 .hangar label:has(input:focus-visible){outline:2px solid #fff9b0;outline-offset:2px}
 .hangar input{position:absolute;top:0;left:0;width:1px;height:1px;margin:0;clip-path:inset(50%)}
@@ -36,6 +42,16 @@ dialog>.quiet.large{padding-inline:12px}
 .arena-map{display:block;width:100%;border-radius:4px}
 .hangar-info{display:grid;gap:3px;line-height:1.22}
 .hangar-info strong,.gear-title{padding-right:14px}
+@media(min-width:750px){
+  .hangar-scroll fieldset{margin-top:10px}
+  .arena-grid{grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+  .hangar .arena-card,.hangar .arena-card:last-child:nth-child(odd){
+    grid-column:auto;grid-template-columns:1fr;grid-template-rows:auto 1fr;padding:8px;gap:5px;text-align:center}
+  .arena-card .arena-map{height:60px;width:auto;max-width:100%;margin:auto}
+  .arena-card .hangar-info{align-self:stretch;grid-template-rows:auto 1fr auto}
+  .arena-card strong{padding:0;min-height:2.45em;text-wrap:balance}
+  .arena-card .hangar-info span{text-wrap:balance}
+}
 .hangar-info span,.hangar-info small,.gear-stats{font-size:12px;color:var(--muted)}
 .gear-title,.gun-card{display:flex;align-items:center;gap:7px}
 .vehicle-card .badge-art{width:32px;height:32px}
@@ -43,7 +59,7 @@ dialog>.quiet.large{padding-inline:12px}
 .gear-stats b{display:block;margin-top:2px;color:var(--fg);font-size:14px;white-space:nowrap}
 .gun-grid .gun-card{display:flex;justify-content:center;padding:6px 20px 6px 6px}
 .hangar .lock-hint,.records p,.battle-notes li{display:flex;align-items:flex-start;gap:7px;font-size:13px}
-.hangar .lock-hint{color:var(--muted);font-size:12px}
+.hangar .lock-hint{color:var(--muted);font-size:12px;margin-top:8px}
 .lock-hint .icon{height:16px;width:16px}
 .records p.reward{color:var(--green)}
 .record-list{padding:0;margin-top:10px;font-size:13px;list-style:none}
@@ -60,6 +76,10 @@ dialog[data-screen=pause]{width:min(95vw,402px)}
 .menu-grid{align-items:stretch;gap:12px}
 .menu-grid button{min-height:46px}
 .menu-grid button .icon{color:var(--blue)}
+.pause-panel .action-row{justify-content:space-between;margin-top:12px;gap:4px}
+.pause-panel .action-row button{font-size:13px}
+button.journal{color:var(--muted);font-weight:400}
+.journal .icon{width:16px;height:16px}
 .keys{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:8px 18px;
   background:var(--ink);border-radius:6px;padding:12px;font-size:14px}
 .keys dd{margin:0;text-align:right;color:var(--text)}
@@ -70,7 +90,6 @@ kbd+kbd{margin-left:3px}
 .guide .guide-actions{gap:5px;flex-wrap:nowrap}
 .guide-actions .quiet{padding-inline:3px}
 .guide-actions .secondary{padding-inline:10px}
-.guide .idle-tip{font-size:12px}
 .help details,.records{border-top:1px solid #3c576c;margin:0}
 .records{margin-top:14px}
 dialog summary{padding:10px 0;font-size:14px}
@@ -78,17 +97,26 @@ dialog summary:hover,dialog [open]>summary{color:var(--gold)}
 .help details[open]{padding-bottom:12px}
 .help details p:first-of-type{margin-top:0}
 .help details p{line-height:1.45}
-.help .action-row{justify-content:center}
+.help .action-row{justify-content:flex-start}
+.help h2:focus-visible{outline-offset:-1px}
+.help .guide-settings,.help .practice{border-top:1px solid #3c576c;padding:14px 0}
+.help .guide-settings h3{margin:0;display:flex;align-items:center;justify-content:space-between}
+.guide-settings h3 span{font-size:14px}
+.help .practice p{font-size:13px;color:var(--muted)}
+.help .keys{margin:0}
 .help .action-row button{font-size:13px}
 
 /* Result and wave report. */
-.result-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:15px 0 12px;background:var(--ink);
+.result h2{justify-content:space-between}
+.result-wave{display:inline-flex;align-items:center;gap:5px;color:var(--gold);font-size:17px;letter-spacing:0}
+.result [data-action=breach]{margin-top:5px}
+.result .reward{color:var(--green)}
+.result-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin:15px 0 12px;background:var(--ink);
   padding:10px 0;border-radius:6px;text-align:center;font-variant-numeric:tabular-nums}
 .result-stats>div+div{border-left:1px solid var(--line)}
 .result-stats strong{display:inline;font-size:18px;color:var(--fg)}
 .result-stats .icon{color:var(--gold);margin-right:5px;vertical-align:-3px}
 .result-stats span{display:block;color:var(--muted);font-size:13px}
-.result .muted{font-size:13px;color:var(--muted);text-align:center}
 .result .field{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:14px;color:var(--text)}
 .result select{max-width:53%;font-size:14px;padding:4px 10px}
 .result .field+.large{margin-top:10px}
@@ -121,9 +149,14 @@ dialog summary:hover,dialog [open]>summary{color:var(--gold)}
 [data-role=battle-wave] .icon+time{margin-left:-4px}
 .wave-key{max-width:calc(100vw - var(--edge) * 2)}
 .wave-key>div{max-width:100%}
-.wave-number{min-width:86px}
+.wave-number{min-width:86px;font-family:inherit;font-weight:700;font-size:14px}
 .wave-number .icon{color:var(--blue)}
 .wave-goal{max-width:82vw}
+@media(max-width:380px),(max-width:760px) and (orientation:landscape){
+  .wave-key>div{flex-direction:column;gap:7px}
+  .wave-key .wave-number,.wave-key .launch{border-radius:4px;min-height:36px;font-size:13px}
+  .wave-goal{font-size:12px;max-width:100%}
+}
 .undo-key .tip b{display:block;margin-bottom:5px;color:var(--gold)}
 
 /* Keep the ram warning and its button inside the arena even with a page scrollbar. */
@@ -140,12 +173,14 @@ dialog summary:hover,dialog [open]>summary{color:var(--gold)}
   overflow:auto;pointer-events:auto;font-size:14px;overscroll-behavior:contain}
 .final-prep>div{display:flex;align-items:center;gap:7px;color:var(--fg)}
 .final-prep>div b{margin-left:auto}
-.final-prep button.quiet{display:grid;grid-template-columns:auto 1fr auto;text-align:left;
-  color:var(--gold);background:#28465c;padding:7px}
+.final-prep>.shield-state{color:var(--green);font-weight:700}
+.defense-option{display:grid;grid-template-columns:auto 1fr auto;align-items:center;
+  gap:4px 7px;border-radius:6px;color:var(--gold);background:#203c51;padding:8px;font-weight:bold}
+.defense-option small{grid-column:2/-1;font-weight:400}
+.defense-option button.quiet{grid-column:1/-1;color:var(--blue);min-height:32px;padding:5px;font-size:13px}
 .final-prep small{color:var(--text);font-size:13px}
 .final-prep>small{display:flex;align-items:center;gap:7px;text-wrap:balance}
 .final-prep>small .icon{color:var(--blue)}
-.final-prep button.quiet small{display:block;font-size:12px;font-weight:400;margin-top:3px}
 @media(max-width:700px),(max-height:510px){
   .risk-key{font-size:12px;padding-inline:5px}
   .final-prep{padding:9px;gap:6px;font-size:13px}
@@ -174,8 +209,7 @@ dialog summary:hover,dialog [open]>summary{color:var(--gold)}
   .arena-card{grid-template-columns:1fr;align-content:start}
   .arena-card .arena-map{max-width:84px;margin:auto}
   .hangar-info strong{padding:0}
-  .gun-grid .gun-card,.gear-title{display:grid;justify-items:center;gap:2px;padding-right:0}
-  .gun-grid .gun-card{padding:6px 2px}
+  .gear-title{display:grid;justify-items:center;gap:2px;padding-right:0}
   .gun-card .badge-art{width:36px}
   .hangar label{font-size:12px}
   .hangar legend small{font-size:11px}
@@ -191,14 +225,13 @@ dialog summary:hover,dialog [open]>summary{color:var(--gold)}
   .hangar label{padding:6px}
   .hangar .choice-mark{top:2px;right:2px}
   .hangar .choice-mark .icon{width:14px;height:14px}
-  .hangar .gun-card{padding:6px 1px;font-size:11px}
   .gear-stats{font-size:11px}
   .gear-stats b{font-size:11px}
   .hangar-info strong{overflow-wrap:anywhere}
   dialog>.large{font-size:14px;padding-inline:6px}
   .result-stats .icon{display:block;margin:0 auto 4px}
   .menu-grid button{font-size:12px;gap:4px}
-  .result .action-row,.help .action-row{flex-direction:column}
+  .result .action-row,.help .action-row,.pause-panel .action-row{flex-direction:column}
   .wave-number{min-width:68px;gap:4px;padding-inline:6px}
   .wave-number .icon{width:16px;height:16px}
   .wave-key:has(.wave-number){max-width:calc(100vw - var(--edge) * 2 - 54px)}

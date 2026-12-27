@@ -9,7 +9,13 @@ test('two tutorial episodes run actual defense, carrier placement and a followin
  s.action('training');const policy=createPolicy(s);assert.equal(s.view().tutorial.canStart,true);s.action('start-wave');
  for(let tick=0;tick<2000&&!s.run.trainingComplete&&!s.run.result;tick++){
   if(s.run.phase==='prep'){
-   if(s.view().tutorial.canContinue)s.action('training-next');
+   if(s.view().tutorial.canContinue){
+    const next=dockContent(s.view(),'ready','',false);
+    assert.match(next,/Волна 2.*Огнемёт.*за разметкой ворот.*корпус/s);
+    assert.match(next,/data-action="training-next".*К подготовке/);
+    assert.doesNotMatch(next,/data-action="start-wave"/);
+    s.action('training-next');
+   }
    const controls=dockContent(s.view(),'ready','',false);
    assert.match(controls,s.run.wave===2?/Добудьте огнемёт/:/Удержите оборону/);
    assert.match(controls,/data-action="training-exit"/);

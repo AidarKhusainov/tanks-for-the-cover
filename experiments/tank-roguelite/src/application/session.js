@@ -54,6 +54,7 @@ function createSession({core,store=createProfileStore(null),seed=1,arenaId='fork
   if(type==='wave-start'||type==='run-start')attackLanes.clear();
   if(type==='enemy-killed'&&opening&&event.inGate&&['medium','heavy'].includes(event.enemyType))opening.atGate++;
   if(type==='enemy-spawned')attackLanes.set(event.enemyId,event.lane);
+  if(type==='record-improved')run.result.recordImproved=true;
   if(type==='profile-unlocked')notice=event.kind==='vehicle'?'Открыты колёса: быстрее на дороге, меньше прочность.':event.kind==='weapon'?`${event.id==='flame'?'Огнемёт':'Тесла'} попал по противнику — чертёж открыт.`:'Цель мастерства выполнена.';
   if(type==='shot'&&event.mountId==='player'&&!run.firstShot){
    run.firstShot=true;
@@ -76,7 +77,7 @@ function createSession({core,store=createProfileStore(null),seed=1,arenaId='fork
  function openRun(run,startingWeapon,scene){
   session.run=run;opening=null;run.choices=planWave(run).branches;
   session.simulation=createSimulation(core,ARENAS[run.arenaId]);
-  unlocksAtStart.set(run.id,[...session.profile.vehicles,...session.profile.weapons]);
+  unlocksAtStart.set(run.id,[...session.profile.vehicles,...session.profile.weapons,...session.profile.mastery]);
   screen=null;notice='';pathKey='';
   publish('run-start',{vehicle:run.vehicle,weaponType:startingWeapon,...(scene?{sceneId:scene}:{})});
   return{ok:true};
@@ -110,6 +111,7 @@ function createSession({core,store=createProfileStore(null),seed=1,arenaId='fork
    barricadeSlow:barricadeSummary(run,opening)};
   publish('run-result',{...run.result,vehicle:run.vehicle});
   const before=unlocksAtStart.get(run.id)||[];
+  run.result.mastery=session.profile.mastery.filter(x=>!before.includes(x));
   run.result.unlocks=[...session.profile.vehicles,...session.profile.weapons].filter(x=>!before.includes(x));
  }
  function launchStatus(run){
@@ -136,7 +138,7 @@ function createSession({core,store=createProfileStore(null),seed=1,arenaId='fork
    const {world}=run;
    const lost=opening.sites.filter(site=>!world.emplacements.some(p=>p.id===site.id));
    receipts.set(run,{
-    wave:settlement.wave,scrap:run.scrap-opening.scrap+opening.spent,spent:opening.spent,payout:settlement.scrap,repair:settlement.repair,
+    wave:settlement.wave,scrap:run.scrap-opening.scrap,spent:0,payout:settlement.scrap,repair:settlement.repair,
     damage:opening.base-world.base.hp+(settlement.autoRepair||0),autoRepair:settlement.autoRepair||0,healed:world.player.hp-playerHp,revived:dead&&world.player.alive,
     deaths:run.stats.deaths-opening.deaths,kills:run.stats.kills-opening.kills,
     guns:settlement.recovered.map(id=>{
@@ -165,8 +167,6 @@ function createSession({core,store=createProfileStore(null),seed=1,arenaId='fork
    const result=selectUpgrade(run,payload);
    if(result.ok){
     const {level,id,weaponId,cost}=result.card;
-    if(opening)opening.spent+=cost;
-    else if(receipts.has(run))receipts.get(run).spent+=cost;
     publish('level-upgrade',{level,id,weaponId,cost});
    }
    return result;
@@ -205,7 +205,7 @@ function createSession({core,store=createProfileStore(null),seed=1,arenaId='fork
   }
   if(type==='start-wave'){
    const allowed=launchStatus(run);if(!allowed.ok)return allowed;
-   opening={scrap:run.scrap,spent:0,base:run.world.base.hp,kills:run.stats.kills,deaths:run.stats.deaths,
+   opening={scrap:run.scrap,base:run.world.base.hp,kills:run.stats.kills,deaths:run.stats.deaths,
     sites:run.world.emplacements.map(({id,kind,weaponId})=>({id,kind,weaponId})),
     barricade:run.world.emplacements.some(p=>p.kind==='barricade'&&p.hp>0&&Array.isArray(p.sections)),
     fields:run.world.mines.length,free:run.freeConnections,atGate:0};

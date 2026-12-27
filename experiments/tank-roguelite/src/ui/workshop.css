@@ -27,10 +27,28 @@
 .popup-content .armor-option button:disabled .cost{grid-column:3;grid-row:1/3}
 .popup-content .armor-option button:disabled .consequence{grid-column:2;grid-row:2;font-size:12px}
 .popup-content .operation .consequence{margin-top:0}
+.popup-content .stack p{margin:0 0 2px}
+.popup-content .warning{color:#ffcb82}
+.popup-content .operation[aria-pressed=false] b{color:var(--muted)}
+.popup-content .operation[aria-pressed=true] b{color:var(--green)}
+.popup-content [data-barricade-forecast] .object-facts{grid-template-columns:1fr minmax(0,1fr)}
+.popup-content [data-barricade-forecast] dd{font-size:13px}
+.popup-content [data-barricade-forecast] .slow{color:var(--green)}
+.popup-content [data-barricade-forecast] details{margin:10px 0 14px}
+.popup-content p+[data-equip-apply]{margin-top:10px}
 .popup-content .operation[data-branch]::after,.weapon-list [data-reserve]::after{
   content:"";width:7px;height:7px;border:solid var(--muted);border-width:2px 2px 0 0;transform:rotate(45deg);margin-right:4px}
 .popup-content .operation[data-branch]{grid-template-columns:auto minmax(0,1fr) auto auto;min-height:48px;padding-block:6px}
 .popup-content .operation[data-branch]>.badge-art{width:35px;height:32px}
+.branch-info{font-size:14px;color:var(--text)}
+.wreck-actions .operation[data-branch]{background:var(--pane);border-color:var(--line);box-shadow:none;color:var(--blue)}
+.wreck-actions .operation[data-branch]:hover{background:#254358;border-color:var(--blue)}
+.wreck-actions .operation[data-branch]::after{grid-column:4;grid-row:1/3;border-color:currentColor}
+.wreck-actions .operation[data-branch]>.badge-art{grid-row:1/3}
+.wreck-actions .branch-info{grid-column:2/4;display:flex;gap:4px;align-items:center;font-size:12px;color:var(--muted);font-weight:400}
+.wreck-actions .branch-info .icon{width:14px;height:14px}
+.wreck-actions .operation[data-command]:enabled:not(.danger){border-color:var(--gold)}
+.wreck-actions .danger .cost{color:var(--green)}
 
 .gun-stats{clear:both;display:grid;grid-template-columns:auto 1fr;align-items:center;gap:5px 9px;
   padding-top:9px;margin:9px 0 12px;border-top:1px solid #425d70}
@@ -48,12 +66,29 @@
 .weapon-list [data-pick-weapon] .weapon-info{display:contents}
 .weapon-list [data-pick-weapon] small{grid-row:2;grid-column:2/-1;text-wrap:pretty}
 .weapon-reach{font-size:12px;color:var(--blue);font-weight:normal;white-space:nowrap}
+.weapon-list .range-preview .weapon-reach{color:var(--gold);text-decoration:underline;text-underline-offset:3px}
 .weapon-reach .icon{width:15px;height:15px}
-.popup-content [data-equip-apply]:enabled:not(.confirm-touch){background:#ffc34f;color:#312113;border-color:#ffe596;
+.popup-content :is([data-equip-apply],[data-barricade-forecast]+button):enabled:not(.confirm-touch){background:#ffc34f;color:#312113;border-color:#ffe596;
   box-shadow:0 0 0 2px #392211,0 4px 0 2px #5e3714,inset 0 -4px #dd8125,inset 0 3px #ffdc79}
-.popup-content [data-equip-apply]:enabled:not(.confirm-touch) .cost{color:inherit}
-.popup-content [data-equip-apply]:enabled:hover{filter:brightness(1.08)}
-.popup-content .gun-moves{min-height:2.7em}
+.popup-content :is([data-equip-apply],[data-barricade-forecast]+button):enabled:not(.confirm-touch) .cost{color:inherit}
+.popup-content :is([data-equip-apply],[data-barricade-forecast]+button):enabled:hover{filter:brightness(1.08)}
+.equipped{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto minmax(0,1fr);
+  align-items:center;gap:5px;margin:10px 0 6px;padding-top:9px;border-top:1px solid #425d70;font-size:13px}
+.equipped .weapon-info b{font-size:inherit}
+.equipped .weapon-info small{text-wrap:balance}
+.equipped .weapon-info{min-width:0;overflow-wrap:anywhere}
+.equipped>.badge-art{width:29px;height:26px}
+.equipped>b:last-child{color:var(--blue)}
+.gun-delta{gap:5px;font-variant-numeric:tabular-nums}
+.gun-delta dd{white-space:nowrap}
+.gun-delta dd span{font-weight:normal;color:var(--muted)}
+.gun-delta .worse{color:#ffac91}
+.gun-delta .better{color:var(--green)}
+@container (max-width:262px){
+  .equipped{grid-template-columns:1fr auto 1fr;font-size:12px}
+  .equipped>.badge-art{display:none}
+  .gun-delta,.gun-delta dd{font-size:12px}
+}
 .popup-content .gun-moves,.popup-content [data-barricade-forecast]{margin:12px 0 8px}
 .popup-content .field+button.operation{margin-top:10px}
 

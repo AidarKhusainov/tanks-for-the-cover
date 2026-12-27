@@ -24,6 +24,7 @@ const paths={
   tesla:'M14 2 4 14h7l-1 8 10-13h-7z',
   hangar:'M3 21V8l9-5 9 5v13M7 21V11h10v10M7 15h10m-10 4h10',
   book:'M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14',
+  file:'M5 2h9l5 5v15H5zM14 2v6h5M9 12h6m-6 4h6',
   download:'M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5',
   pause:'M7 5h3v14H7zM14 5h3v14h-3z',
   play:'M6 4v16l13-8Z',

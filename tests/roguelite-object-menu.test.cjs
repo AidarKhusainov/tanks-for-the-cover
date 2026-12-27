@@ -5,7 +5,7 @@ const assert=require('node:assert/strict');
 const {createHeadlessSession}=require('./roguelite-fixtures.cjs');
 const {planWave}=require('../experiments/tank-roguelite/src/domain/run/waves.js');
 const {createWeapon}=require('../experiments/tank-roguelite/src/domain/run/equipment.js');
-const {renderObjectMenu,previewText}=require('../experiments/tank-roguelite/src/ui/workshop.js');
+const {renderObjectMenu,barricadePreview,previewText}=require('../experiments/tank-roguelite/src/ui/workshop.js');
 const commands=html=>[...html.matchAll(/data-command="([^"]+)"/g)].map(m=>JSON.parse(m[1].replaceAll('&quot;','"')));
 const text=html=>html.replace(/<[^>]+>/g,' ');
 
@@ -121,12 +121,62 @@ test('each converted medium wreck has a distinct menu with a working removal act
     const object=[...r.world.emplacements,...r.world.mines][0];
     const html=menu(object.id);
     assert.match(text(html),kind==='mine'?/3.*70|70.*3/:/190/);
-    assert.match(text(html),/1,2 с/);
+    const brief=text(html.replace(/<details>.*?<\/details>/gs,''));
+    assert.doesNotMatch(brief,/Сверхтяж|сапёр|1,2 с/);
+    assert.match(brief,/Без возврата лома и корпуса/);
+    if(kind==='mine')assert.match(html,/<details><summary>Радиусы и особые цели.*Сплошной круг.*Сверхтяж.*сапёр/is);
+    r.wave=15;
+    assert.match(text(menu(object.id).split('<details>')[0]),/1,2 с/);
     const remove={type:'dismantle',pointId:object.id};
     assert.deepEqual(commands(html),kind==='mine'?[remove]:[{type:'fortify',pointId:object.id},remove]);
     assert.ok(s.action('workshop',{command:remove}).ok);
     assert.equal(menu(object.id),'');
   }
+});
+
+test('mine alert only highlights visible fields at risk on the same incoming route',()=>{
+  const {r,menu}=setup();
+  const mine=(id,x,y)=>({id,x,y,r:.85,charges:3,damage:70});
+  const first=mine('a',15,5),second=mine('b',15,6);
+  r.world.mines=[first];
+  r.wave=6;
+  const brief=()=>text(menu('a').split('<details>')[0]);
+  assert.doesNotMatch(brief(),/сапёр/i);
+  r.world.mines.push(second);
+  assert.match(brief(),/сапёр/i);
+  second.upgrades=['mine-camo'];
+  assert.doesNotMatch(brief(),/сапёр/i);
+  second.upgrades=[];second.x=4;
+  assert.doesNotMatch(brief(),/сапёр/i);
+  second.x=15;second.charges=1;
+  assert.doesNotMatch(brief(),/сапёр/i);
+  second.charges=3;r.wave=5;
+  assert.doesNotMatch(brief(),/сапёр/i);
+});
+
+test('the built-in gun is a selection and only the common build command spends a connection',()=>{
+  const {r,s,weapon,menu}=setup();
+  const gun=weapon('flame',2),base={type:'build',kind:'point',wreckId:'hull'};
+  for(const [id,build] of [['builtin',base],[gun.id,{...base,weaponId:gun.id}]]){
+    const html=menu('hull',{id});
+    const pick=html.match(new RegExp('<button [^>]*data-pick-weapon="'+id+'"[^>]*>'))?.[0];
+    assert.ok(pick);
+    assert.match(pick,/aria-pressed="true"/);
+    assert.doesNotMatch(pick,/data-command=/);
+    assert.match(html,/Первое подключение бесплатно/);
+    assert.equal((html.match(/data-equip-apply/g)||[]).length,1);
+    assert.deepEqual(commands(html).filter(c=>c.kind==='point'),[build]);
+    assert.equal(r.freeConnections,1);
+    assert.ok(s.action('workshop',{command:build}).ok);
+    assert.equal(r.freeConnections,0);
+    assert.equal(r.world.emplacements[0].weaponId,build.weaponId??null);
+    assert.equal(r.scrap,9);
+    assert.ok(s.action('undo').ok);
+  }
+  r.freeConnections=0;
+  const paid=menu('hull',{id:'builtin'});
+  assert.doesNotMatch(paid,/бесплатно/);
+  assert.equal(s.preview(commands(paid)[0]).cost,4);
 });
 
 test('a turret needs a free site and can use its built-in gun or a selected trophy',()=>{
@@ -171,7 +221,7 @@ test('the map exposes targeting rules and one-time armor for the selected weapon
   const build=commands(menu('hull',gun)).find(c=>c.type==='build');
   assert.ok(s.action('workshop',{command:build}).ok);
   const id=r.world.emplacements[0].id,html=menu(id);
-  assert.match(text(html),/Пропускать носителей/);
+  assert.match(html,/aria-pressed="false"[^>]*>.*?Пропускать носителей.*?Выкл\./s);
   assert.match(text(html),/90 HP.*6 ед/);
   assert.match(text(menu('base')),/45 HP.*10 ед/);
   assert.ok(!commands(menu('player')).some(c=>['fortify','skip-carriers'].includes(c.type)));
@@ -181,7 +231,8 @@ test('the map exposes targeting rules and one-time armor for the selected weapon
   assert.ok(!r.world.emplacements[0].skipCarriers);
   assert.ok(s.action('workshop',{command:mode}).ok);
   assert.equal(commands(menu(id)).find(c=>c.type==='skip-carriers').enabled,false);
-  assert.match(text(menu(id)),/Стрелять по всем/);
+  assert.match(menu(id),/aria-pressed="true"[^>]*>.*?Пропускать носителей.*?Вкл\./s);
+  assert.doesNotMatch(text(menu(id)),/Стрелять по всем|Сейчас носители/);
   const {objectsFor}=require('../experiments/tank-roguelite/src/ui/map.js');
   const label=()=>objectsFor(s.view()).find(o=>o.id===id).label;
   assert.match(label(),/пропускает носителей/);
@@ -194,17 +245,67 @@ test('the map exposes targeting rules and one-time armor for the selected weapon
   assert.equal(r.scrap,3);
 });
 
+test('turret dismantling gives a short command then warns about the real storage overflow',()=>{
+  const {r,s,weapon,menu}=setup();
+  const gun=weapon('flame',2);
+  assert.ok(s.action('workshop',{command:commands(menu('hull',gun))[0]}).ok);
+  const id=r.world.emplacements[0].id;
+  assert.doesNotMatch(menu(id),/До старта освободите место/);
+  weapon('tesla',3);weapon('mg',4);
+  const html=menu(id);
+  assert.match(html,/Демонтировать турель<\/span>\s*<\/button>.*Без возврата лома.*Огнемёт вернётся на склад \(3\/2\).*До старта освободите место/s);
+  assert.doesNotMatch(html,/Повторная установка|Для новой турели/);
+});
+
 test('reserve overflow leaves salvage available, and an exchange never claims to free a slot',()=>{
   const {s,r,weapon,menu}=setup();
   weapon('flame',2);weapon('flame',6);const third=weapon('tesla',4);
   const html=menu('reserve',third);
-  assert.match(text(html),/переполнен/i);
+  assert.match(text(html),/Обмен не освободит место.*На танк.*Пушка → склад.*На штаб.*Склад 2\/2/s);
+  assert.doesNotMatch(text(html),/Переполнение/);
   const actions=commands(html);
   const swap=actions.find(c=>c.target?.kind==='tank');
-  assert.match(previewText(s.preview(swap),swap,r),/на склад.*\nОбмен не освободит место на складе/i);
+  assert.match(previewText(s.preview(swap),swap,r),/Переполнение · 3\/2/i);
   const sell=actions.find(c=>c.type==='scrap-weapon');
   assert.ok(s.action('workshop',{command:sell}).ok);
   assert.equal(menu('reserve',third),'');
+});
+
+test('the same timing labels apply to Tesla in storage and when comparing a swap',()=>{
+  const {menu,weapon}=setup();
+  const tesla=weapon('tesla',5);
+  for(const html of [menu('reserve',tesla),menu('player',tesla)]){
+    const info=text(html);
+    assert.match(info,/Интервал выстрелов.*0,45/s);
+    assert.match(info,/Зарядка батареи.*1/s);
+    assert.doesNotMatch(info,/Перезарядка батареи/);
+  }
+});
+
+test('four stored guns show the remaining count after either action without repeating the warning',()=>{
+  const {weapon,menu}=setup();
+  const gun=weapon('flame',2);
+  weapon('tesla',3);weapon('cannon',4);weapon('mg',5);
+  const html=text(menu('reserve',gun));
+  assert.equal((html.match(/Обмен не освободит место/g)||[]).length,1);
+  assert.doesNotMatch(html,/Переполнение/);
+  assert.match(html,/Разобрать.*Склад 3\/2.*На штаб.*Склад 3\/2/s);
+});
+
+test('Spider quick swaps share one overflow warning even when all three mounts are occupied',()=>{
+  const {menu,weapon,r,s}=setup();
+  const second=weapon('flame',4);
+  second.location={kind:'secondary'};
+  r.vehicle='spider';r.world.player.secondaryWeaponId=second.id;
+  const base=weapon('tesla',2);
+  assert.ok(s.action('workshop',{command:{type:'swap',weaponId:base.id,target:{kind:'base'}}}).ok);
+  const third=weapon('tesla',5);weapon('mg',6);weapon('cannon',7);
+  const html=menu('reserve',third);
+  assert.equal((html.match(/Обмен не освободит место/g)||[]).length,1);
+  assert.equal((html.match(/→ склад/g)||[]).length,3);
+  assert.equal((html.match(/3\/2/g)||[]).length,1);
+  assert.doesNotMatch(html,/Переполнение/);
+  assert.match(html,/Склад 2\/2/);
 });
 
 test('without scrap the menu explains unavailable construction and exact affordable repairs',()=>{
@@ -252,7 +353,12 @@ test('hovered repairs and construction cannot spend the last scrap until committ
 test('barricade purchase offers orientation and section layout before spending anything',()=>{
   const {s,r,menu}=setup();
   const html=menu('box');
-  assert.match(html,/data-branch="barricade"/);
+  assert.match(html,/data-branch="barricade"[^>]*>.*?Настроить баррикаду/s);
+  const settings=html.split('data-branch="barricade"')[1].split('</button>')[0];
+  assert.doesNotMatch(settings,/−1|class="cost"/);
+  assert.match(settings,/Постройка.*1/s);
+  assert.match(html,/Поставить мины.*−3/s);
+  assert.match(html,/До конца 4-й волны/);
   assert.match(html,/data-role="barricade-orientation"/);
   assert.match(html,/data-role="barricade-distribution"/);
   assert.match(html,/data-barricade-forecast/);
@@ -264,7 +370,8 @@ test('barricade purchase offers orientation and section layout before spending a
   const action={type:'build',kind:'barricade',wreckId:'box',orientation:90,distribution:'negative'};
   const preview=s.preview(action);
   assert.ok(preview.ok&&preview.unaffordable);
-  assert.match(previewText(preview,action,r),/190 HP.*Цена 1 ед. лома/);
+  assert.match(previewText(preview,action,r),/190 HP.*Не хватает лома/s);
+  assert.doesNotMatch(barricadePreview(preview),/Цена|путь .*открыт/i);
   assert.equal(s.action('workshop',{command:action}).reason,'insufficient-scrap');
   assert.equal(r.world.emplacements.length,0);
 });
@@ -277,7 +384,7 @@ test('barricade forecast distinguishes a closed player passage from a bypassing 
     {kind:'current',points:[]},{kind:'niche',points:[{x:2,y:3},{x:3,y:3}]}
   ],warning:'last-exit-blocked',barricadeForecast:[]},action,r);
   assert.match(text,/Путь .* к штабу перекрыт/);
-  assert.match(text,/Выезд из ниши открыт/);
+  assert.doesNotMatch(text,/Выезд из ниши открыт/);
   assert.match(text,/строить и начать волну/i);
   assert.match(text,/Следующая атака обойдёт/);
 });
@@ -316,6 +423,12 @@ test('the large fork preview compares only routes that reach HQ before and after
   const forecast=previewText(preview,action,r);
   assert.match(forecast,/Тяжёлый с севера обойдёт баррикаду/);
   assert.match(forecast,/Средний с севера задержится примерно на 0,7 с/);
+  const [brief,details]=barricadePreview(preview).split('<details>');
+  assert.match(brief,/Север · тяжёлый.*Объедет/s);
+  assert.match(brief,/Север · средний.*0,7 с/s);
+  assert.doesNotMatch(brief,/Цена|открыт/);
+  assert.match(details,/Пунктир.*60%|60%.*Пунктир/s);
+  assert.match(renderObjectMenu(s.view(),'donor'),/data-barricade-forecast.*Построить/s);
 });
 
 test('a boss aiming to ram the new center gets a qualitative forecast',()=>{
@@ -372,7 +485,7 @@ test('built-in defenses, installation prices, removable trophies and automatic u
   r.world.base.builtin=true;
   r.upgrades=['base-shield','point-slow','mine-extra','mine-camo','barrier-armor'];
   assert.match(text(menu('base')),/Встроенный пулемёт/);
-  assert.match(text(menu('base')),/Активная защита.*8 ед/s);
+  assert.match(text(menu('base')),/Щит штаба.*8 ед/s);
   assert.match(text(menu('box')),/4 заряда/);
   const apply=cmd=>assert.ok(s.action('workshop',{command:cmd}).ok);
   apply(commands(menu('hull')).find(c=>c.kind==='point'));

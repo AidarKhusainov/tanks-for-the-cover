@@ -10,9 +10,9 @@ const ARMOR=Object.freeze({
 });
 const BLUEPRINTS=Object.freeze({
   'base-armor':{title:'Укреплённый штаб',description:'+35 к прочности штаба.',cost:7,hp:35},
-  'base-repair':{title:'Ремонтная бригада',description:'Бесплатно чинит 70% урона штаба за волну вместо платного ремонта этих повреждений.',cost:9},
+  'base-repair':{title:'Ремонтная бригада',description:'После волны штаб бесплатно восстанавливает 70% потерянных за неё HP.',cost:9},
   'base-optics':{title:'Оптика штаба',description:'+15% к дальности, на 50% быстрее меняет цель.',cost:4},
-  'base-shield':{title:'Активная защита',description:'Раз в 10 с блокирует один удар по штабу, включая таран.',cost:8},
+  'base-shield':{title:'Щит штаба',description:'Раз в 10 с блокирует один удар по штабу, включая таран.',cost:8},
   'point-optics':{title:'Оптика турели',description:'+15% к дальности, на 50% быстрее меняет цель.',cost:4},
   'point-slow':{title:'Зыбкая земля у турели',description:'Враги движутся на 20% медленнее в радиусе огня.',cost:5,speed:.8},
   'mine-extra':{title:'Дополнительные мины',description:'У новых минных полей 4 заряда вместо 3.',cost:0},

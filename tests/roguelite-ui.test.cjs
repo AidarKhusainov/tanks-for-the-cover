@@ -73,7 +73,7 @@ test('result suggests wheels only when newly unlocked and retains the layout', (
   const view={run:{id:4,seed:'layout-2',vehicle:'tracks',wave:2,time:91,stats:{kills:7},result:{outcome:'lost',unlocks:['wheels']}},profile:{vehicles:['tracks','wheels']}};
   view.result={outcome:'lost',wave:2,battleTime:91,kills:7,unlocks:['wheels']};
   const result=model.resultModel(view);
-  assert.equal(result.retryVehicle,'wheels');assert.equal(result.retryLabel,'Повторить на колёсах');
+  assert.equal(result.retryVehicle,'wheels');assert.equal(result.retryLabel,'Повторить те же волны');
   assert.equal(result.kills,7);assert.equal(result.time,'1:31');assert.equal(result.seed,'layout-2');
 });
 
@@ -108,14 +108,13 @@ test('future warning names the mapped lanes from the next wave plan', () => {
   assert.doesNotMatch(text,/запад/);
 });
 
-test('defeat explains the breach and last point independently of the trophy highlight', () => {
+test('defeat explains the breach and last point without trophy filler', () => {
   const {renderResult}=require('../experiments/tank-roguelite/src/ui/result.js');
   const view={run:{id:5,seed:1,vehicle:'tracks'},arena:{name:'Два двора'},profile:{vehicles:['tracks']},result:{outcome:'lost',wave:7,battleTime:120,kills:18,unlocks:[],highlight:'Первый огнемёт удержал улицу.',breach:{description:'Прорыв с востока у штаба.'},lastPoint:'Восточная точка была разрушена.'}};
   const html=renderResult(view);
   assert.match(html,/Прорыв с востока у штаба\./);
   assert.match(html,/Восточная точка была разрушена\./);
-  assert.match(html,/Первый огнемёт удержал улицу\./);
-  assert.ok(html.indexOf('Прорыв с востока у штаба.')<html.indexOf('Первый огнемёт удержал улицу.'));
+  assert.doesNotMatch(html,/Первый огнемёт удержал улицу/);
 });
 
 test('defeat names the gate only when known, without duplicate titles or generic advice',()=>{
@@ -128,7 +127,10 @@ test('defeat names the gate only when known, without duplicate titles or generic
   s.step(.1);
   const view=s.view();
   const visible=()=>renderResult(view).replace(/<[^>]+>/g,' ');
-  assert.match(visible(),/Штаб потерян на 3-й волне/);
+  assert.match(visible(),/Штаб потерян.*3\/15/);
+  assert.equal(visible().match(/3\/15/g)?.length,1);
+  assert.match(visible(),/Повторить те же волны/);
+  assert.match(visible(),/В ангар/);
   assert.equal(visible().match(/Штаб потерян/g)?.length,1);
   assert.doesNotMatch(visible(),/Штаб не выдержал|другую позицию|из .* ворот|·/);
   view.result.barricadeSlow={enemies:0,seconds:0};
@@ -138,11 +140,39 @@ test('defeat names the gate only when known, without duplicate titles or generic
   Object.assign(view.result.breach,{source:{weaponType:'cannon'},damage:14,hpBefore:4});
   assert.match(visible(),/из западных ворот.*14.*4 HP/);
   assert.match(renderResult(view),/data-action="breach"/);
+  assert.ok(renderResult(view).indexOf('data-action="breach"')<renderResult(view).indexOf('data-action="retry"'));
   Object.assign(view.result.breach,{source:{weaponType:'charge'},damage:90,hpBefore:74});
   assert.match(visible(),/Таран.*90.*74/);
   assert.doesNotMatch(visible(),/из западных ворот/);
 });
 
+test('results show only earned records and achievements despite a trophy hit on every run',()=>{
+  const {renderResult}=load('result.js');
+  const {createHeadlessSession,enemyFixture}=require('./roguelite-fixtures.cjs');
+  const s=createHeadlessSession();
+  s.profile.vehicles.push('wheels');
+  s.action('hangar');
+  assert.ok(s.action('start-run',{vehicle:'wheels'}).ok);
+  for(const first of [true,false]){
+    const r=s.run,w=r.world;
+    r.wave=15;
+    r.weapons[w.player.weaponId].source={wave:1,runId:r.id};
+    assert.ok(s.action('start-wave').ok);
+    w.queue=[];
+    w.enemies=[enemyFixture({id:'bb',x:20,y:11,r:.7,type:'boss',hp:1,maxHp:1800,weaponType:'cannon',carrier:false,bossPhase:'pause',phaseTime:2})];
+    w.projectiles=[{id:'last',x:19.2,y:11,dx:1,dy:0,speed:20,remaining:4,damage:9,excludeIds:[],
+      source:{side:'player',weaponType:'cannon',mountId:'player',weaponId:w.player.weaponId,origin:{x:18,y:11}}}];
+    s.step(.1);
+    assert.equal(r.result.outcome,'won');
+    assert.ok(r.stats.weaponUsage[w.player.weaponId]);
+    const html=renderResult(s.view());
+    assert.equal(html.includes('Личный рекорд'),first);
+    assert.equal(html.includes('Победа на колёсах'),first);
+    assert.doesNotMatch(html,/поразила цель|Все 15 волн отбиты/);
+    assert.equal(html.match(/15\/15/g)?.length,1);
+    if(first)assert.ok(s.action('retry').ok);
+  }
+});
 test('hangar exposes every starting weapon, its lock and the chosen loadout',()=>{
   const {renderHangar}=load('hangar.js');
   const {createHeadlessSession,fullyOpenProfile}=require('./roguelite-fixtures.cjs');
@@ -156,6 +186,15 @@ test('hangar exposes every starting weapon, its lock and the chosen loadout',()=
   assert.match(chosen,/name="vehicle" value="wheels" checked/);
   assert.match(chosen,/64 × 44/);
   assert.doesNotMatch(chosen,/·|→|undefined/);
+  const spider=renderHangar(view,{vehicle:'spider',weaponType:'cannon',secondaryWeaponType:'mg'});
+  const footer=spider.split('class="hangar-loadout"').at(-1);
+  assert.match(footer,/name="hangar-weapon" value="cannon" checked/);
+  assert.match(footer,/name="hangar-secondary" value="mg" checked/);
+  assert.equal((spider.match(/class="gun-grid"/g)||[]).length,2);
+  assert.match(first.split('class="hangar-loadout"').at(-1),/Стартовое орудие.*name="hangar-weapon"/s);
+  assert.match(footer,/Паук.*Башня I.*Пушка.*Башня II.*Пулемёт/s);
+  assert.match(spider,/Автоогонь.*отпу/);
+  assert.doesNotMatch(spider,/бронебойные патроны/);
 });
 
 test('preparation movement uses the same field input while paused and menu screens block it', () => {

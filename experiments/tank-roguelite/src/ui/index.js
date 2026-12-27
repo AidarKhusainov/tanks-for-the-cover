@@ -6,7 +6,7 @@ const {ARENAS}=require('../content/arenas.js');
 const {button,escape,scrapMark}=require('./dom.js');
 const {icon}=require('./art.js');
 const {createAudio}=require('./audio.js');
-const {createGuide}=require('./onboarding.js');
+const {createGuide,guideSettings}=require('./onboarding.js');
 const {createField}=require('./field.js');
 const {undoLabel,shell,dockContent,receiptLine,pausePanel,helpPanel}=require('./layout.js');
 const {weaponLabel,preferredWeapon,preparationNavigation,preparationStep,resultModel,reasonLabel,fieldInputActive}=require('./model.js');
@@ -26,12 +26,12 @@ function createUI({root,onAction,onPreview,storage}){
   let showingBreach=false,showReceipt=false,soundOn=false,confirmUndo=false;
   const hud={};for(const element of root.querySelectorAll('[data-hud]'))hud[element.dataset.hud]=element;
   let view,phaseKey='',dockKey='',sheetKey='',selectedWeapon='',sheetKind='';
-  let hangarSelection={},retryVehicle=null,help=false,resumeAfterHelp=false;
+  let hangarSelection={},retryVehicle=null,help=false;
   let levelReadyAt=0,levelPress=null;
   let expires=0,lastNotice='',destroyed=false,lastChange=null;
   const navigation=preparationNavigation();
   const input=createInput({canvas,arena:()=>view?.arena||ARENAS.fork,
-    active:()=>!!view&&!sheetKind&&!navigation.panel(view)&&!field.id&&fieldInputActive(view),onPause:togglePause,onStart(){
+    active:()=>!!view&&!sheetKind&&!navigation.panel(view)&&!field.id&&fieldInputActive(view)&&!riskOpen(),onPause:togglePause,onStart(){
       if(!view.launch.ok)return false;
       act('start-wave');return true;
     }});
@@ -52,7 +52,7 @@ function createUI({root,onAction,onPreview,storage}){
     if(!view||view.run.levelOffers)return;
     if(showingBreach){showingBreach=false;render(view);return;}
     if(showReceipt){receipt(false);return;}
-    if(key==='Escape'&&get('.risk-key[aria-expanded=true]')){toggleRisk(false);return;}
+    if(key==='Escape'&&riskOpen()){toggleRisk(false);return;}
     if(key==='Escape'&&confirmUndo){undoHint(false);return;}
     const details=dock.querySelector('details[open]');
     if(details&&key==='Escape'&&!field.id){
@@ -70,12 +70,8 @@ function createUI({root,onAction,onPreview,storage}){
     if(view.run.phase!=='result')act(view.run.paused?'resume':'pause');
   }
   function toggleHelp(){
-    if(!help){
-      resumeAfterHelp=!view.screen&&!view.run.paused&&view.run.phase!=='result';
-      help=true;if(resumeAfterHelp)act('pause');else render(view);
-    }else{
-      help=false;if(resumeAfterHelp)act('resume');else render(view);
-    }
+    help=!help;
+    if(help&&!view.run.paused)act('pause');else render(view);
   }
   function act(type,payload={}){
     input.clear();
@@ -101,7 +97,8 @@ function createUI({root,onAction,onPreview,storage}){
       announce(`Отменено — ${undoLabel(previous)}.${bonus}`,state.scrap-scrap);
     }
     if(type==='workshop'){
-      const changes={install:'Улучшение установлено',unmount:'Штатный пулемёт возвращён',repair:'Штаб отремонтирован',swap:'Орудие установлено',build:'Оборона построена',dismantle:'Демонтировано',
+      const changes={install:'Улучшение установлено',unmount:'Штатный пулемёт возвращён',repair:'Штаб отремонтирован',swap:'Орудие установлено',
+        build:({mine:'Мины',barricade:'Баррикада',point:'Турель'})[command.kind]||'Оборона построена',dismantle:'Демонтировано',
         fortify:'Броня усилена','skip-carriers':payload.command.enabled?'Орудие пропускает носителей':'Орудие снова стреляет по всем'};
       const mount=command.type==='swap'?command.target.kind:command.kind;
       const where={tank:'на танке',secondary:'на второй башне',base:'в штабе',point:'на турели'}[mount];
@@ -118,7 +115,7 @@ function createUI({root,onAction,onPreview,storage}){
       if(event.target.closest('.popup,dialog,.risk,.guide'))return;
       if(field.id){field.close();focusBoard();}
       if(confirmUndo)undoHint(false);
-      if(get('.risk-key[aria-expanded=true]'))toggleRisk(false);
+      if(riskOpen())toggleRisk(false);
       return;
     }
     if(target.disabled)return;
@@ -129,7 +126,7 @@ function createUI({root,onAction,onPreview,storage}){
     if(lastChange&&event.detail&&event.timeStamp-lastChange.time<420&&
       Math.hypot(event.clientX-lastChange.x,event.clientY-lastChange.y)<16)return;
     if(data.levelCard!=null){
-      // A shot in progress must never buy a permanent upgrade under the cursor.
+      // A shot in progress must never select a card under the cursor.
       if(event.detail&&target!==levelPress)return;
       levelPress=null;
       const card=view.run.levelOffers?.[Number(data.levelCard)];
@@ -152,7 +149,7 @@ function createUI({root,onAction,onPreview,storage}){
     if(data.reserve){field.enter('reserve',data.reserve,undefined,event.detail===0);return;}
     if(data.action==='place-weapon'){field.enter('place',undefined,undefined,event.detail===0);return;}
     if(data.action==='risk'){toggleRisk(target.getAttribute('aria-expanded')!=='true');return;}
-    if(get('.risk-key[aria-expanded=true]'))toggleRisk(false);
+    if(riskOpen())toggleRisk(false);
     if(data.command||data.action==='undo-health'||data.upgrade||data.upgradeTarget||['undo','apply-upgrade','start-wave'].includes(data.action))
       lastChange={time:event.timeStamp,x:event.clientX,y:event.clientY};
     if(data.action==='undo-health'||data.command&&target.closest('[data-health-actions]')){
@@ -192,9 +189,14 @@ function createUI({root,onAction,onPreview,storage}){
       case 'skip-guide':
       case 'enable-guide':
         if(data.action==='skip-guide')guide.skip();else guide.restart();
-        if(help)toggleHelp();else render(view);
-        if(view.run.paused)act('resume');
-        if(!sheetKind&&!upgrades.active)focusBoard();
+        if(help){
+          const settings=sheet.querySelector('.guide-settings');
+          settings.innerHTML=guideSettings(guide.enabled,data.action==='enable-guide');
+          settings.querySelector('button').focus();
+        }else{
+          render(view);
+          if(!sheetKind&&!upgrades.active)focusBoard();
+        }
         break;
       case 'dismiss-guide':guide.dismiss();render(view);focusBoard();break;
       case 'help': toggleHelp();break;
@@ -210,8 +212,11 @@ function createUI({root,onAction,onPreview,storage}){
       default:if(data.action)act(data.action);
     }
   }
+  function riskOpen(){
+    return view.run.phase==='prep'&&view.run.wave===15&&dock.querySelector('.risk-key[aria-expanded=true]');
+  }
   function toggleRisk(open){
-    field.close();
+    input.clear();field.close();
     const key=get('.risk-key');
     key.setAttribute('aria-expanded',String(open));key.nextElementSibling.hidden=!open;
     if(!open)key.focus({preventScroll:true});
@@ -275,6 +280,7 @@ function createUI({root,onAction,onPreview,storage}){
 
   function updateSheet(kind){
     const facilitator=view.run.mode==='diagnostic';
+    const previous=sheetKind;
     sheetKind=kind;
     const key=kind+phaseKey+(kind==='hangar'?JSON.stringify(hangarSelection):kind==='result'?retryVehicle:'');
     if(key===sheetKey)return;
@@ -286,12 +292,12 @@ function createUI({root,onAction,onPreview,storage}){
     }
     input.clear();
     const active=doc.activeElement,role=active.dataset?.role,name=active.name;
-    const scroll=(sheet.querySelector('.hangar')||sheet).scrollTop;
+    const scroll=(sheet.querySelector('.hangar-scroll')||sheet).scrollTop;
     let content='';
     switch(kind){
       case 'level':content=levelPanel(view.run);break;
       case 'help':content=helpPanel(view,guide.enabled);break;
-      case 'hangar':content=renderHangar(view,hangarSelection)+button(['battle','prep'].includes(view.run.phase)?'Завершить текущий и начать новый':'Начать новый забег','start-run',{className:'primary large'})+button('Назад','close-hangar',{className:'quiet large'});break;
+      case 'hangar':content=renderHangar(view,hangarSelection)+button(['battle','prep'].includes(view.run.phase)?'Завершить забег и начать новый':'Начать новый забег','start-run',{className:'primary large'})+button('Назад','close-hangar',{className:'quiet large'});break;
       case 'result':content=renderResult(view,retryVehicle);break;
       case 'receipt':content=receiptLine(view.receipt)+button('К карте','close-receipt',{className:'primary large'});break;
       case 'pause':content=pausePanel(view);break;
@@ -311,9 +317,18 @@ function createUI({root,onAction,onPreview,storage}){
       levelReadyAt=doc.defaultView.performance.now()+350;
       levelPress=null;
       sheet.querySelector('h2').focus({preventScroll:true});sheet.scrollTop=0;return;}
+    if(kind==='help'){
+      sheet.querySelector('.help').scrollTop=0;
+      sheet.querySelector('h2').focus({preventScroll:true});
+      return;
+    }
+    if(previous==='help'&&kind==='pause'){
+      sheet.querySelector('[data-action="help"]').focus();
+      return;
+    }
     const replacement=role?sheet.querySelector(`[data-role="${role}"]`):name?sheet.querySelector(`input[name="${name}"]:checked`):null;
     (replacement||sheet.querySelector('button:enabled,input:checked,select'))?.focus({preventScroll:true});
-    (sheet.querySelector('.hangar')||sheet).scrollTop=replacement?scroll:0;
+    (sheet.querySelector('.hangar-scroll')||sheet).scrollTop=replacement?scroll:0;
   }
   function html(el,value){
     if(el._last===value)return;
@@ -365,12 +380,10 @@ function createUI({root,onAction,onPreview,storage}){
     if(area.dataset.phase!==run.phase)area.dataset.phase=run.phase;
     if(area.dataset.panel!==panel)area.dataset.panel=panel;
     html(hud.scrap,String(run.scrap));
-    const status=run.phase==='battle'&&!modal?battleStatus(run):'';
+    const showStatus=run.phase==='battle'||run.phase==='prep'&&run.wave<15;
+    const status=showStatus&&!modal?battleStatus(run):'';
     hud.experience.hidden=!status;
     if(status)html(hud.experience,status);
-    const planning=run.mode==='run'&&run.phase==='prep'&&run.wave<15&&!modal;
-    hud.planning.hidden=!planning;
-    if(planning)html(hud.planning,'До уровня '+(run.level+1)+' ещё '+(run.nextLevel-run.xp)+' ОП');
     pause.hidden=run.phase==='result';
     pause.disabled=!!modal;
     if(view.notice&&view.notice!==lastNotice&&run.phase!=='battle'&&!view.receipt)announce(view.notice);
@@ -387,7 +400,7 @@ function createUI({root,onAction,onPreview,storage}){
       html(dock,modal?'':dockContent(view,step,selectedWeapon,help,panel));
     }
     const trainingDone=run.mode==='training'&&(view.tutorial.complete||view.tutorial.canContinue);
-    const tip=panel||modal?null:guide.show(view);
+    const tip=panel||modal||riskOpen()?null:guide.show(view);
     field.render(picking?{...view,pickingUpgrade:true,sectors:[]}:view,tip,!!modal||trainingDone||!!panel);
     upgrades.render(view,picking,run.wave===4&&guide.enabled&&!guide.seen('upgrade')&&run.mode==='run');
   }

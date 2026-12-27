@@ -15,7 +15,7 @@ function kill({timer=true,last=false,seed=1,scrap=8}={}){
  s.step(.2);
  return s;
 }
-test('timed ally kill freezes the whole simulation until one affordable card is paid for',()=>{
+test('timed ally kill freezes the whole simulation until one free upgrade is selected',()=>{
  const s=kill(),r=s.run;
  assert.equal(r.xp,50);assert.equal(r.paused,true);assert.ok(r.world.waveTime<.2);
  assert.deepEqual(r.levelOffers.map(c=>c.kind),['vehicle','weapon','blueprint']);
@@ -23,26 +23,34 @@ test('timed ally kill freezes the whole simulation until one affordable card is 
  for(const action of ['resume','hangar','start-wave','undo','workshop'])assert.equal(s.action(action).ok,false);
  assert.equal(s.action('level-upgrade',{id:'other'}).ok,false);
  s.step(.2,{fire:true});assert.equal(JSON.stringify(r),before);
- assert.ok(s.action('level-upgrade',card).ok);assert.equal(r.scrap,8-card.cost);
+ assert.ok(s.action('level-upgrade',card).ok);assert.equal(card.cost,0);assert.equal(r.scrap,8);
  assert.deepEqual(r.weapons[r.world.player.weaponId].upgrades,[card.id]);
  assert.equal(r.levelOffers,null);assert.equal(r.paused,false);
  assert.equal(s.action('level-upgrade',card).ok,false);assert.equal(s.exportJournal().events.filter(e=>e.type==='level-upgrade').length,1);
  const elapsed=r.time;s.step(.2);assert.ok(r.time>elapsed);
 });
-test('no scrap is never a dead end, blueprints are free and do not retrofit defenses',()=>{
- const s=kill({scrap:0}),r=s.run;
- const [vehicle,,blueprint]=r.levelOffers;
- assert.equal(s.action('level-upgrade',vehicle).ok,false);
- assert.ok(s.action('level-upgrade',blueprint).ok);
- assert.equal(r.scrap,0);assert.deepEqual(r.upgrades,[blueprint.id]);assert.ok(!r.world.base.upgrades?.length);
- assert.equal(r.nextLevel,160);
+test('every level option is usable with no scrap and only the selected target is upgraded',()=>{
+ for(const index of [0,1,2]){
+  const s=kill({scrap:0}),r=s.run;
+  assert.deepEqual(r.levelOffers.map(c=>c.cost),[0,0,0]);
+  const card=r.levelOffers[index],gun=r.weapons[r.world.player.weaponId];
+  assert.ok(s.action('level-upgrade',card).ok);
+  assert.equal(r.scrap,0);
+  assert.deepEqual(gun.upgrades,card.kind==='weapon'?[card.id]:[]);
+  assert.deepEqual(r.upgrades,card.kind==='weapon'?[]:[card.id]);
+  assert.ok(!r.world.base.upgrades?.length);
+  assert.equal(r.nextLevel,160);
+  assert.equal(r.paused,false);
+  assert.equal(s.exportJournal().events.find(e=>e.type==='level-upgrade').cost,0);
+  assert.equal(s.action('level-upgrade',card).ok,false);
+ }
 });
 test('the last kill keeps XP and the choice across settlement. No second offer at prep 4',()=>{
  const s=kill({timer:false,last:true}),r=s.run;
  assert.equal(r.xp,54);assert.equal(r.phase,'prep');assert.equal(r.scrap,11);
  const chosen=r.levelOffers[0];
  assert.ok(s.action('level-upgrade',chosen).ok);
- assert.equal(s.view().receipt.spent,chosen.cost);
+ assert.equal(s.view().receipt.spent,0);assert.equal(r.scrap,11);
  assert.equal(s.view().receipt.scrap,3);
  for(let i=0;i<2;i++){assert.ok(s.action('start-wave').ok);r.world.queue=[];s.step(.1);}
  assert.equal(r.wave,4);assert.ok(r.upgradeChosen);assert.deepEqual(r.upgradeOffers,[]);
@@ -59,7 +67,7 @@ test('mini-boss XP, exclusions and deterministic alternatives after exhausting a
   awardExperience(run,{enemyType:'heavy',miniBoss:true});
   assert.equal(run.xp,50);assert.equal(run.levelOffers.length,3);
   assert.equal(new Set(run.levelOffers.map(c=>c.id)).size,3);
-  assert.ok(run.levelOffers.some(c=>c.cost===0));
+  assert.ok(run.levelOffers.every(c=>c.cost===0));
   assert.ok(!run.levelOffers.some(c=>c.kind==='vehicle'));
  }
  assert.deepEqual(r.levelOffers,copy.levelOffers);
@@ -78,17 +86,17 @@ test('a second barrel with the same weapon gets its own upgrades. Stale choices 
  assert.equal(selectUpgrade(r,{...card,level:1}).ok,false);
  assert.equal(selectUpgrade(r,{...card,weaponId:p.weaponId}).ok,false);
  assert.equal(r.scrap,8);
- assert.ok(selectUpgrade(r,{...card,cost:0}).ok);
- assert.equal(r.scrap,8-card.cost);
+ assert.ok(selectUpgrade(r,{...card,cost:999}).ok);
+ assert.equal(card.cost,0);assert.equal(r.scrap,8);
  assert.deepEqual(r.weapons[p.secondaryWeaponId].upgrades,[card.id]);
 });
-test('paid level-up is separate from wave receipts, installation history and next attempt',()=>{
+test('free level-up is separate from wave receipts, installation history and next attempt',()=>{
  const s=kill({timer:false}),r=s.run;
  const card=r.levelOffers[0];s.action('level-upgrade',card);
  r.world.queue=[];r.world.projectiles=[];s.step(.1);
- assert.equal(s.view().receipt.scrap,3);assert.equal(s.view().receipt.spent,card.cost);
+ assert.equal(s.view().receipt.scrap,3);assert.equal(s.view().receipt.spent,0);
  assert.equal(s.action('undo').ok,false);
- assert.equal(r.scrap,11-card.cost);
+ assert.equal(r.scrap,11);
  s.action('start-wave');r.world.base.hp=0;s.step(.01);
  assert.ok(s.action('retry').ok);
  assert.equal(s.run.xp,0);assert.equal(s.run.level,1);assert.deepEqual(s.run.upgrades,[]);
@@ -133,4 +141,66 @@ test('a shared turret drive cannot be sold twice to the Spider',()=>{
  r.weapons[p.secondaryWeaponId].upgrades=['range','sticky','napalm'];
  awardExperience(r,{enemyType:'medium'});
  assert.ok(!r.levelOffers.some(c=>c.id==='guidance'));
+});
+
+const {battleStatus,levelPanel}=require('../experiments/tank-roguelite/src/ui/level.js');
+const plain=html=>html.replace(/<[^>]+>/g,' ').replace(/\s+/g,' ');
+test('experience stays relative to the current level during both preparation and battle',()=>{
+ const r=kill({timer:false,last:true}).run;
+ const prep=plain(battleStatus(r));
+ assert.match(prep,/Ур\. 2 Опыт 4\s*\/\s*110/);
+ assert.doesNotMatch(prep,/Лом/);
+ r.phase='battle';r.world.duration=90;
+ const combat=plain(battleStatus(r));
+ assert.match(combat,/Ур\. 2 Опыт 4\s*\/\s*110/);
+ assert.match(combat,/Лом 11/);
+ assert.doesNotMatch(combat,/1 опыт за танк/);
+});
+test('level cards identify both shields, distinguish an immediate upgrade from a later installation and announce resumption once',()=>{
+ const r=kill({seed:2}).run;
+ assert.equal(r.levelOffers[0].id,'shield');
+ assert.equal(r.levelOffers[2].id,'base-shield');
+ const text=plain(levelPanel(r));
+ assert.match(text,/Щит танка.*Улучшить танк.*Чертёж щита штаба.*Установка.*8.*Изучить/i);
+ assert.equal(text.match(/Бой продолжится сразу/g)?.length,1);
+ assert.doesNotMatch(text,/Останется|Действует сразу/);
+ r.scrap=1;
+ assert.equal(plain(levelPanel(r)),text);
+ assert.doesNotMatch(levelPanel(r),/ disabled|Не хватает|Установить за/);
+ const waiting=kill({timer:false,last:true,seed:1}).run;
+ assert.match(plain(levelPanel(waiting)),/Только для новых полей/);
+ assert.doesNotMatch(plain(levelPanel(waiting)),/Бой продолжится/);
+});
+test('level four offers all three choices with four or zero scrap. Only the repair crew installation costs nine',()=>{
+ for(const scrap of [0,4]){
+  const {run:r}=createSession({core,seed:41});
+  Object.assign(r,{phase:'battle',vehicle:'hover',wave:7,level:3,xp:269,nextLevel:270,scrap});
+  awardExperience(r,{enemyType:'light'});
+  assert.deepEqual(r.levelOffers.map(c=>c.id),['drive','loader','base-repair']);
+  const text=plain(levelPanel(r));
+  assert.match(text,/Скорость движения \+12%.*Улучшить танк/);
+  assert.match(text,/0,42 → 0,35 с.*Улучшить орудие/);
+  assert.match(text,/Ремонтная бригада.*70%.*Установка.*9.*Изучить/);
+  assert.doesNotMatch(levelPanel(r),/ disabled|Не хватает|Установить за/);
+  for(const choice of r.levelOffers){
+   const copy=structuredClone(r);
+   assert.ok(selectUpgrade(copy,choice).ok);
+   assert.equal(copy.scrap,scrap);
+  }
+  assert.ok(selectUpgrade(r,r.levelOffers[2]).ok);
+  assert.ok(r.upgrades.includes('base-repair'));
+  assert.ok(!r.world.base.upgrades?.includes('base-repair'));
+  const {command,undo}=require('../experiments/tank-roguelite/src/domain/run/workshop.js');
+  r.phase='prep';
+  const install={type:'install',pointId:'base',upgradeId:'base-repair'};
+  assert.equal(command(r,install).reason,'insufficient-scrap');
+  assert.equal(r.scrap,scrap);
+  r.scrap=9;
+  assert.equal(command(r,install).cost,9);
+  assert.equal(r.scrap,0);
+  assert.ok(undo(r).ok);
+  assert.equal(r.scrap,9);
+  assert.ok(r.upgrades.includes('base-repair'));
+  assert.ok(!r.world.base.upgrades?.includes('base-repair'));
+ }
 });
