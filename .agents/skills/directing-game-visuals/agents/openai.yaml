@@ -1,0 +1,6 @@
+interface:
+  display_name: "Визуальный дизайн поля"
+  short_description: "Различимость танков, угроз, объектов и проходов"
+  default_prompt: "Используй $directing-game-visuals и проверь читаемость игрового поля и различимость ключевых объектов в реальном масштабе."
+policy:
+  allow_implicit_invocation: true

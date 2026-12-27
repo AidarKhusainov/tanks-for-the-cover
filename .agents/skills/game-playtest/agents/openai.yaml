@@ -1,0 +1,6 @@
+interface:
+  display_name: "Браузерный плейтест"
+  short_description: "Проверка прохождения, ввода и автономного запуска"
+  default_prompt: "Используй $game-playtest и проверь указанный сценарий в браузере. Отдели наблюдения от предположений."
+policy:
+  allow_implicit_invocation: true

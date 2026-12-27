@@ -1,0 +1,6 @@
+interface:
+  display_name: "Ощущение боя"
+  short_description: "Настройка отдачи, ударов, эффектов и звука"
+  default_prompt: "Используй $maximizing-game-feel и разбери отклик на игровое событие и предложи проверку с неизменной симуляцией."
+policy:
+  allow_implicit_invocation: true

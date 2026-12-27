@@ -1,0 +1,6 @@
+interface:
+  display_name: "Баланс и тактика"
+  short_description: "Сравнение тактик, экономики, сборок и волн"
+  default_prompt: "Используй $evaluating-gameplay-balance и сравни обсуждаемые тактики в одинаковых условиях и назови ограничения измерений."
+policy:
+  allow_implicit_invocation: true

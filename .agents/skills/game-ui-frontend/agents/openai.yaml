@@ -1,0 +1,6 @@
+interface:
+  display_name: "Игровой интерфейс"
+  short_description: "Проектирование HUD, меню и действий игрока"
+  default_prompt: "Используй $game-ui-frontend и проработай действия игрока, их последствия и видимость поля для указанного экрана."
+policy:
+  allow_implicit_invocation: true

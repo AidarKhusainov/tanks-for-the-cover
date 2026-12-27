@@ -1,0 +1,6 @@
+interface:
+  display_name: "Проверка игровой идеи"
+  short_description: "Ищет обходы правил и мнимые тактические решения"
+  default_prompt: "Используй $stress-testing-game-concepts и проверяй предложенное правило на обходы и осмысленный выбор в двух достижимых ситуациях."
+policy:
+  allow_implicit_invocation: true
