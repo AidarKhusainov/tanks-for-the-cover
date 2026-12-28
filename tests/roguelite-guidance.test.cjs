@@ -39,6 +39,42 @@ test('an early defeat and reload keep unseen field lessons without replaying dep
   reloaded.dismiss('base');
   assert.equal(createGuide(storage).show(next.view()),null);
 });
+test('the first medium wreck hint explains keeping cover and opening the menu',()=>{
+  const s=createHeadlessSession();
+  Object.assign(s.run,{phase:'prep',wave:2});
+  s.run.world.wrecks=[{id:'body',type:'medium',x:7,y:8,hp:3}];
+  const hint=createGuide().show(s.view());
+  assert.equal(hint.target,'body');
+  assert.match(hint.text,/служит укрытием/i);
+  assert.match(hint.text,/нажмите.*меню/i);
+});
+test('restarting hints in the first battle preserves deployment lessons for the next run and reload',()=>{
+  const storage=guideStorage(),s=createHeadlessSession(),guide=createGuide(storage);
+  guide.skip();
+  assert.ok(s.action('start-wave').ok);
+  assert.equal(guide.show(s.view()),null);
+  s.action('pause');guide.restart();s.action('resume');
+  for(let i=0;i<3;i++)assert.equal(guide.show(s.view()),null);
+  for(const id of ['move','aim','defend'])assert.equal(guide.seen(id),false,id);
+  assert.equal(createGuide(storage).show(createHeadlessSession().view())?.id,'move');
+  s.action('hangar');
+  assert.ok(s.action('start-run').ok);
+  assert.equal(guide.show(s.view())?.id,'move');
+  assert.ok(s.action('start-wave').ok);
+  guide.show(s.view());
+  for(const id of ['move','aim','defend'])assert.equal(guide.seen(id),true,id);
+});
+test('restarting hints during the final battle keeps the boss lesson for the next preparation',()=>{
+  const storage=guideStorage(),s=createHeadlessSession(),guide=createGuide(storage);
+  Object.assign(s.run,{phase:'prep',wave:15});
+  assert.equal(guide.show(s.view())?.id,'boss');
+  assert.ok(s.action('start-wave').ok);
+  guide.show(s.view());
+  assert.ok(guide.seen('boss'));
+  s.action('pause');guide.restart();s.action('resume');
+  assert.equal(guide.show(s.view()),null);
+  assert.equal(createGuide(storage).seen('boss'),false);
+});
 test('the book persists skip and restart, keeping progress on movement, upgrades and the boss',()=>{
   const storage=guideStorage(),s=createHeadlessSession(),g=createGuide(storage);
   g.skip();assert.equal(createGuide(storage).enabled,false);
@@ -65,7 +101,9 @@ test('the book can replay a partial guide and explains fire discipline and the b
   assert.match(panel,/data-action="skip-guide"/);
   assert.match(panel,/<details>.*Сверхтяж/s);
   assert.doesNotMatch(visible(panel),/·|→/);
-  assert.match(visible(panel),/пропускать носителей/);
+  assert.match(visible(panel),/светлый ромб на башне/i);
+  assert.match(visible(panel),/пропускать носителей огнемёта и Теслы/i);
+  assert.match(visible(panel),/до разгона.*меньше/i);
   assert.match(visible(panel),/орудий.*двойной урон/);
   assert.match(helpPanel(view,false),/data-action="enable-guide".*Включить подсказки/);
   view.run.phase='battle';

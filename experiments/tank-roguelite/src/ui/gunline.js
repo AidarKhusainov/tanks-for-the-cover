@@ -1,5 +1,6 @@
 'use strict';
 const {icon,badge}=require('./art.js');
+const {showsTrophy,TROPHY_DIAMOND}=require('./sprites.js');
 const {escape}=require('./dom.js');
 const {TESLA_TIMING,gateLabel,directionLabel,armorHint,weaponLabel,vehicleLabel}=require('./model.js');
 const {weaponStats}=require('../domain/battle/weapons.js');
@@ -14,7 +15,8 @@ const approaches={west:'с запада',east:'с востока',north:'с се
 const vehicleName=run=>({wheels:'Колёсный танк',tracks:'Гусеничный танк'})[run.vehicle]||vehicleLabel(run.vehicle);
 
 // Use the same red hull, gold carrier turret and gun colours as the field.
-function portrait({type,carrier,weaponType,miniHp}){
+function portrait(entry){
+  const {type,weaponType}=entry,trophy=showsTrophy(entry);
   const scale={light:.75,medium:.92,heavy:1,boss:1.08}[type];
   const cylinder=weaponType==='tesla'?'#ce83ff':weaponType==='flame'?'#ff892c':'#a4c5d7';
   const barrel=y=>`<g transform="translate(0 ${y})"><path d="M6-3h20v6H6Z" fill="${cylinder}" stroke="#142333" stroke-width="2"/>
@@ -28,8 +30,10 @@ function portrait({type,carrier,weaponType,miniHp}){
       <path d="M-14-4v9m3-9v9" stroke="#842d3a" stroke-width="2"/>
       ${type==='heavy'||type==='boss'?'<path d="M-14-11h29m-29 22h29" stroke="#ff6248" stroke-width="3"/>':''}
       ${type==='boss'?barrel(-5)+barrel(5):barrel(0)}
-      <rect x="-8" y="-8" width="18" height="16" rx="${type==='light'?8:4}" fill="#ff6248" stroke="${carrier||miniHp?'#ffe075':'#142333'}" stroke-width="2.5"/>
-      <path d="M-5-3h11v8H-5Z" fill="#ae3430"/><path d="M-5-4h8" stroke="#ffe09a" stroke-width="2"/>
+      ${trophy?`<circle r="9" fill="#142333" stroke="#ffe075" stroke-width="2"/>
+        <rect x="-4" y="-4" width="8" height="8" transform="rotate(45)" fill="${TROPHY_DIAMOND}"/>`:
+        `<rect x="-8" y="-8" width="18" height="16" rx="${type==='light'?8:4}" fill="#ff6248" stroke="#142333" stroke-width="2.5"/>
+        <path d="M-5-3h11v8H-5Z" fill="#ae3430"/><path d="M-5-4h8" stroke="#ffe09a" stroke-width="2"/>`}
     </g></svg>`;
 }
 

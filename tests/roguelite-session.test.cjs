@@ -100,6 +100,32 @@ test('lost point location and voluntary dismantle remain distinguishable on resu
  const s=create();const r=s.run;r.phase='battle';r.world.base.hp=0;r.lastPointLoss={wave:1,pointId:'east',x:22,y:9};r.world.emplacements=[{id:'west',kind:'point',x:6,y:9,r:.45,hp:100}];s.step(.02,{});assert.ok(r.result.lastPoint.includes('утрачена'));assert.ok(r.result.lastPoint.includes('1'));
 });
 
+test('scouting during battle and pause skips hidden fire sectors but keeps the cannon sight in battle',t=>{
+ const {createDiagnosticScene}=require('../experiments/tank-roguelite/src/application/diagnostic-scene.js');
+ const s=create(createDiagnosticScene('fork-difficult-preparation',{core}));
+ const prep=s.view();
+ assert.deepEqual(prep.sectors.map(zone=>zone.points.length),[48,48]);
+ const preview=s.preview({type:'repair',amount:5});
+ assert.ok(preview.ok);
+ assert.deepEqual(preview.sectors.filter(zone=>zone.id!=='player'),prep.sectors);
+
+ assert.ok(s.action('start-wave').ok);
+ const raycast=t.mock.method(s.simulation.geometry,'raycast');
+ const battle=s.view();
+ assert.equal(battle.futureAttack.wave,7);
+ assert.equal(battle.futurePaths,prep.futurePaths);
+ assert.ok(battle.aim);
+ assert.equal(raycast.mock.callCount(),1);
+ assert.deepEqual(battle.sectors,[]);
+
+ assert.ok(s.action('pause').ok);
+ raycast.mock.resetCalls();
+ const paused=s.view();
+ assert.equal(paused.aim,null);
+ assert.equal(raycast.mock.callCount(),0);
+ assert.deepEqual(paused.sectors,[]);
+});
+
 test('battle views retain scouting and defer route searches until preparation',()=>{
  const s=create({arenaId:'fork-large'}),r=s.run,w=r.world;
  Object.assign(r,{phase:'prep',wave:6,choices:{6:'raid'},upgradeChosen:true});

@@ -2,7 +2,7 @@
 const test=require('node:test'),assert=require('node:assert/strict');
 const core=require('./load-core.cjs');
 const {createSession}=require('../experiments/tank-roguelite/src/application/session.js');
-function kill({timer=true,last=false,seed=1,scrap=8}={}){
+function kill({timer=true,last=false,seed=1,scrap=8,miniBoss=false}={}){
  const s=createSession({core,seed}),r=s.run,w=r.world;
  r.scrap=scrap;
  s.action('start-wave');
@@ -10,6 +10,7 @@ function kill({timer=true,last=false,seed=1,scrap=8}={}){
  w.duration=timer?90:0;
  w.queue=last?[]:[{at:6,type:'light',lane:'west',id:'later'}];
  w.enemies=[{id:'hit',kind:'enemy',side:'enemy',lane:'west',type:'light',entry:{axis:'y',end:w.base.y,sign:1,lip:w.base.y},angle:0,x:w.base.x,y:w.base.y-2,r:.4,alive:true,hp:1,maxHp:20}];
+ if(miniBoss)Object.assign(w.enemies[0],{type:'heavy',miniBoss:true,weaponType:'cannon'});
  w.projectiles=[{id:'test',x:w.base.x,y:w.base.y-1.5,dx:0,dy:-1,speed:20,remaining:3,damage:9,excludeIds:['base'],
   source:{side:'player',ownerId:'player',mountId:'base',weaponType:'cannon',weaponId:w.player.weaponId,origin:{x:w.base.x,y:w.base.y}}}];
  s.step(.2);
@@ -145,6 +146,17 @@ test('a shared turret drive cannot be sold twice to the Spider',()=>{
 
 const {battleStatus,levelPanel}=require('../experiments/tank-roguelite/src/ui/level.js');
 const plain=html=>html.replace(/<[^>]+>/g,' ').replace(/\s+/g,' ');
+test('a level choice confirms the trophy from this wave during battle and after settlement only',()=>{
+ for(const last of [false,true]){
+  const r=kill({timer:false,last,miniBoss:true}).run;
+  const text=plain(levelPanel(r));
+  assert.match(text,/Трофей волны — «Пушка»/);
+  assert.match(text,last?/Волна отбита/:/Бой продолжится сразу/);
+  if(!last)assert.doesNotMatch(text,/на складе/i);
+  r.wave++;
+  assert.doesNotMatch(plain(levelPanel(r)),/Трофей/);
+ }
+});
 test('experience stays relative to the current level during both preparation and battle',()=>{
  const r=kill({timer:false,last:true}).run;
  const prep=plain(battleStatus(r));

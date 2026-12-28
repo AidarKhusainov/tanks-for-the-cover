@@ -335,7 +335,12 @@ function stepProjectiles(run, dt, geometry, emit) {
   for (const shot of run.world.projectiles) {
     const travel = Math.min(shot.remaining, shot.speed * dt), end = { x: shot.x + shot.dx * travel, y: shot.y + shot.dy * travel };
     const hit = geometry.raycast(run, shot, end, { excludeIds: shot.excludeIds });
-    if (hit) applyDamage(run, hit.object, projectileDamage(shot, hit.object), shot.source, geometry, emit);
+    if (hit?.kind === 'wall') {
+      const chip = { kind: 'wall-chip', x: shot.x + shot.dx * travel * hit.t, y: shot.y + shot.dy * travel * hit.t, ttl: .16 };
+      const previous = run.world.effects.find(fx => fx.kind === 'wall-chip' && distance(fx, chip) < .3);
+      if (previous) Object.assign(previous, chip);
+      else run.world.effects.push(chip);
+    } else if (hit) applyDamage(run, hit.object, projectileDamage(shot, hit.object), shot.source, geometry, emit);
     else {
       Object.assign(shot, end, { remaining: shot.remaining - travel });
       if (shot.remaining > EPS && (!geometry.onBoard || geometry.onBoard(end.x, end.y))) surviving.push(shot);

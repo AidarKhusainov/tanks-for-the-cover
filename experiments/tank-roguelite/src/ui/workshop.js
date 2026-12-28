@@ -66,6 +66,7 @@ function purchase(view,label,action,symbol,detail='',danger=false,equipApply=fal
   const reason=result.reason==='insufficient-scrap'?(armor?'Мало лома':'Не хватает лома.'):reasonLabel(result.reason);
   const move=equipApply&&result.ok;
   const command=commandButton(label,action,{artwork:symbol,danger,equipApply,cost:result.required??result.cost,refund:result.refund,
+    balance:result.ok&&result.cost&&!isBaseHealth(action)?`${view.run.scrap} → ${result.state.scrap}`:'',
     disabled:!result.ok,detail:result.ok?(move?'':detail):reason});
   return move&&detail?command+`<p class="gun-moves">${escape(detail)}</p>`:command;
 }
@@ -86,7 +87,7 @@ function targeting(view,object){
   const active=!!object.skipCarriers;
   const action={type:'skip-carriers',pointId:object.id,enabled:!active};
   return `<button type="button" class="operation" data-command="${escape(JSON.stringify(action))}"
-    title="Не стрелять по танкам с трофейным орудием" aria-pressed="${active}"${view.quote(action).ok?'':' disabled'}>${icon('aim')}
+    title="Не стрелять по носителям огнемёта и Теслы" aria-pressed="${active}"${view.quote(action).ok?'':' disabled'}>${icon('aim')}
     <span class="operation-title">Пропускать носителей</span><b aria-hidden="true">${active?'Вкл.':'Выкл.'}</b></button>`;
 }
 
@@ -333,7 +334,7 @@ function barricadePanel(view,body){
     '<label class="field">Направление секций<select data-role="barricade-orientation"><option value="0">Запад — восток</option><option value="90">Север — юг</option></select></label>'+
     '<label class="field">Расположение<select data-role="barricade-distribution"><option value="split">По одной с каждой стороны</option><option value="negative">Обе к западу</option><option value="positive">Обе к востоку</option></select></label>'+
     '<div id="barricade-forecast" data-barricade-forecast aria-live="polite"></div>'+
-    commandButton('Построить',action,{artwork:'barricade',cost:ECONOMY.barricade,disabled:!view.quote(action).ok});
+    purchase(view,'Построить',action,'barricade');
 }
 
 function wreckMenu(view,model,body,selectedId){

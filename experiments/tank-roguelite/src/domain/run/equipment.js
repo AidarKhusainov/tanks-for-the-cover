@@ -8,6 +8,9 @@ function createWeapon(run,type,location,source=null) {
   run.weapons[id]=weapon;
   return weapon;
 }
+function dropsTrophy({miniBoss,carrier,weaponType}) {
+  return !!miniBoss || (!!carrier && weaponType!=='cannon');
+}
 function handleEquipmentEvent(run,event) {
   if(event.type!=='enemy-killed' || event.confirmed===false || (event.runId && event.runId!==run.id)) return {ok:false,events:[],reason:'irrelevant-event'};
   const wave=event.wave??run.wave;
@@ -18,10 +21,10 @@ function handleEquipmentEvent(run,event) {
     const body=run.world.wrecks.find(w=>w.id===event.wreck.id);
     if(body) body.expiresAfterWave=wave+(body.type==='heavy'?2:1);
   }
-  if(!event.miniBoss && (!event.carrier || event.weaponType==='cannon')) return {ok:true,events:[]};
+  if(!dropsTrophy(event)) return {ok:true,events:[]};
   const weapon=createWeapon(run,event.miniBoss?'cannon':event.weaponType,{kind:'reserve'},{runId:run.id,wave,enemyId:event.enemyId});
   if(!run.pendingWeapons.includes(weapon.id)) run.pendingWeapons.push(weapon.id);
   if(!run.carrierClaimed) {run.carrierClaimed=true;run.freeConnections+=1;}
-  return {ok:true,events:[{type:'trophy-secured',weaponId:weapon.id,weaponType:weapon.type}]};
+  return {ok:true,events:[{type:'trophy-secured',weaponId:weapon.id,weaponType:weapon.type,x:event.x,y:event.y}]};
 }
-module.exports={createWeapon,handleEquipmentEvent};
+module.exports={createWeapon,dropsTrophy,handleEquipmentEvent};

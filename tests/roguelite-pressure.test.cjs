@@ -44,6 +44,15 @@ test('gate, help and tutorial identify the actual boss and repeating escort befo
   assert.deepEqual(lanes,new Set(['north','west','east']));
 });
 
+test('the boss and smaller tanks can round opposite sides of the same wall without a breach',()=>{
+  const s=diagnosticSession();
+  Object.assign(s.run,{wave:15,seed:2,phase:'prep'});
+  s.run.world.wrecks=[{id:'wreck',kind:'wreck',x:5.35,y:7.2,r:.45,hp:45}];
+  const west=s.view().paths.filter(p=>p.lane==='west'&&p.count!==0);
+  assert.deepEqual(west.map(p=>[p.type,p.count,p.points[1].y]),[['boss',1,13.75],['light',4,8.25]]);
+  assert.ok(west.every(p=>p.decision==='advance'));
+});
+
 test('blocked entrances delay the first and following escorts without a backlog',()=>{
   const {stepBattle}=require('../experiments/tank-roguelite/src/domain/battle/simulation.js');
   const r=makeRun(),w=r.world,events=[];

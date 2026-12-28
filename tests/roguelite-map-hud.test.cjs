@@ -7,6 +7,7 @@ const {shell,dockContent}=require('../experiments/tank-roguelite/src/ui/layout.j
 const {pathLayers,visibleSectors}=require('../experiments/tank-roguelite/src/ui/model.js');
 const {renderObjectMenu}=require('../experiments/tank-roguelite/src/ui/workshop.js');
 const {renderChoices}=require('../experiments/tank-roguelite/src/ui/choices.js');
+const {battleStatus}=require('../experiments/tank-roguelite/src/ui/level.js');
 const scene=kind=>createHeadlessSession(createDiagnosticScene('fork-'+kind,{core}));
 const controls=s=>dockContent(s.view(),s.view().launch.step);
 test('game starts on the map with one menu and no global health tracks',()=>{
@@ -24,6 +25,27 @@ test('battle keeps only the wave index and no advance forecast, even with a know
   assert.deepEqual(visibleSectors(v),[]);
   assert.match(controls(s),/data-role="battle-wave"/);
   assert.doesNotMatch(controls(s),/Врагов|Разведка|Оборона|Сопровождение|data-action/);
+});
+test('ram countdown follows the live interception cost, HQ shield and mines',()=>{
+  const s=scene('finale'),w=s.run.world,{x,y}=w.base;
+  assert.ok(s.action('start-wave').ok);
+  const boss=require('./roguelite-battle-utils.cjs').enemy({type:'boss',r:.7,x,y:y-4.4,
+    bossPhase:'warning',phaseTime:1,chargeStart:{x,y:y-4.4},chargeEnd:{x,y},bodyAngle:Math.PI/2});
+  Object.assign(w,{enemies:[boss],queue:[],emplacements:[],wrecks:[],mines:[]});
+  const hud=()=>{s.step(1/60,{});return battleStatus(s.run);};
+  assert.match(hud(),/Таран · 1,0 с.*Штаб не выдержит/);
+  w.base.upgrades=['base-shield'];
+  assert.match(hud(),/Щит штаба готов/);
+  w.base.shieldCooldown=3;
+  assert.match(hud(),/Штаб не выдержит/);
+  Object.assign(w.player,{x,y:y-1.6,hp:55});
+  assert.match(hud(),/Танк не остановит/);
+  w.player.hp=56;
+  assert.match(hud(),/Перехват −55 HP/);
+  w.player.y=y-2.5;
+  assert.match(hud(),/Перехват −27 HP/);
+  w.mines.push({id:'m',kind:'mine',x,y:y-3,r:.85,charges:1,damage:70});
+  assert.match(hud(),/Мина на пути/);
 });
 test('HQ opens storage independently of its installed gun',()=>{
   const s=scene('finale'),html=renderObjectMenu(s.view(),'base');

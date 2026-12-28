@@ -8,6 +8,22 @@ function fire(run, target, events = []) {
   return fireWeapon(run, run.world.player, target, makeGeometry(), (type, detail) => events.push({ type, ...detail }));
 }
 
+test('twin bullets leave one brief mark where they meet the wall without dealing damage', () => {
+  const run = makeRun(), geometry = makeGeometry();
+  geometry.arena.walls.push({ x: 5.5, y: 4, w: 1, h: 2 });
+  Object.assign(run.weapons['r1:starter'], { type: 'mg', upgrades: ['twin'] });
+  fire(run, { x: 6, y: 5 });
+  stepProjectiles(run, .05, geometry, assert.fail);
+  assert.equal(run.world.effects.length, 0);
+  stepProjectiles(run, .1, geometry, assert.fail);
+  assert.equal(run.world.projectiles.length, 0);
+  assert.equal(run.world.effects.length, 1);
+  const mark = run.world.effects[0];
+  assert.equal(mark.kind, 'wall-chip');
+  assert.ok(Math.hypot(mark.x - 5, mark.y - 4.25) < 1e-8);
+  assert.ok(mark.ttl > 0 && mark.ttl <= .2);
+});
+
 test('cannon is consumed by its first victim before the new corpse exists', () => {
   const run = makeRun(), events = []; run.world.enemies = [enemy({ hp: 1 })];
   fire(run, { x: 15, y: 2 }, events); stepProjectiles(run, .3, makeGeometry(), (type, d) => events.push({ type, ...d }));
@@ -15,6 +31,7 @@ test('cannon is consumed by its first victim before the new corpse exists', () =
   assert.equal(run.world.wrecks[0].hp, run.world.wrecks[0].maxHp);
   assert.equal(events.filter(e => e.type === 'enemy-killed').length, 1);
   assert.equal(events.find(e => e.type === 'weapon-hit').weaponId, 'r1:starter');
+  assert.deepEqual(run.world.effects.map(fx => fx.kind), ['hit']);
 });
 
 test('carrier killed in a gate reports its weapon once without a corpse', () => {
@@ -108,6 +125,7 @@ test('canonical range upgrades affect tank, base and point equally', () => {
     gun.location = { kind, ...(kind === 'point' ? { id: mount.id } : {}) }; run.world.enemies = [enemy({ x: 10.8, hp: 100 })];
     fireWeapon(run, mount, run.world.enemies[0], geometry, () => {}); stepProjectiles(run, 1, geometry, () => {});
     assert.equal(run.world.enemies[0].hp, 100, kind);
+    assert.equal(run.world.effects.length, 0, kind);
     gun.upgrades.push('range'); mount.cooldown = 0;
     fireWeapon(run, mount, run.world.enemies[0], geometry, () => {}); stepProjectiles(run, 1, geometry, () => {});
     assert.equal(run.world.enemies[0].hp, 76, kind);

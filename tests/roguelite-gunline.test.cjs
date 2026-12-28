@@ -80,7 +80,35 @@ test('a carrier mini-boss exposes both HP and weapon type',()=>{
 });
 
 const {renderObjectMenu}=require('../experiments/tank-roguelite/src/ui/workshop.js');
-const {createWeapon}=require('../experiments/tank-roguelite/src/domain/run/equipment.js');
+const {createWeapon,handleEquipmentEvent}=require('../experiments/tank-roguelite/src/domain/run/equipment.js');
+const {tank}=require('../experiments/tank-roguelite/src/ui/sprites.js');
+
+test('the portrait, practice target and live tank share a trophy diamond only for gun drops',()=>{
+  const s=createHeadlessSession();
+  function diamond(actor){
+    let mark,angle=0;
+    const c={save(){},restore(){},translate(){},scale(){},beginPath(){},arc(){},stroke(){},fill(){},
+      rotate(a){angle+=a;},
+      fillRect(x,y,w,h){
+        if(x===y&&w===h&&w===-2*x&&Math.abs(angle-Math.PI/4)<1e-8)mark=this.fillStyle;
+      }};
+    tank(c,{...actor,x:3,y:4,alive:true,side:'enemy',hp:70,maxHp:125,angle:.73},s.run);
+    return mark;
+  }
+  for(const [wave,expected] of [[2,'flame'],[4,'tesla'],[5,'cannon'],[6,undefined]]){
+    Object.assign(s.run,{phase:'prep',wave,seed:1});
+    const view=s.view(),entry=view.attack.queue.find(e=>e.type==='heavy');
+    const {type,carrier,weaponType,miniHp}=entry,enemy={type,carrier,weaponType,miniBoss:!!miniHp};
+    const {events}=handleEquipmentEvent(s.run,{type:'enemy-killed',enemyId:entry.id,carrier,weaponType,miniBoss:enemy.miniBoss});
+    assert.equal(events[0]?.weaponType,expected);
+    const portrait=renderGunline(view,entry.lane).split('data-trial-index="'+view.attack.queue.indexOf(entry)+'"')[1].split('</svg>')[0];
+    const color=portrait.match(/transform="rotate\(45\)" fill="([^"]+)"/)?.[1];
+    assert.equal(!!color,!!expected,'portrait, wave '+wave);
+    assert.equal(diamond(entry),color,'practice, wave '+wave);
+    assert.equal(diamond(enemy),color,'battle, wave '+wave);
+  }
+});
+
 function workbench(){
   const s=createHeadlessSession(),r=s.run;
   Object.assign(r,{phase:'prep',wave:6,scrap:4});

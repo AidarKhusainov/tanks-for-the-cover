@@ -79,6 +79,28 @@ test('the bank lets the player cover a crossing through water or retreat behind 
   assert.ok(!geometry.visible(run,{x:17,y:22},{x:17,y:31}));
 });
 
+test('the northern forecast splits at the wreck, then regroups when the mine opens the west gap',()=>{
+  const {createDiagnosticScene}=require('../experiments/tank-roguelite/src/application/diagnostic-scene.js');
+  const {createSession}=require('../experiments/tank-roguelite/src/application/session.js');
+  const session=createSession({core,...createDiagnosticScene('mirage-gardens-alleys',{core})});
+  const north=view=>view.paths.filter(p=>p.lane==='north'&&p.count!==0);
+  assert.equal(north(session.view()).length,2);
+  const [breach,bypass]=north(session.view());
+  assert.equal(breach.targetId,'middle');
+  assert.equal(breach.decision,'breach');
+  assert.equal(breach.count,1);
+  assert.equal(bypass.count,4);
+  assert.equal(bypass.points[1].x,42.25);
+  const build=(wreckId,kind)=>({type:'build',wreckId,kind});
+  assert.ok(session.action('workshop',{command:build('middle','barricade')}).ok);
+  const mine=build('west','mine');
+  const preview=north(session.preview(mine));
+  assert.deepEqual(preview.map(route=>route.count),[2,3]);
+  assert.equal(preview[1].points[1].x,23.25);
+  assert.ok(session.action('workshop',{command:mine}).ok);
+  assert.deepEqual(north(session.view()),preview);
+});
+
 test('the garden puzzle lets both columns trigger one mine in live wave six',()=>{
   const {createDiagnosticScene}=require('../experiments/tank-roguelite/src/application/diagnostic-scene.js');
   const {createSession}=require('../experiments/tank-roguelite/src/application/session.js');

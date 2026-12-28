@@ -2,9 +2,24 @@
 const {escape}=require('./dom.js');
 const {badge,icon}=require('./art.js');
 const {weaponLabel,vehicleLabel}=require('./model.js');
+const {shieldReady}=require('./signals.js');
 const {FINAL_WAVE}=require('../content/waves.js');
 const {BLUEPRINTS}=require('../content/economy.js');
 const {descriptions}=require('../content/upgrades.js');
+
+function ramImpact(threat,base){
+ if(!threat)return '';
+ if(threat.blockedByAlly)return 'Путь перекрыт';
+ if(threat.lethalTank)return 'Танк не остановит';
+ if(threat.kind==='player')return threat.tankDamage?'Перехват −'+threat.tankDamage+' HP':'Перехват без урона';
+ if(threat.kind==='mine')return 'Мина на пути';
+ if(threat.kind==='base'){
+  if(!threat.damage)return 'Штаб без урона';
+  if(shieldReady(base))return 'Щит штаба готов';
+  return base.hp<=threat.damage?'Штаб не выдержит':'Штаб −'+threat.damage+' HP';
+ }
+ return ['wall','enemy','point','barricade','wreck'].includes(threat.kind)?'Путь перекрыт':'';
+}
 
 function battleStatus(run){
  const {world,level,xp,nextLevel}=run;
@@ -15,8 +30,11 @@ function battleStatus(run){
   let state='Открыта корма';
   if(boss.stun>1e-8)state='Оглушён '+time(boss.stun)+(boss.bossPhase==='pause'?' · ×2':'');
   else if(boss.bossPhase==='pause')state='Урон ×2 · '+time(boss.phaseTime);
-  else if(boss.bossPhase==='warning')state='Таран · '+time(boss.phaseTime);
-  else if(boss.bossPhase==='charge')state='Таран!';
+  else if(boss.bossPhase==='warning'||boss.bossPhase==='charge'){
+   state=boss.bossPhase==='warning'?'Таран · '+time(boss.phaseTime):'Таран!';
+   const impact=ramImpact(boss.threat,world.base);
+   if(impact)state+='<br>'+impact;
+  }
   return `<span>Сверхтяж</span>${Math.ceil(boss.hp)} HP<i style="--progress:${100*boss.hp/boss.maxHp}%"></i><b>${state}</b>`;
  }
  if(run.mode!=='run')return '';
@@ -28,6 +46,9 @@ function battleStatus(run){
 
 function levelPanel(run){
  const player=run.world.player;
+ const wave=run.phase==='prep'?run.wave-1:run.wave;
+ const trophy=Object.values(run.weapons).find(gun=>gun.source?.wave===wave);
+ const reward=trophy?` Трофей волны — «${escape(weaponLabel(trophy.type))}».`:'';
  const cards=run.levelOffers.map((card,i)=>{
   const gun=run.weapons[card.weaponId];
   const blueprint=card.kind==='blueprint';
@@ -48,7 +69,7 @@ function levelPanel(run){
     </span></button>`;
  });
  return `<h2 class="level-heading" tabindex="-1">${icon('up')} Уровень ${run.level}</h2>
-  <p>Выберите одно улучшение. ${run.phase==='battle'?'Бой продолжится сразу.':'Волна отбита.'}</p>
+  <p>Выберите одно улучшение. ${run.phase==='battle'?'Бой продолжится сразу.':'Волна отбита.'}${reward}</p>
   <div class="level-cards">${cards.join('')}</div>`;
 }
 

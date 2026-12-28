@@ -27,6 +27,9 @@
 .popup-content .armor-option button:disabled .cost{grid-column:3;grid-row:1/3}
 .popup-content .armor-option button:disabled .consequence{grid-column:2;grid-row:2;font-size:12px}
 .popup-content .operation .consequence{margin-top:0}
+.popup-content .operation .cost:has(.scrap-balance){display:grid;grid-template-columns:1fr auto;text-align:right;row-gap:0}
+.scrap-balance{grid-column:1/-1;font-size:12px;white-space:nowrap;font-weight:normal}
+.operation:has(.scrap-balance) .operation-title .after{position:static}
 .popup-content .stack p{margin:0 0 2px}
 .popup-content .warning{color:#ffcb82}
 .popup-content .operation[aria-pressed=false] b{color:var(--muted)}

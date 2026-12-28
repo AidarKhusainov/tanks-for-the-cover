@@ -47,7 +47,7 @@ const {renderObjectMenu}=require('../experiments/tank-roguelite/src/ui/workshop.
 const {signalText}=require('../experiments/tank-roguelite/src/ui/signals.js');
 const {stepEmplacements}=require('../experiments/tank-roguelite/src/domain/battle/emplacements.js');
 const {placeCard}=require('../experiments/tank-roguelite/src/ui/map.js');
-const {createFrameClock}=require('../experiments/tank-roguelite/src/main.js');
+const {createFrameClock,needsFrame}=require('../experiments/tank-roguelite/src/main.js');
 
 test('the last offer cannot sell a repair crew that would only heal after winning',()=>{
   for(let seed=1;seed<=100;seed++){
@@ -110,6 +110,17 @@ test('guide placement keeps an adjacent player clickable',()=>{
   const player={x:520,y:350,r:28};
   const card=placeCard({x:400,y:350,r:38},{width:1200,height:720},{width:254,height:166},[player]);
   assert.ok(card.x>548||card.x+254<492||card.y>378||card.y+166<322);
+});
+
+test('a paused field requests frames only for animated water',()=>{
+  const {ARENAS}=require('../experiments/tank-roguelite/src/content/arenas.js');
+  const view={run:{paused:true},arena:ARENAS.fork};
+  assert.equal(needsFrame(view,false),false);
+  view.arena=ARENAS['mirage-gardens'];
+  assert.equal(needsFrame(view,false),true);
+  assert.equal(needsFrame(view,true),false);
+  view.run.paused=false;
+  assert.equal(needsFrame(view,true),true);
 });
 
 test('browser clock consumes exactly 600 ticks at any steady frame rate without losing taps',()=>{

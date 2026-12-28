@@ -62,7 +62,13 @@ function drawEffects(c,world){
   for(const fx of world.effects){
     if(fx.kind==='mine'||fx.kind==='sapper-cancelled')continue;
     c.save();c.globalAlpha=Math.min(1,fx.ttl*6);c.translate(fx.x,fx.y);
-    if(fx.kind==='flame'){
+    if(fx.kind==='wall-chip'){
+      for(let i=0;i<3;i++){
+        c.rotate(Math.PI*2/3);
+        block(c,.17,-.09,.21,.18,'#3b4146');
+        block(c,.2,-.06,.15,.12,'#e1ded3');
+      }
+    }else if(fx.kind==='flame'){
       c.rotate(fx.angle);
       for(let i=0;i<17;i++){
         const a=fx.coneAngle*(i/16-.5),r=(fx.lengths?.[i]??fx.range)*(.75+Math.sin(i*3+fx.ttl*34)*.15);
@@ -203,7 +209,7 @@ function drawBoard(canvas,view,{preview,command,selectedId,selectedWeapon,guided
   const focus=to&&{id:to.id,type:proposal.state.weapons[selectedWeapon].type};
   if(frame?.sector)drawSectors(c,[frame.sector],{id:'player',type:run.weapons[trial.secondary?world.player.secondaryWeaponId:world.player.weaponId].type});
   else drawSectors(c,['tank','secondary'].includes(command?.target?.kind)?sectors:sectors.filter(s=>!['player','secondary'].includes(s.id)),focus);
-  for(const layer of pathLayers({...view,paths:proposal?.paths||view.paths}))drawPaths(c,layer.paths,layer);
+  for(const layer of pathLayers({...view,paths:proposal?.paths||view.paths}))drawPaths(c,layer.paths,layer,fit.scale/ratio);
   gates(c,view);
   if(frame)drawAim(c,{run:frame.scene,aim:frame.aim},Math.max(1,22*ratio/fit.scale));
   else {
@@ -219,7 +225,7 @@ function drawBoard(canvas,view,{preview,command,selectedId,selectedWeapon,guided
   drawChargeLanes(c,view);
   drawWorld(c,scene,guided||!!frame,ghost,{arena:view.arena,selectedId,pickingUpgrade:view.pickingUpgrade,artTime,
     trial:frame,bounds:trial?.bounds,scale:fit.scale/ratio});
-  if(proposal?.access)drawPaths(c,proposal.access,{color:'#9bffe9',ink:'#146153',dash:[]});
+  if(proposal?.access)drawPaths(c,proposal.access,{color:'#9bffe9',ink:'#146153',dash:[]},fit.scale/ratio);
   drawBattleSignals(c,view);
   if(run.phase==='prep'){
     if(proposal&&command?.type==='build'&&command.kind!=='mine'){

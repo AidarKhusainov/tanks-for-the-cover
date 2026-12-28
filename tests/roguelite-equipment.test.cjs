@@ -5,10 +5,12 @@ const {createWeapon,handleEquipmentEvent}=require('../experiments/tank-roguelite
 
 test('a carrier killed in a gate grants one gun even after repeated death delivery',()=>{
   const run=makeRun();
-  handleEquipmentEvent(run,death({inGate:true}));
-  handleEquipmentEvent(run,death({inGate:true}));
+  const kill=death({inGate:true,x:0,y:10.5});
+  const {events}=handleEquipmentEvent(run,kill);
+  assert.deepEqual(handleEquipmentEvent(run,kill).events,[]);
   assert.equal(run.pendingWeapons.length,1);
   const gun=run.weapons[run.pendingWeapons[0]];
+  assert.deepEqual(events,[{type:'trophy-secured',weaponId:gun.id,weaponType:'flame',x:kill.x,y:kill.y}]);
   assert.equal(gun.type,'flame');
   assert.deepEqual(gun.source,{runId:'r',wave:1,enemyId:'e1'});
   assert.equal(run.freeConnections,1);

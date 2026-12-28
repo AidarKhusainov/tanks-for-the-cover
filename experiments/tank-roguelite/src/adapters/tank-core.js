@@ -5,8 +5,10 @@ const {measureTravel}=require('../domain/battle/barricade-movement.js');
 const {segmentDistance}=require('../domain/battle/defenses.js');
 const {entryLine}=require('../domain/battle/vehicles.js');
 const {routeAroundBarricades,live}=require('./barricade-routing.js');
-const {directBreachTarget}=require('../domain/battle/targets.js');
+const {cachedPath,directBreachTarget}=require('../domain/battle/targets.js');
 const contains=(rect,x,y)=>x>=rect.x&&x<=rect.x+rect.w&&y>=rect.y&&y<=rect.y+rect.h;
+// A wider hull can turn earlier or use extra waypoints along the same road.
+const follows=(points,road,tolerance)=>points.every(p=>road.some((b,i)=>i&&segmentDistance(road[i-1],b,p)<=tolerance));
 function createGeometry(core,arena){
  if(typeof core?.Geometry!=='function')throw new Error('В ядре отсутствует Geometry API');
  const config={W:arena.width,H:arena.height,WALLS:arena.walls,BASE_RECT:{x:arena.base.x-arena.base.w/2,y:arena.base.y-arena.base.h/2,w:arena.base.w,h:arena.base.h}};
@@ -135,14 +137,15 @@ function createGeometry(core,arena){
    const zones=run.world.emplacements.some(p=>live(p)||p.hp>0&&p.upgrades?.includes('point-slow'));
    const lanes=[...new Set(plan.groups.flatMap(g=>g.otherLane?[g.lane,g.otherLane]:[g.lane]))];
    return lanes.flatMap(lane=>{
-    const types=plan.groups.filter(g=>g.lane===lane || g.otherLane===lane).flatMap(g=>g.types.map(t=>t.split(':')[0]));
+    const groups=plan.groups.filter(g=>g.lane===lane || g.otherLane===lane);
+    const types=groups.flatMap(g=>g.types.map(t=>t.split(':')[0]));
     const lead=types.find(t=>t==='heavy'||t==='boss')||types[0];
-    return [...new Set(allTypes||zones?[lead,...types]:[lead])].map(type=>{
+    const paths=[...new Set(allTypes||zones?[lead,...types]:[lead])].flatMap(type=>{
      const {r,speed}=ENEMIES[type];
      const actor={id:'preview',kind:'enemy',type,r,speed,...api.spawn(lane)};
      const base=run.world.base;
      let target=type==='boss'?openingBlocker(run,actor,api)?.hit:directBreachTarget(run,actor,base,api);
-     let points=api.path(run,actor,target||base);
+     let points=cachedPath(run,actor,target||base,api);
      let decision=target?'breach':points?'advance':'blocked';
      if(!target && !points && (type!=='boss'||arena.bridge)){
       target=api.barricadeObstruction(run,actor,base);
@@ -153,7 +156,17 @@ function createGeometry(core,arena){
       if(points && !target)decision='clear-wreck';
      }
      const routes={lane,type,points:points||[],targetId:target?.id??null,decision};
-     if(!zones && !allTypes)return routes;
+     if(!zones && !allTypes){
+      // Without slowing zones light and medium tanks share a route. The heavy
+      // has already considered that same bypass when choosing to breach.
+      const escorts=[...new Set(types.filter(t=>t!==lead))];
+      if((target||type==='boss')&&escorts.length){
+       const bypass=type==='heavy'?cachedPath(run,actor,base,api):
+        api.path(run,{...actor,type:escorts[0],r:ENEMIES[escorts[0]].r},base);
+       if(bypass)return [routes,...escorts.map(type=>({lane,type,points:bypass,targetId:null,decision:'advance'}))];
+      }
+      return routes;
+     }
      const {axis,edge,sign}=entryLine(actor,lane,arena);
      const outside={...actor,[axis]:edge-sign*r};
      const ids=new Set();
@@ -164,6 +177,22 @@ function createGeometry(core,arena){
      const hqSeconds=decision==='advance'&&measure?entry.weighted/BATTLE.entrySpeed+measure.weighted/speed:null;
      return {...routes,barricadeIds:[...ids],entryDelay,hqSeconds,delay:entryDelay+(measure?measure.extra/speed:0)};
     });
+    // Keep per-type timings for the workshop, draw coincident paths once.
+    if(paths.length>1){
+     const fixed=!plan.duration&&!groups.some(g=>g.otherLane);
+     for(const route of paths){
+      const tolerance=lead==='boss'?1.25:.3;
+      const same=paths.find(p=>p===route||p.targetId===route.targetId&&p.count!==0&&
+       follows(p.points,route.points,tolerance)&&follows(route.points,p.points,tolerance));
+      if(same!==route)route.count=0;
+      if(fixed)same.count=(same.count||0)+types.filter(t=>t===route.type).length;
+     }
+     if(paths[0].count===types.length){
+      delete paths[0].count;
+      if(!zones&&!allTypes)return [paths[0]];
+     }
+    }
+    return paths;
    });
   }
  };

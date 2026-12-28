@@ -222,6 +222,7 @@ test('the map exposes targeting rules and one-time armor for the selected weapon
   assert.ok(s.action('workshop',{command:build}).ok);
   const id=r.world.emplacements[0].id,html=menu(id);
   assert.match(html,/aria-pressed="false"[^>]*>.*?Пропускать носителей.*?Выкл\./s);
+  assert.match(html,/title="[^"]*огнемёта и Теслы"/);
   assert.match(text(html),/90 HP.*6 ед/);
   assert.match(text(menu('base')),/45 HP.*10 ед/);
   assert.ok(!commands(menu('player')).some(c=>['fortify','skip-carriers'].includes(c.type)));
@@ -331,6 +332,22 @@ test('dismantling a loaded HQ warns about overflow and reconnection without spen
   assert.match(message,/3\/2/);
   assert.equal(r.world.base.weaponId,installed.id);
   assert.equal(r.scrap,9);
+});
+
+test('paid actions show the quoted scrap balance before committing, including zero',()=>{
+  const {r,s,menu}=setup();
+  r.scrap=4;
+  const button=(id,kind)=>menu(id).match(/<button\b[^>]*>.*?<\/button>/gs).find(html=>commands(html)[0]?.kind===kind);
+  for(const kind of ['mine','barricade']){
+    const html=button('box',kind);
+    assert.ok(text(html).includes('4 → '+s.preview(commands(html)[0]).state.scrap));
+  }
+  assert.doesNotMatch(button('hull','point'),/→/);
+  r.freeConnections=0;
+  assert.match(text(button('hull','point')),/4 → 0/);
+  assert.equal(r.scrap,4);
+  r.scrap=2;
+  assert.doesNotMatch(text(button('box','mine')),/→/);
 });
 
 test('hovered repairs and construction cannot spend the last scrap until committed',()=>{

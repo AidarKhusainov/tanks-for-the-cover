@@ -367,6 +367,29 @@ test('P can resume after the pause button takes focus',()=>{
   assert.equal(toggled,true);
   controls.destroy();
 });
+test('a second Enter after a keyboard purchase cannot start the wave when focus returns to the field',()=>{
+  const win=new Events(),doc=new Events(),canvas=new Events();
+  doc.defaultView=win;canvas.ownerDocument=doc;
+  let starts=0;
+  const controls=input.createInput({canvas,arena:()=>({width:30,height:22}),active:()=>true,onStart(){starts++;return true;}});
+  const button={tagName:'BUTTON'};
+  doc.activeElement=canvas;
+  doc.emit('keydown',{code:'Enter',timeStamp:10});
+  assert.equal(starts,1,'the initial field shortcut is available');
+  controls.afterWorkshop({detail:0,timeStamp:1000});
+  doc.emit('keydown',{code:'Enter',timeStamp:1133});
+  doc.emit('keydown',{code:'NumpadEnter',timeStamp:1200});
+  assert.equal(starts,1);
+  doc.emit('keydown',{code:'Enter',timeStamp:1210,target:button,preventDefault:()=>assert.fail('explicit button activation must remain available')});
+  doc.emit('keydown',{code:'NumpadEnter',timeStamp:1500,repeat:true});
+  assert.equal(starts,1,'holding the purchase key never starts a wave');
+  doc.emit('keydown',{code:'NumpadEnter',timeStamp:1510});
+  assert.equal(starts,2);
+  controls.afterWorkshop({detail:1,timeStamp:1600});
+  doc.emit('keydown',{code:'Enter',timeStamp:1650});
+  assert.equal(starts,3,'a pointer purchase does not delay keyboard input');
+  controls.destroy();
+});
 test('movement works after leaving a map button focused, while a select keeps its arrow keys',()=>{
   const win=new Events(),doc=new Events(),canvas=new Events();
   doc.defaultView=win;canvas.ownerDocument=doc;

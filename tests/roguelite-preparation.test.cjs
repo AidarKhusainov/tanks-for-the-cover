@@ -283,7 +283,7 @@ test('a direct ram forecast separates installed shields from survival after a pa
   const link=dock(s).match(/<button [^>]*data-action="defend"[^>]*>.*?<\/button>/s)[0];
   assert.match(link,/К ремонту/);
   assert.doesNotMatch(link,/class="amount/);
-  assert.match(risk(),/больше 55 HP/);
+  assert.match(risk(),/с разгона.*больше 55 HP/i);
   assert.doesNotMatch(risk(),/Останется 0 лома|Щит установлен/i);
   assert.equal(r.scrap,4);
   assert.equal(r.world.base.hp,74);

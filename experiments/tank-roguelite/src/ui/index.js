@@ -1,7 +1,7 @@
 'use strict';
 const {levelPanel,battleStatus}=require('./level.js');
 const {weaponAvailable}=require('../domain/profile.js');
-const {createInput}=require('./input.js');
+const {createInput,DOUBLE_PRESS_MS}=require('./input.js');
 const {ARENAS}=require('../content/arenas.js');
 const {button,escape,scrapMark}=require('./dom.js');
 const {icon}=require('./art.js');
@@ -108,6 +108,7 @@ function createUI({root,onAction,onPreview,storage}){
       announce(transfer||(changes[command.type]||'Разобрано')+hp+warning,result.refund-result.cost);
     }
     if(!field.id&&!sheetKind&&!navigation.panel(view)&&fieldInputActive(view)&&!['export-journal','download'].includes(type))focusBoard();
+    return true;
   }
   function click(event){
     const target=event.target.closest('button');
@@ -123,7 +124,7 @@ function createUI({root,onAction,onPreview,storage}){
     const data=target.dataset;
     const touch=event.pointerType==='touch';
     // Guard the second tap even if the first replaced the control under it.
-    if(lastChange&&event.detail&&event.timeStamp-lastChange.time<420&&
+    if(lastChange&&event.detail&&event.timeStamp-lastChange.time<DOUBLE_PRESS_MS&&
       Math.hypot(event.clientX-lastChange.x,event.clientY-lastChange.y)<16)return;
     if(data.levelCard!=null){
       // A shot in progress must never select a card under the cursor.
@@ -173,7 +174,10 @@ function createUI({root,onAction,onPreview,storage}){
       field.open(data.object,selectedWeapon,target,event.detail===0);
       return;
     }
-    if(data.command){act('workshop',{command:JSON.parse(data.command)});return;}
+    if(data.command){
+      if(act('workshop',{command:JSON.parse(data.command)}))input.afterWorkshop(event);
+      return;
+    }
     switch(data.action){
       case 'close-popup':field.back(event.detail===0);break;
       case 'breach':showingBreach=true;render(view);get('[data-action="results"]').focus();break;

@@ -142,11 +142,11 @@ function drawArrow(ctx,from,to,color,width=.055){
   ctx.strokeStyle=color;ctx.fillStyle=color;ctx.lineWidth=width;ctx.beginPath();ctx.moveTo(from.x,from.y);ctx.lineTo(to.x,to.y);ctx.stroke();
   ctx.beginPath();ctx.moveTo(to.x,to.y);ctx.lineTo(to.x-size*Math.cos(angle-.5),to.y-size*Math.sin(angle-.5));ctx.lineTo(to.x-size*Math.cos(angle+.5),to.y-size*Math.sin(angle+.5));ctx.closePath();ctx.fill();
 }
-function drawPaths(ctx,paths,{color,dash,ink='#ac3828'}){
+function drawPaths(ctx,paths,{color,dash,ink='#ac3828'},scale){
   ctx.save();
   for(const path of paths||[]){
     const points=path.points||[];
-    if(points.length<2)continue;
+    if(points.length<2||path.count===0)continue;
     ctx.beginPath();ctx.moveTo(points[0].x,points[0].y);
     for(const point of points.slice(1))ctx.lineTo(point.x,point.y);
     ctx.setLineDash(dash);ctx.lineWidth=.155;ctx.strokeStyle=ink;ctx.stroke();
@@ -155,6 +155,15 @@ function drawPaths(ctx,paths,{color,dash,ink='#ac3828'}){
       const a=points[i-1],b=points[i],d=Math.hypot(a.x-b.x,a.y-b.y);
       if(d<.4)continue;
       drawArrow(ctx,{x:b.x+(a.x-b.x)*.28/d,y:b.y+(a.y-b.y)*.28/d},b,ink,.12);
+    }
+    const breach=path.decision==='breach';
+    if(breach||path.count){
+      // Leave the end of the line clear for the wreck's interaction marker.
+      const a=breach?points.at(-2):points[0],b=breach?points.at(-1):points[1];
+      const f=breach?Math.max(.25,1-38/(scale*Math.hypot(b.x-a.x,b.y-a.y))):
+        scale<8&&Math.abs(b.x-a.x)>4?.85:.58;
+      const label=breach?'ПРОЛОМ':'×'+path.count;
+      badge(ctx,a.x+(b.x-a.x)*f,a.y+(b.y-a.y)*f,label,'#822b25','#fff5d5',Math.max(.42,11/scale));
     }
   }
   ctx.restore();
@@ -239,4 +248,4 @@ function drawBattleSignals(ctx,view){
   }
 
 }
-module.exports={drawChargeLanes,breachWarnings,signalText,drawPaths,drawArrow,drawBattleSignals};
+module.exports={drawChargeLanes,breachWarnings,signalText,drawPaths,drawArrow,drawBattleSignals,shieldReady};

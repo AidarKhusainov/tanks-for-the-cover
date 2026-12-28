@@ -6,6 +6,22 @@ const {badge}=require('../experiments/tank-roguelite/src/ui/art.js');
 const {commandButton}=require('../experiments/tank-roguelite/src/ui/dom.js');
 const {createHeadlessSession}=require('./roguelite-fixtures.cjs');
 const {healthForecast}=require('../experiments/tank-roguelite/src/ui/workshop.js');
+const {panelControls}=require('../experiments/tank-roguelite/src/ui/field.js');
+
+test('quick installation contributes controls only while expanded, even with cached layout boxes',()=>{
+  const details={open:false,querySelector:()=>summary};
+  const control=parent=>({closest:()=>parent,getClientRects:()=>[{}]});
+  const back=control(),place=control(),scrap=control(),summary=control(details),install=control(details);
+  const box={
+    ownerDocument:{defaultView:{getComputedStyle:()=>({visibility:'visible'})}},
+    querySelectorAll:()=>[back,place,scrap,summary,install]
+  };
+  assert.deepEqual(panelControls(box),[back,place,scrap,summary]);
+  details.open=true;
+  assert.deepEqual(panelControls(box),[back,place,scrap,summary,install]);
+  details.open=false;
+  assert.equal(panelControls(box).at(-1),summary);
+});
 
 test('the panel has one stable edge per object, keeping the anchor clear in landscape and portrait',()=>{
   for(const [width,height] of [[1366,768],[640,560],[390,844],[568,310],[320,450],[850,390],[768,1024]]){

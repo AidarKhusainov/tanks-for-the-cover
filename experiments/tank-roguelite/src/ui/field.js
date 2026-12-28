@@ -8,6 +8,16 @@ const {drawBoard}=require('./board.js');
 const {trialFrame}=require('./trial.js');
 const {weaponStats}=require('../domain/battle/weapons.js');
 
+function panelControls(box){
+  const win=box.ownerDocument.defaultView;
+  return [...box.querySelectorAll('button:enabled,select:enabled,summary,.trial-info[tabindex="0"]')].filter(el=>{
+    // Chrome may still report a layout box for controls inside collapsed details.
+    const details=el.closest('details');
+    if(details&&!details.open&&el!==details.querySelector('summary'))return false;
+    return el.getClientRects().length&&win.getComputedStyle(el).visibility!=='hidden';
+  });
+}
+
 function createField(root,onPreview){
   const get=selector=>root.querySelector(selector);
   const frame=get('.board-frame'),canvas=get('canvas'),targets=get('[data-role="targets"]');
@@ -157,7 +167,7 @@ function createField(root,onPreview){
     let first=closeButton;
     if(placing&&keyboard)first=targets.querySelector('.eligible');
     else if(keyboard&&box.scrollHeight<=box.clientHeight){
-      first=box.querySelector('[data-trial-index][aria-pressed=true],[data-trial-lane],[data-pick-weapon][aria-pressed=true],select,[data-reserve],[data-branch],[data-command]:enabled:not(.danger)');
+      first=panelControls(box).find(el=>el.matches('[data-trial-index][aria-pressed=true],[data-trial-lane],[data-pick-weapon][aria-pressed=true],select,[data-reserve],[data-branch],[data-action="place-weapon"],[data-command]:not(.danger)'));
     }
     focusInside(first||closeButton);
   }
@@ -166,9 +176,7 @@ function createField(root,onPreview){
     // Map targets remain clickable. Only include them in the keyboard cycle
     // when the player explicitly chooses a destination on the map.
     const controls=placing?[...targets.querySelectorAll('.eligible')]:[];
-    for(const el of box.querySelectorAll('button:enabled,select:enabled,summary,.trial-info[tabindex="0"]')){
-      if(el.getClientRects().length&&win.getComputedStyle(el).visibility!=='hidden')controls.push(el);
-    }
+    controls.push(...panelControls(box));
     const current=controls.indexOf(event.target);
     const next=current<0?(event.shiftKey?controls.length-1:0):
       (current+controls.length+(event.shiftKey?-1:1))%controls.length;
@@ -345,12 +353,23 @@ function createField(root,onPreview){
     const portrait=area.clientHeight-frame.clientHeight>guide.offsetHeight*2+140;
     if(portrait)position(guide,{x:(area.clientWidth-guide.offsetWidth)/2,y:frame.offsetTop+frame.clientHeight+13});
     else anchorAt(guide,x,y,radius,{top:area.clientHeight<=360?48:65,bottom:77,avoid});
+    if(!portrait&&tip.id==='wreck'&&guide.dataset.edge==='top'){
+      // Slide a card below the wreck clear of the HQ's HP label.
+      const hp=get('.base-life'),below=frame.offsetTop+hp.offsetTop+hp.offsetHeight+8;
+      const side=avoid[1].x+(x<avoid[1].x?-1:1)*(hp.offsetWidth/2+8);
+      const left=x<avoid[1].x?side-guide.offsetWidth:side;
+      if(guide.offsetTop<below&&guide.offsetLeft<side&&guide.offsetLeft+guide.offsetWidth>side){
+        if(left>=0&&left+guide.offsetWidth<=area.clientWidth)guide.style.left=left+'px';
+        else if(below+guide.offsetHeight<=area.clientHeight-77)guide.style.top=below+'px';
+      }
+    }
   }
   function render(next,tip,blocked){
     view=next;
     const run=view.run,p=run.world.player;
     const key=[run.id,run.phase,run.wave,run.history.length,blocked,run.repairAvailable].join('/');
     if(key!==signature){
+      for(const prize of area.querySelectorAll('.prize'))prize.remove();
       const retain=keepBase&&id==='base'&&!blocked;
       const scroll=box.scrollTop;
       close();hideGuide();signature=key;items=blocked?[]:objectsFor(view);
@@ -409,13 +428,18 @@ function createField(root,onPreview){
     animation.onfinish=()=>effect.remove();
   }
   function loot(events){
-    if(!view||win.matchMedia('(prefers-reduced-motion: reduce)').matches)return;
-    const base=point(view.run.world.base);
+    if(!view)return;
     for(const event of events){
-      if(event.type!=='enemy-killed'||(!event.miniBoss&&(!event.carrier||event.weaponType==='cannon')))continue;
-      const start=point(event),prize=root.ownerDocument.createElement('span');
+      if(event.type!=='trophy-secured')continue;
+      const base=point(view.run.world.base),prize=root.ownerDocument.createElement('span');
       prize.className='prize';prize.innerHTML=icon(event.weaponType);prize.setAttribute('aria-hidden','true');
       area.append(prize);
+      if(win.matchMedia('(prefers-reduced-motion: reduce)').matches){
+        anchorAt(prize,base.x,base.y,base.r,{avoid:[point(view.run.world.player)]});
+        win.setTimeout(()=>prize.remove(),930);
+        continue;
+      }
+      const start=point(event);
       const fly=(p,s)=>({transform:`translate(${p.x}px,${p.y}px) scale(${s})`});
       const arc={x:(start.x+base.x)/2,y:Math.max(28,(start.y+base.y)/2-72)};
       const animation=prize.animate([fly(start,.7),fly(arc,1.15),fly(base,.88),{...fly(base,.45),opacity:0}],{duration:930,easing:'ease-in-out'});
@@ -426,4 +450,4 @@ function createField(root,onPreview){
     setHover(value){hovered=value;},
     get id(){return id;},get placing(){return placing;},get trigger(){return trigger;},get tipId(){return tipId;}};
 }
-module.exports={createField};
+module.exports={createField,panelControls};

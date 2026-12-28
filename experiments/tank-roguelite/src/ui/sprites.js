@@ -1,7 +1,13 @@
 'use strict';
 const {isMineHidden}=require('../domain/battle/defenses.js');
+const {dropsTrophy}=require('../domain/run/equipment.js');
 const {superheavy}=require('./superheavy.js');
 const INK='#142333',BLUE=['#16408a','#2167d8','#43a4ff','#92e8ff'],RED=['#842d3a','#ce3b36','#ff6248','#ffc570'];
+const TROPHY_DIAMOND='#fffbe1';
+// Portraits and practice targets use the queue's miniHp until the enemy spawns.
+function showsTrophy(actor){
+  return dropsTrophy(actor.miniHp?{...actor,miniBoss:true}:actor);
+}
 const circle=(c,x,y,r,fill,stroke,width=.05)=>{
   c.beginPath();c.arc(x,y,r,0,Math.PI*2);
   if(fill){c.fillStyle=fill;c.fill();}
@@ -46,15 +52,19 @@ function turret(c,actor,type,angle,time,scale=1){
     if(type==='flame')block(c,.33,-.105,.18,.21,'#ffd250');
     if(type==='tesla')for(const i of [0,.16])block(c,.31+i,-.14,.085,.28,'#984edd');
   }
-  circle(c,0,0,.315,INK);circle(c,0,0,.26,colors[0]);circle(c,0,-.04,.235,colors[2]);
-  circle(c,-.04,-.035,.13,colors[1]);block(c,-.12,-.13,.14,.065,colors[3]);
-  if(actor.carrier){
-    // Gild only the rotating gun. The red silhouette still identifies a hostile tank.
-    const shine=.5+.5*Math.sin(time*5);
+  circle(c,0,0,.315,INK);
+  if(showsTrophy(actor)){
     circle(c,0,0,.285,null,'#ffe075',.065);
-    for(const dy of [-.125,.075])block(c,.25,dy,x-.22,.05,'#ffc038');
-    block(c,x-.11,-.155,.07,.31,'#ffec92');
-    block(c,-.12,-.26,.14+.13*shine,.065,'#fffbe1');
+    if(type!=='cannon'){
+      for(const dy of [-.125,.075])block(c,.25,dy,x-.22,.05,'#ffc038');
+      block(c,x-.11,-.155,.07,.31,'#ffec92');
+    }
+    // Keep the diamond upright while the gun tracks its target.
+    c.save();c.rotate(Math.PI/4-angle);
+    block(c,-.14,-.14,.28,.28,TROPHY_DIAMOND);c.restore();
+  }else{
+    circle(c,0,0,.26,colors[0]);circle(c,0,-.04,.235,colors[2]);
+    circle(c,-.04,-.035,.13,colors[1]);block(c,-.12,-.13,.14,.065,colors[3]);
   }
   if(flash&&type==='cannon'){
     circle(c,x+.29,0,.29,'#ffb2298c');circle(c,x+.26,0,.15,'#fff6b8');
@@ -332,4 +342,4 @@ function defenses(c,run,ghost){
     c.restore();
   }
 }
-module.exports={circle,block,badge,tank,headquarters,minefields,defenses};
+module.exports={circle,block,badge,tank,headquarters,minefields,defenses,showsTrophy,TROPHY_DIAMOND};

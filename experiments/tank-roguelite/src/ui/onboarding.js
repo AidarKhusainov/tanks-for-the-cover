@@ -33,7 +33,7 @@ function renderOnboarding(view,showLaunch=true){
 const GUIDE_KEY='tanks-for-the-cover:roguelite:guide:v1';
 const LESSONS=['move','aim','defend','wreck','trophy','repair','upgrade','boss'];
 function createGuide(storage){
-  let saved='',current=null;
+  let saved='',current=null,battleWave=0;
   try{saved=storage?.getItem(GUIDE_KEY)||'';}catch{}
   // Keep the original opt-out value. New guides remember each lesson separately.
   let enabled=saved!=='seen';
@@ -57,13 +57,17 @@ function createGuide(storage){
   function show(view){
     const {run,screen}=view;
     current=null;
-    if(run.mode!=='run'||!enabled||screen||run.paused)return null;
+    if(run.mode!=='run'||screen||run.paused)return null;
     if(run.phase==='battle'){
-      if(run.wave===1)complete('move','aim','defend');
-      if(run.wave===15)complete('boss');
+      // Track entry even with hints off. Resuming after a reset is not a new wave.
+      if(battleWave===run.wave)return null;
+      battleWave=run.wave;
+      if(enabled&&run.wave===1)complete('move','aim','defend');
+      if(enabled&&run.wave===15)complete('boss');
       return null;
     }
-    if(!['deployment','prep'].includes(run.phase))return null;
+    battleWave=0;
+    if(!enabled||!['deployment','prep'].includes(run.phase))return null;
     const {world}=run;
     const lesson=(id,target,symbol,title,text)=>current={id,target,symbol,title,text};
     if(run.phase==='deployment'){
@@ -90,7 +94,7 @@ function createGuide(storage){
       return lesson('trophy','base','medal',`${weaponLabel(prize.type)} на складе`,run.freeConnections?'Откройте склад в штабе. Первое орудие на штабе или турели ставится бесплатно.':'Откройте склад в штабе и выберите орудие.');
     const hull=world.wrecks.find(o=>o.type==='medium'&&o.hp>0);
     if(hull&&!seen.has('wreck'))
-      return lesson('wreck',hull.id,'tool','Средний корпус','Нажмите на корпус, чтобы поставить мины, построить баррикаду или забрать лом.');
+      return lesson('wreck',hull.id,'tool','Средний корпус','Корпус служит укрытием. Нажмите на корпус, чтобы открыть меню.');
     if(run.repairAvailable>0&&world.base.hp<world.base.maxHp&&!seen.has('repair'))
       return lesson('repair','base','tool','Штаб повреждён','Нажмите на штаб, чтобы узнать цену ремонта.');
     return null;

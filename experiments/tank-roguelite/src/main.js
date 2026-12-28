@@ -27,6 +27,9 @@ function createFrameClock(){
   }
  };
 }
+function needsFrame({run,arena},reducedMotion){
+ return !run.paused||!!arena.water&&!reducedMotion;
+}
 function bootstrap(root,core,{store,initialRun,sceneId,sessionId='session-'+Date.now().toString(36),downloadName='tanks-roguelite.html'}={}){
  let storage=null;if(!store){try{storage=globalThis.localStorage;}catch{}}
  const profiles=store||createProfileStore(storage);
@@ -40,34 +43,54 @@ function bootstrap(root,core,{store,initialRun,sceneId,sessionId='session-'+Date
   if(['start-run','retry','start-wave','resume','level-upgrade'].includes(type))clock.reset();
   const result=session.action(type,payload);if(!result.ok)session.setNotice(result.reason);else session.setNotice('');ui.clearInput();
   if(result.ok&&type==='workshop')ui.workshopApplied(result);
-  ui.render(session.view());return result;
+  render();return result;
  }});
  function exportJournal(name=`tanks-roguelite-${sessionId}.json`){download(JSON.stringify(session.exportJournal(),null,2),name,'application/json');}
  let frameId=null,destroyed=false;
+ const motion=globalThis.matchMedia('(prefers-reduced-motion: reduce)');
+ function render(){
+  const view=session.view();
+  ui.render(view);
+  if(!needsFrame(view,motion.matches)){clock.reset();return;}
+  if(frameId===null)frameId=requestAnimationFrame(frame);
+ }
+ function refreshPause(){if(session.run.paused)render();}
  function frame(now){
   if(destroyed)return;
+  frameId=null;
   clock.advance(now,dt=>session.step(dt,ui.getInput()));
   ui.play(session.drainEvents());
-  ui.render(session.view());
-  frameId=requestAnimationFrame(frame);
+  render();
  }
  function visibility(){
   session.setHidden(document.hidden);
-  if(document.hidden)blur();
+  if(document.hidden)blur();else refreshPause();
   clock.reset();
  }
  function blur(){
   ui.clearInput();clock.reset();
   if(session.run.phase==='battle'&&!session.run.paused){
    session.action('pause');
-   ui.render(session.view());
+   render();
   }
  }
  function exit(){session.markObservation('exit',{phase:session.run.phase});}
  document.addEventListener('visibilitychange',visibility);
  globalThis.addEventListener('blur',blur);
  globalThis.addEventListener('pagehide',exit);
- ui.render(session.view());frameId=requestAnimationFrame(frame);
- return{session,ui,exportJournal,destroy(){if(destroyed)return;destroyed=true;cancelAnimationFrame(frameId);document.removeEventListener('visibilitychange',visibility);globalThis.removeEventListener('blur',blur);globalThis.removeEventListener('pagehide',exit);ui.destroy();}};
+ globalThis.addEventListener('resize',refreshPause);
+ motion.addEventListener('change',refreshPause);
+ render();
+ return{session,ui,exportJournal,destroy(){
+  if(destroyed)return;
+  destroyed=true;
+  if(frameId!==null)cancelAnimationFrame(frameId);
+  document.removeEventListener('visibilitychange',visibility);
+  globalThis.removeEventListener('blur',blur);
+  globalThis.removeEventListener('pagehide',exit);
+  globalThis.removeEventListener('resize',refreshPause);
+  motion.removeEventListener('change',refreshPause);
+  ui.destroy();
+ }};
 }
-module.exports={bootstrap,serializeStandalone,initialSeed,createFrameClock};
+module.exports={bootstrap,serializeStandalone,initialSeed,createFrameClock,needsFrame};
