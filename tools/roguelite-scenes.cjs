@@ -293,7 +293,7 @@ function finaleMetrics(run,events) {
   };
 }
 
-function runCampaign({keyboard=false,secondaryWeaponType='mg',swapForFinale=false,finalMines=false,arenaId='fork',seed=1,vehicle='tracks',weaponType='cannon',profile,maxBattleTime=1200,maxWaveBattleTime=240,maxWallMilliseconds=600000,stopBeforeWave=16,onProgress}={}) {
+function runCampaign({keyboard=false,secondaryWeaponType='mg',swapForFinale=false,finalMines=false,arenaId='fork',seed=1,vehicle='tracks',weaponType='cannon',profile,maxBattleTime=1200,maxWaveBattleTime=240,maxWallMilliseconds=600000,stopBeforeWave=16,onProgress,commander}={}) {
   const branches=planWave({id:1,seed,arenaId,wave:1}).branches;
   const started=Date.now(),store=createProfileStore(null);
   if(profile)store.save(JSON.parse(JSON.stringify(profile)));
@@ -304,6 +304,7 @@ function runCampaign({keyboard=false,secondaryWeaponType='mg',swapForFinale=fals
     if(!response.ok)return {arenaId,seed,branches,mode:'run',profileKind:profile?'supplied':'fresh',startingVehicle:vehicle,startingWeapon:weaponType,forcedChanges:0,outcome:'rejected',reason:response.reason,wave:1,battleTime:0};
     actions.push({wave:1,type:'start-run',vehicle,weaponType});
   }
+  if(commander)session.simulation.geometry.commander=commander;
   const start=session.run;
   const starter=start.weapons[start.world.player.weaponId];
   const observed={vehicle:start.vehicle,arenaId:start.arenaId,seed:start.seed,weaponId:starter.id,weaponType:starter.type};
@@ -381,7 +382,8 @@ function runCampaign({keyboard=false,secondaryWeaponType='mg',swapForFinale=fals
   const bossId=events.find(e=>e.type==='enemy-spawned'&&e.enemyType==='boss')?.enemyId;
   const bossDefeated=!!bossId&&events.some(e=>e.type==='enemy-killed'&&e.enemyId===bossId);
   const bossDamage=round(events.reduce((hp,e)=>hp+(bossId&&e.type==='weapon-hit'&&e.targetId===bossId&&e.mountId===run.world.player.id?e.damage:0),0));
-  return {arenaId,seed,branches,keyboard,observed,bossDefeated,bossDamage,finale:finaleMetrics(run,events),mode:run.mode,profileKind:profile?'supplied':'fresh',startingProfile,startingVehicle:vehicle,startingWeapon:weaponType,forcedChanges:0,outcome:run.result?.outcome??(run.wave>=stopBeforeWave?'checkpoint':'incomplete'),reason,wave:run.wave,battleTime:round(run.time),preparationTime:round(run.preparationTime),wallMilliseconds:Date.now()-started,baseHp:round(run.world.base.hp),scrap:run.scrap,kills:run.stats.kills,level:run.level,xp:run.xp,deaths:run.stats.deaths,shots:run.stats.shots,clearedWaves:events.filter(e=>e.type==='wave-cleared').map(e=>e.wave),trophyCount:events.filter(e=>e.type==='trophy-secured').length,pointHits:events.filter(e=>e.type==='weapon-hit'&&String(e.mountId).includes(':point:')&&e.targetKind==='enemy').length,unlockedWeapons:[...session.profile.weapons],mastery:[...session.profile.mastery],upgrades:[...run.upgrades],weaponUpgrades:Object.fromEntries(Object.values(run.weapons).map(w=>[w.id,[...w.upgrades]])),actions,waves,remaining:{player:{x:round(run.world.player.x),y:round(run.world.player.y),hp:run.world.player.hp,alive:run.world.player.alive},enemies:run.world.enemies.map(e=>({id:e.id,type:e.type,hp:round(e.hp),x:round(e.x),y:round(e.y),bossPhase:e.bossPhase})),queue:run.world.queue.length,projectiles:run.world.projectiles.length}};
+  const diagnostics=commander?{stuckWarnings:events.filter(e=>e.type==='group-stuck').length,damage:events.reduce((n,e)=>n+(e.type==='base-damaged'?e.amount:0),0)}:{};
+  return {...diagnostics,arenaId,seed,branches,keyboard,observed,bossDefeated,bossDamage,finale:finaleMetrics(run,events),mode:run.mode,profileKind:profile?'supplied':'fresh',startingProfile,startingVehicle:vehicle,startingWeapon:weaponType,forcedChanges:0,outcome:run.result?.outcome??(run.wave>=stopBeforeWave?'checkpoint':'incomplete'),reason,wave:run.wave,battleTime:round(run.time),preparationTime:round(run.preparationTime),wallMilliseconds:Date.now()-started,baseHp:round(run.world.base.hp),scrap:run.scrap,kills:run.stats.kills,level:run.level,xp:run.xp,deaths:run.stats.deaths,shots:run.stats.shots,clearedWaves:events.filter(e=>e.type==='wave-cleared').map(e=>e.wave),trophyCount:events.filter(e=>e.type==='trophy-secured').length,pointHits:events.filter(e=>e.type==='weapon-hit'&&String(e.mountId).includes(':point:')&&e.targetKind==='enemy').length,unlockedWeapons:[...session.profile.weapons],mastery:[...session.profile.mastery],upgrades:[...run.upgrades],weaponUpgrades:Object.fromEntries(Object.values(run.weapons).map(w=>[w.id,[...w.upgrades]])),actions,waves,remaining:{player:{x:round(run.world.player.x),y:round(run.world.player.y),hp:run.world.player.hp,alive:run.world.player.alive},enemies:run.world.enemies.map(e=>({id:e.id,type:e.type,hp:round(e.hp),x:round(e.x),y:round(e.y),bossPhase:e.bossPhase})),queue:run.world.queue.length,projectiles:run.world.projectiles.length}};
 }
 
 function preparationScene(name,arenaId) {

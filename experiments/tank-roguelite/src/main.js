@@ -50,6 +50,7 @@ function bootstrap(root,core,{store,initialRun,sceneId,sessionId='session-'+Date
  const motion=globalThis.matchMedia('(prefers-reduced-motion: reduce)');
  function render(){
   const view=session.view();
+  /* @commander */ view.neuralCommander=!!core.createCommander && view.run.mode==='run';
   ui.render(view);
   if(!needsFrame(view,motion.matches)){clock.reset();return;}
   if(frameId===null)frameId=requestAnimationFrame(frame);

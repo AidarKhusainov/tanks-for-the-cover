@@ -200,6 +200,7 @@ function createGeometry(core,arena){
 }
 function createSimulation(core,arena){
  const geometry=createGeometry(core,arena);
+ /* @commander */ if(core.createCommander)geometry.commander=core.createCommander();
  const {stepBattle}=require('../domain/battle/simulation.js');
  return{geometry,
   step(run,dt,input,emit){

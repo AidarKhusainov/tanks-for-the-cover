@@ -19,20 +19,45 @@ function spatialSource(){
  const kernel=scripts[1].slice(scripts[1].indexOf(begin)+begin.length,scripts[1].indexOf(end));
  return `(function(root){\n${kernel}\nroot.TankCore={Geometry:TankSpatial.Geometry};\n})(globalThis);`;
 }
-function build({write=true,playtest=false}={}){
+const COMMANDER_MODULES=['domain/battle/commander.js','domain/battle/commander-model.js','domain/battle/commander-weights.js'];
+function outputName({playtest,commander}){
+ if(playtest&&commander)throw new Error('Выберите одну сборку: --playtest или --commander');
+ return playtest?'tanks-roguelite-playtest.html':commander?'tanks-roguelite-commander.html':'tanks-roguelite.html';
+}
+function moduleSource(id,commander){
+ const code=fs.readFileSync(path.join(__dirname,'src',id),'utf8');
+ // A tagged line is a self-contained extension. Leave the ordinary and
+ // diagnostic bundles byte-for-byte unchanged, including their build IDs.
+ if(!commander)return code.split('\n').filter(line=>!line.includes('/* @commander */')).join('\n');
+ // Isolate both profile versions and the onboarding history on the same origin.
+ return code.replaceAll('tanks-for-the-cover:roguelite:','tanks-for-the-cover:roguelite-commander:');
+}
+function build({write=true,playtest=false,commander=false}={}){
+ const filename=outputName({playtest,commander});
  if(playtest){const sandbox=vm.createContext({});vm.runInContext(spatialSource(),sandbox);const {DIAGNOSTIC_SCENES,createDiagnosticScene}=require('./src/application/diagnostic-scene.js');for(const scene of DIAGNOSTIC_SCENES)createDiagnosticScene(scene.id,{core:sandbox.TankCore});}
- const template=fs.readFileSync(path.join(__dirname,'src/game.html'),'utf8');
+ let template=fs.readFileSync(path.join(__dirname,'src/game.html'),'utf8');
+ if(commander)template=template.replace(/<title>.*<\/title>/,'<title>Трофейная оборона · Нейрокомандир</title>');
  for(const marker of ['<!-- ROGUELITE_STYLE -->','<!-- ROGUELITE_SCRIPT -->'])if(template.split(marker).length!==2)throw new Error('Отсутствует или повторяется маркер '+marker);
- const modules=playtest?[...MODULES,'application/diagnostic-scene.js','playtest-main.js']:MODULES;
- const entry=playtest?"load('playtest-main.js').startPlaytest(document.getElementById('app'),globalThis.TankCore)":"load('main.js').bootstrap(document.getElementById('app'),globalThis.TankCore)";
- const source=modules.map(id=>`${JSON.stringify(id)}:function(module,exports,require){\n${fs.readFileSync(path.join(__dirname,'src',id),'utf8')}\n}`).join(',\n');
+ const modules=playtest?[...MODULES,'application/diagnostic-scene.js','playtest-main.js']:commander?[...MODULES,...COMMANDER_MODULES]:MODULES;
+ const entry=playtest?"load('playtest-main.js').startPlaytest(document.getElementById('app'),globalThis.TankCore)":
+   commander?`load('main.js').bootstrap(document.getElementById('app'),{...globalThis.TankCore,createCommander:load('domain/battle/commander.js').createCommander},{downloadName:'${filename}'})`:
+   "load('main.js').bootstrap(document.getElementById('app'),globalThis.TankCore)";
+ const source=modules.map(id=>`${JSON.stringify(id)}:function(module,exports,require){\n${moduleSource(id,commander)}\n}`).join(',\n');
  const bundle=`(function(){'use strict';\nconst factories={${source}};\nconst cache={};function load(id){if(cache[id])return cache[id].exports;if(!factories[id])throw new Error('Unknown bundled module: '+id);const module={exports:{}};cache[id]=module;factories[id](module,module.exports,function(request){if(!request.startsWith('.'))throw new Error('External dependency: '+request);const parts=id.split('/');parts.pop();for(const part of request.split('/')){if(part==='..')parts.pop();else if(part!=='.')parts.push(part);}let target=parts.join('/');if(!target.endsWith('.js'))target+='.js';return load(target);});return module.exports;}if(typeof document!=='undefined'){${entry};}})();`;
- const scripts=[spatialSource(),bundle].map(s=>'<script>\n'+s.replace(/<\/script/gi,'<\\/script')+'\n</script>').join('\n');
+ // The closing marker in classic.html has leading spaces on its own line.
+ const spatial=commander?spatialSource().replace(/^[ \t]+$/gm,''):spatialSource();
+ const scripts=[spatial,bundle].map(s=>'<script>\n'+s.replace(/<\/script/gi,'<\\/script')+'\n</script>').join('\n');
  const css=['ui/game.css','upgrade.css','mines.css','ui/preparation.css','ui/workshop.css','ui/gunline.css','ui/menus.css','ui/chassis.css','ui/level.css'].map(file=>fs.readFileSync(path.join(__dirname,'src',file),'utf8')).join('\n')+(playtest?'\n'+fs.readFileSync(path.join(__dirname,'src/ui/playtest.css'),'utf8'):'');
  const hash=crypto.createHash('sha256').update(scripts+css+template).digest('hex').slice(0,12);
  const html=template.replace('<!-- ROGUELITE_STYLE -->',()=>'<style>\n'+css+'\n</style>').replace('<!-- ROGUELITE_SCRIPT -->',()=>scripts).replaceAll('__BUILD_ID__',hash);
- if(write)fs.writeFileSync(path.join(__dirname,playtest?'tanks-roguelite-playtest.html':'tanks-roguelite.html'),html);
+ if(write)fs.writeFileSync(path.join(__dirname,filename),html);
  return html;
 }
-if(require.main===module){const args=process.argv.slice(2);if(args.some(arg=>arg!=='--playtest')||args.length>1)throw new Error('Usage: node build.cjs [--playtest]');const playtest=args.includes('--playtest'),html=build({playtest});console.log(`${playtest?'tanks-roguelite-playtest.html':'tanks-roguelite.html'} (${Buffer.byteLength(html)} bytes)`);}
+if(require.main===module){
+ const args=process.argv.slice(2);
+ if(args.some(arg=>!['--playtest','--commander'].includes(arg))||args.length>1)throw new Error('Usage: node build.cjs [--playtest | --commander]');
+ const options={playtest:args.includes('--playtest'),commander:args.includes('--commander')};
+ const html=build(options);
+ console.log(`${outputName(options)} (${Buffer.byteLength(html)} bytes)`);
+}
 module.exports={build,spatialSource,MODULES};

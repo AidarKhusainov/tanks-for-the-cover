@@ -173,6 +173,7 @@ function pausePanel(view){
   const training=view.run.mode==='training';
   return `<section class="pause-panel">
     <h2>${icon('pause')} Пауза</h2>
+    ${/* @commander */ view.neuralCommander?'<p><strong>Нейрокомандир</strong> · отдельный прогресс</p>':''}
     <div class="mission">${escape(view.arena.name)}<span>${icon('flag')} Волна ${Math.min(view.run.wave,training?3:15)}/${training?3:15}</span></div>
     ${loadout(view.run)}
     ${button('Продолжить','resume',{className:'primary large',symbol:'play'})}
@@ -189,6 +190,7 @@ function helpPanel(view,guided){
   const topic=(symbol,title,...paragraphs)=>`<details><summary>${icon(symbol)} ${title}</summary>${paragraphs.map(text=>`<p>${text}</p>`).join('')}</details>`;
   return `<section class="help">
     <h2 tabindex="-1" autofocus>${icon('book')} Как играть</h2>
+    ${/* @commander */ view.neuralCommander?topic('aim','Нейрокомандир','Враг запоминает, где замечал вас в этой и двух прошлых волнах. Раз в три секунды он может отправить часть прикрытия прямо к штабу.','Покажитесь у одних ворот и смените фланг. Пока действует приказ, перехватите танки на пути к штабу. В новом забеге враг забудет ваши манёвры.'):''}
     <p>${view.run.mode==='training'?'Удержите штаб три волны. Результаты тренировки не повлияют на забег.':'Отбейте 15 волн и уничтожьте Сверхтяжа. Потеря штаба завершает забег.'} Подбитый танк вернётся через 4 секунды.</p>
     ${view.run.phase==='prep'?attackSummary(view.attack):''}
     <details open><summary>${icon('mouse')} Управление</summary><dl class="keys">

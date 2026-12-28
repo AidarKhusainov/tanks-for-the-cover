@@ -250,6 +250,7 @@ function stepBattle(run, dt, input, geometry, emit) {
   // New arrivals must move onto the board before they can be targeted.
   if (!run.world.bossDefeated) spawnDue(run, geometry, emit);
   assignRoles(run.world);
+  /* @commander */ if (geometry.commander) geometry.commander(run,geometry);
   for (const enemy of run.world.enemies.slice()) {
     if (!enemy.alive || enemy.hp <= 0 || run.world.bossDefeated || enemy.stun > 1e-8) continue;
     const previous = { x: enemy.x, y: enemy.y };
