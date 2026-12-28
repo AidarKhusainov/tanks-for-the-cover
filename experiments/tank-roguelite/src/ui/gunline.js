@@ -42,10 +42,11 @@ function arrival(entry,index,previous){
   const hp=entry.miniHp||(entry.type==='boss'?ENEMIES.boss.maxHp:0);
   const extra=[entry.carrier?weaponLabel(entry.weaponType):'',hp?hp+' HP':''].filter(Boolean).join(' ');
   const time=number(entry.at)+' с';
+  const reserve=entry.pack>0;
   return `<li${previous&&entry.at-previous.at>=2?' class="spaced"':''}>
     <button type="button" data-trial-index="${index}" aria-pressed="${!previous}" data-trial-name="${name}"
-      aria-label="${name}${extra?', '+extra:''}, выезд через ${time}">
-      ${portrait(entry)}${entry.carrier?'<i>'+icon(entry.weaponType)+'</i>':''}<time>${time}</time>
+      aria-label="${name}${extra?', '+extra:''}, выезд ${reserve?'не раньше чем ':''}через ${time}">
+      ${portrait(entry)}${entry.carrier?'<i>'+icon(entry.weaponType)+'</i>':''}<time>${reserve?'≥':''}${time}</time>
     </button>
     <span class="trial-name"><span>${name}</span>${extra?' <b>'+extra+'</b>':''}</span></li>`;
 }
@@ -87,11 +88,11 @@ function details(attack,entries,escort,run,canEquip,spec,gun){
   const summary=attack.duration?'Первые группы':boss?'Броня':escort?'Поддержка':'Подробнее';
   const notes=[];
   if(attack.duration){
-    notes.push(attack.warning,'Новую группу выпустят по сигналу. На поле не больше шести машин.');
+    notes.push(attack.warning,'Знак ≥ показывает самое раннее время выезда. На поле не больше шести боевых танков.');
   }else if(entries.length){
     if(entries.some(q=>q.type==='heavy'))notes.push('Без прикрытия тяжёлый танк может задержаться.');
     if([2,6,14].includes(attack.wave))notes.push(attack.warning);
-    if(boss)notes.push('Сверхтяж выедет после шести танков.',armorHint(),
+    if(boss)notes.push('Сверхтяж выедет после шести танков. Если вы в зоне огня, башня целится в вас. Корпус рвётся к штабу.',armorHint(),
       'Зелёное кольцо после рывка означает двойной урон.');
   }
   if(escort){

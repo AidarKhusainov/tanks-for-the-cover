@@ -42,7 +42,12 @@ test('timed wave exposes only the opening groups and no synthetic escort targets
   Object.assign(s.run,{phase:'prep',wave:5,seed:2});
   const view=s.view(),html=renderGunline(view,'west');
   assert.match(html,/90 с/);
-  assert.equal(entries(html).length,9);
+  assert.equal(entries(html).length,6);
+  assert.match(html,/меньше трёх/);
+  const east=renderGunline(view,'east');
+  assert.deepEqual(entries(east),[6,7,8,9,10,11]);
+  assert.match(east,/не раньше чем через 10,5 с/);
+  assert.match(east,/2 с/);
   assert.ok(entries(html).every(i=>view.attack.queue[i].pack<3));
   s.run.wave=15;
   const final=s.view(),escort=final.attack.groups.find(g=>g.whileBossAlive);

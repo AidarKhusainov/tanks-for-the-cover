@@ -172,13 +172,15 @@ test('a clear incoming allied hit makes the next HQ shot decisive, a blocked she
   }
 });
 
-test('after the distraction the boss locks lethal HQ, never retargets the lock on phase change or combines it with a charge',()=>{
+test('a blocked player leaves a lethal HQ shot that stays locked through a phase change and reappearance',()=>{
   const {w,step,events}=scene({type:'boss',x:24,r:.7,hp:1201,maxHp:1800,bossPhase:'move',firedBeforeRam:true});
   const b=w.enemies[0];
   w.base.hp=14;
   Object.assign(w.player,{x:24,y:16});
+  w.wrecks.push({id:'cover',kind:'wreck',x:24,y:14,r:.5,hp:45});
   step(.1);
   assert.equal(b.gunLock?.kind,'base');
+  w.wrecks=[];
   b.hp=599;
   step(1);
   assert.equal(w.base.hp,0);
@@ -237,14 +239,14 @@ test('an almost aligned boss uses the faster lethal cannon instead of marking a 
   assert.ok(!events.some(e=>e.type==='boss-warning'));
 });
 
-test('the boss compares impact times before locking a shot, including time spent charging',()=>{
-  for(const hp of [14,90]){
+test('the boss compares impact times for HQ shots only while its gun is free to target HQ',()=>{
+  for(const visible of [false,true])for(const hp of [14,90]){
     const {w,step,events}=scene({type:'boss',x:24,r:.7,hp:1800,maxHp:1800,bossPhase:'move',firedBeforeRam:true,angle:Math.PI/2});
-    Object.assign(w.player,{x:24,y:16});
+    Object.assign(w.player,{x:24,y:visible?16:21});
     w.base.hp=hp;
     step(2.4);
     const first=events.find(e=>e.type==='boss-warning'||e.type==='boss-aim');
-    assert.equal(first?.intent||first?.targetId,hp===14?'base':'ram');
+    assert.equal(first?.intent||first?.targetId,!visible&&hp===14?'base':'ram');
     assert.equal(w.base.hp,0);
   }
 });
@@ -293,6 +295,9 @@ test('forecasting an incoming shell uses remaining boss armour without spending 
     Object.assign(w.player,{x:24,y:16});
     w.base.hp=hp;
     fireWeapon(r,w.player,boss,g,()=>{});
+    // The shell keeps its original bearing. Move the shooter out of sight so
+    // that choosing between a lethal HQ shot and a ram is still meaningful.
+    w.player.y=21;
     step(.05);
     assert.equal(boss.plates.front,420);
     assert.equal(boss.plateHitAt,undefined);
@@ -572,4 +577,44 @@ test('a lone attacker on either arena takes the lethal shot before calling suppo
     assert.equal(events.some(e=>e.type==='sapper-call'),hp>9,arena);
     assert.equal(w.base.hp,hp>9?hp:0);
   }
+});
+
+test('after a distraction a clear player shot still beats a lethal HQ shot; the marked point cannot follow a dodge',()=>{
+  const {w,step,events}=scene({type:'boss',x:27.3,r:.7,hp:1201,maxHp:1800,bossPhase:'move',
+    firedBeforeRam:true,angle:Math.PI/2});
+  const b=w.enemies[0];
+  w.base.hp=14;
+  Object.assign(w.player,{x:27.3,y:16});
+  step(.1);
+  assert.equal(b.gunLock?.kind,'player');
+  w.player.x=20;
+  b.hp=599;
+  step(.7);
+  assert.deepEqual(events.filter(e=>e.type==='boss-aim').map(e=>e.targetId),['player']);
+  assert.equal(events.filter(e=>e.type==='shot').length,1);
+  assert.equal(w.base.hp,14);
+  assert.equal(w.player.hp,90);
+  assert.equal(events.filter(e=>e.type==='boss-warning').length,0);
+});
+
+test('the moving boss reacquires the player after reloading without a second diversion',()=>{
+  const {w,step,events}=scene({type:'boss',x:8,r:.7,hp:1201,maxHp:1800,bossPhase:'move',
+    waypoint:{x:20,y:12},angle:Math.PI/2});
+  Object.assign(w.player,{x:8,y:16});
+  step(5.5);
+  assert.deepEqual(events.filter(e=>e.type==='boss-aim').map(e=>e.targetId),['player','player']);
+  assert.equal(events.filter(e=>e.type==='shot').length,2);
+  assert.equal(w.player.hp,62);
+  assert.ok(w.enemies[0].x>12);
+  assert.equal(events.filter(e=>e.type==='boss-warning').length,0);
+});
+
+test('a visible player cannot park the last-stage boss at the HQ when it has room for another run-up',()=>{
+  const {w,step,events}=scene({type:'boss',x:28,r:.7,hp:500,maxHp:1800,bossPhase:'move',
+    firedBeforeRam:true,angle:Math.PI/2});
+  Object.assign(w.player,{x:28,y:16});
+  step(9);
+  assert.equal(events.find(e=>e.type==='boss-aim')?.targetId,'player');
+  assert.ok(events.some(e=>e.type==='boss-warning' && e.intent==='ram'));
+  assert.equal(w.base.hp,80);
 });

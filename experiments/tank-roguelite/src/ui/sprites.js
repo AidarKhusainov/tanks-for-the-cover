@@ -1,4 +1,5 @@
 'use strict';
+const {layerCapacity}=require('../domain/battle/barricades.js');
 const {isMineHidden}=require('../domain/battle/defenses.js');
 const {dropsTrophy}=require('../domain/run/equipment.js');
 const {superheavy}=require('./superheavy.js');
@@ -22,10 +23,12 @@ function badge(c,x,y,text,bg,fg='#fff',size=.4){
   c.fillStyle=fg;c.fillText(text,x,y+size*.35);c.restore();
 }
 function health(c,o,width,y=o.y-o.r-.22,always=false){
-  if((!always&&o.hp>=o.maxHp)||!o.hp)return;
+  const layered=layerCapacity(o)>0;
+  if((!always&&!layered&&o.hp>=o.maxHp)||!o.hp)return;
   if(y<.08)y=o.y+o.r+.14;
   block(c,o.x-width/2-.04,y-.04,width+.08,.22,INK);
   block(c,o.x-width/2,y,width*o.hp/o.maxHp,.14,o.side==='enemy'?'#ff6656':'#65efad');
+  if(layered)block(c,o.x-.035,y,.07,.14,INK);
 }
 function turret(c,actor,type,angle,time,scale=1){
   const colors=actor.side==='enemy'?RED:BLUE,flash=time-(actor.lastFiredAt??-1)<.1;

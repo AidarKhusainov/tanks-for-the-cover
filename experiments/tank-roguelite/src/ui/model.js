@@ -14,6 +14,7 @@ function directionLabel(direction){return DIRECTIONS[direction]||direction||'п�
 function gateLabel(lane){
   return {west:'Западные ворота',east:'Восточные ворота',north:'Северные ворота',south:'Южные ворота'}[lane]||'Ворота';
 }
+function formatNumber(value){return String(+value.toFixed(2)).replace('.',',');}
 function formatTime(seconds){const time=Math.max(0,Math.floor(seconds||0));return `${Math.floor(time/60)}:${String(time%60).padStart(2,'0')}`;}
 function barricadeReport({enemies,seconds}){
   if(!enemies)return 'Ежи не задержали врагов.';
@@ -92,4 +93,4 @@ const REASONS={
  'upgrade-already-owned':'Это улучшение уже установлено.'
 };
 function reasonLabel(reason){return REASONS[reason]||reason||'Действие недоступно.';}
-module.exports={TESLA_TIMING,armorHint,preparationNavigation,preferredWeapon,preparationStep,breachMarker,visibleSectors,fieldInputActive,pathLayers,reasonLabel,weaponLabel,vehicleLabel,directionLabel,gateLabel,formatTime,barricadeReport,healthSegments,locationLabel,workshopModel,resultModel};
+module.exports={TESLA_TIMING,armorHint,preparationNavigation,preferredWeapon,preparationStep,breachMarker,visibleSectors,fieldInputActive,pathLayers,reasonLabel,weaponLabel,vehicleLabel,directionLabel,gateLabel,formatNumber,formatTime,barricadeReport,healthSegments,locationLabel,workshopModel,resultModel};

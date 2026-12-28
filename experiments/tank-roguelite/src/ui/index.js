@@ -9,7 +9,7 @@ const {createAudio}=require('./audio.js');
 const {createGuide,guideSettings}=require('./onboarding.js');
 const {createField}=require('./field.js');
 const {undoLabel,shell,dockContent,receiptLine,pausePanel,helpPanel}=require('./layout.js');
-const {weaponLabel,preferredWeapon,preparationNavigation,preparationStep,resultModel,reasonLabel,fieldInputActive}=require('./model.js');
+const {formatNumber,weaponLabel,preferredWeapon,preparationNavigation,preparationStep,resultModel,reasonLabel,fieldInputActive}=require('./model.js');
 const {barricadeWarning}=require('./workshop.js');
 const {createUpgradePicker,upgradeTargets}=require('./upgrades.js');
 const {renderHangar}=require('./hangar.js');
@@ -131,7 +131,10 @@ function createUI({root,onAction,onPreview,storage}){
       if(event.detail&&target!==levelPress)return;
       levelPress=null;
       const card=view.run.levelOffers?.[Number(data.levelCard)];
-      if(card)act('level-upgrade',card);
+      if(card&&act('level-upgrade',card)){
+        lastChange={time:event.timeStamp,x:event.clientX,y:event.clientY};
+        input.afterWorkshop(event);
+      }
       return;
     }
     if(data.pickWeapon){field.changeWeapon(data.pickWeapon,event.detail===0);return;}
@@ -342,7 +345,7 @@ function createUI({root,onAction,onPreview,storage}){
     const {base,player}=world;
     html(hud.base,Math.ceil(base.hp)+' HP');
     hud.base.setAttribute('aria-label','Штаб '+Math.ceil(base.hp)+' из '+base.maxHp);
-    html(hud.player,'Танк '+Math.ceil(player.hp)+' из '+player.maxHp);
+    html(hud.player,'Танк '+formatNumber(player.hp)+' из '+player.maxHp);
     respawn.hidden=player.alive;
     if(!player.alive)html(respawn,icon('tank')+' '+(player.respawn>0?Math.ceil(player.respawn):'…'));
   }

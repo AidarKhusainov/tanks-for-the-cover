@@ -5,9 +5,10 @@
 .experience i:before{content:"";display:block;height:4px;width:var(--progress);background:var(--blue)}
 dialog[data-screen=level]{width:min(840px,96vw);padding:clamp(14px,2.4vw,24px)}
 .level-heading{color:var(--gold)}
+.level-heading span{margin-left:auto;font-size:16px;letter-spacing:normal;white-space:nowrap}
 .level-heading+p{margin:6px 0 18px;color:var(--text)}
 .level-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
-.level-cards button{display:grid;grid-template-rows:auto auto 1fr auto;justify-content:stretch;align-items:start;text-align:left;gap:12px;padding:14px;line-height:1.4}
+.level-cards button{display:grid;grid-template-rows:auto auto 1fr auto;justify-content:stretch;align-items:start;text-align:left;gap:12px;padding:14px;line-height:1.4;overflow-wrap:anywhere}
 .level-cards strong{font-size:18px;line-height:1.15}
 .level-kind{display:flex;align-items:center;gap:9px;color:var(--blue);min-height:40px}
 .level-kind svg{width:44px;height:40px}
@@ -16,7 +17,10 @@ dialog[data-screen=level]{width:min(840px,96vw);padding:clamp(14px,2.4vw,24px)}
 .level-cards small{display:block;font-size:13px;color:var(--text);margin-bottom:7px}
 .mount-cost{white-space:nowrap}
 .level-cards small .icon{width:16px;height:16px;color:var(--gold)}
-.level-cards b{display:flex;align-items:center;justify-content:center;gap:7px;color:var(--gold);padding-top:10px;border-top:1px solid var(--line)}
+.level-cards button:disabled{opacity:1;background:var(--pane);color:var(--muted);box-shadow:none}
+.level-cards button:disabled small{color:#ffac98}
+.level-cards button:disabled b{color:var(--muted)}
+.level-cards b{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:4px 7px;color:var(--gold);padding-top:10px;border-top:1px solid var(--line)}
 .level-cards button[data-kind=blueprint] b{color:var(--green)}
 .loadout{font-size:14px;color:var(--text)}
 .loadout p{margin-top:5px}

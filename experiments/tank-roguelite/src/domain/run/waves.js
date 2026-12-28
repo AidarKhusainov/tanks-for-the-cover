@@ -22,6 +22,9 @@ function mix32(state){
  return ((z^(z>>>14))>>>0)/4294967296;
 }
 
+// Six vehicles have five intervals. The next gate warns for two seconds.
+const batchGap=spec=>5*spec.gap+20;
+
 // The schedule has its own stream, independent of upgrades and combat.
 function layout(seed,arenaId){
  let state=seed>>>0;
@@ -42,50 +45,32 @@ function layout(seed,arenaId){
    continue;
   }
   const roads=lanes[wave]=[];
-  let resume;
-  // Generate the maximum number of batches. The fifth wave's split
-  // extension keeps the original nine draws for all subsequent waves.
+  // Draw only the batches that can fit before the deadline. In particular,
+  // the fifth wave consumes nine gates, preserving later draws for old keys.
   for(let t=5;t<spec.duration*10;){
    let block=mix(gates);
    while(block[0]===roads.at(-1))block=mix(gates);
    for(const lane of block){
     if(t>=spec.duration*10)break;
-    t+=wave===5&&roads.length?51:5*spec.gap+20;
+    t+=batchGap(spec);
     roads.push(lane);
-    if(wave===5&&roads.length===9)resume=state;
    }
   }
-  if(resume!==undefined)state=resume;
  }
  lanes[15]=[boss,boss==='west'?'east':'west','north'];
  return {branches,lanes,slots,gun,escort:mix(lanes[15].slice(1))};
 }
 
-function timerGroups(wave,spec,roads){
- const groups=[];
- let start=5;
- for(const [pack,lane] of roads.entries()){
-  // Keep the first two mixed columns readable. After that, alternate
-  // approaches without adding units, changing the deadline or the next RNG draw.
-  const split=wave===5?pack>0:pack>=2&&(wave===8?pack%2===0:pack%3!==1);
-  const other=split&&gates.find(g=>g!==lane&&g!==roads[pack-1]);
-  // The two trios still finish at the original column's sixth slot.
-  const lag=wave===5?5:2;
-  const gap=split?(wave===5?13:(5*spec.gap-lag)/2):spec.gap;
-  for(let j=0;j<(split?2:1);j++){
-   const at=start+j*lag;
-   const types=[],positions=[];
-   for(let i=j;i<6;i+=split?2:1){
-    if(at+gap*types.length>=spec.duration*10)break;
-    const position=pack*6+i+1;
-    positions.push(position);
-    types.push(spec.cycle&&position%spec.cycle===0?'medium':'light');
-   }
-   if(types.length)groups.push({id:'pack-'+pack+'-'+j,lane:j?other:lane,pack,positions,types,start:at/10,interval:gap/10});
+function timerGroups(spec,roads){
+ return roads.map((lane,pack)=>{
+  const start=5+pack*batchGap(spec),types=[],positions=[];
+  for(let i=0;i<6&&start+i*spec.gap<spec.duration*10;i++){
+   const position=pack*6+i+1;
+   positions.push(position);
+   types.push(spec.cycle&&position%spec.cycle===0?'medium':'light');
   }
-  start+=(wave===5&&split?31:5*spec.gap)+20;
- }
- return groups;
+  return {id:'pack-'+pack+'-0',lane,pack,positions,types,start:start/10,interval:spec.gap/10};
+ });
 }
 
 function fixedGroups(wave,spec,pattern){
@@ -106,8 +91,8 @@ function warning(wave,pattern,spec){
  const {lanes,escort}=pattern;
  const from=gate=>'с '+sides[gate]+'а';
  if(spec.duration){
-  const ratio=spec.cycle?'Каждый '+spec.cycle+'-й танк средний, остальные лёгкие. После двух колонн ждите также атак с двух сторон.':'Только лёгкие танки. После первых шести пойдут две тройки с разных сторон.';
-  return 'Защитите штаб '+spec.duration+' с и получите 6 ед. лома. Танки идут группами по шесть. '+ratio;
+  const ratio=spec.cycle?'Каждый '+spec.cycle+'-й танк средний, остальные лёгкие.':'Только лёгкие танки.';
+  return 'Защитите штаб '+spec.duration+' с и получите 6 ед. лома. Когда вся шестёрка выехала и осталось меньше трёх танков, ждите следующую группу из других ворот. Предупреждение за 2 с. '+ratio;
  }
  if(wave===2)return 'Третья волна. Основной отряд — '+sides[lanes[3][0]]+', малый — '+sides[lanes[3][1]]+'.';
  if(wave===6)return 'Порядок атаки в седьмой волне — '+lanes[7].map(g=>sides[g]).join(', ')+'.';
@@ -120,7 +105,7 @@ function planWave(run){
  if(!Number.isInteger(wave)||wave<1||wave>FINAL_WAVE)throw new RangeError('Волна должна быть от 1 до '+FINAL_WAVE);
  const pattern=layout(run.seed,run.arenaId);
  const spec=pattern.branches[wave]==='timer'?WAVES[wave].timer:WAVES[wave];
- const groups=spec.duration?timerGroups(wave,spec,pattern.lanes[wave]):fixedGroups(wave,spec,pattern);
+ const groups=spec.duration?timerGroups(spec,pattern.lanes[wave]):fixedGroups(wave,spec,pattern);
  const queue=[];
  for(const g of groups){
   for(const [i,entry] of g.types.entries()){

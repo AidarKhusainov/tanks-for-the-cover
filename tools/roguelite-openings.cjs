@@ -4,6 +4,7 @@ const {createHeadlessSession, fullyOpenProfile} = require('../tests/roguelite-fi
 const {createProfileStore} = require('../experiments/tank-roguelite/src/adapters/profile-store.js');
 const {planWave} = require('../experiments/tank-roguelite/src/domain/run/waves.js');
 const {createPolicy,keyboardInput}=require('./roguelite-scenes.cjs');
+const {WEAPONS}=require('../experiments/tank-roguelite/src/content/weapons.js');
 const {movement} = require('../experiments/tank-roguelite/src/ui/input.js');
 
 // A playable route through the first three waves. Only hangar, workshop and
@@ -25,11 +26,22 @@ function runOpening({arenaId, seed, vehicle, weaponType}) {
   const starter = player().weaponId;
   const flame = weaponType === 'flame';
   const cannon = weaponType === 'cannon';
+  const tesla = weaponType === 'tesla';
+  const pulse = WEAPONS.tesla;
+  // Leave room for a lateral dodge and keep the entry lane inside the cone.
+  const pulseOffset = pulse.range * .55;
   const geometry = session.simulation.geometry;
   const {base} = geometry.arena;
   const policy=createPolicy(session);
   const keys = Object.fromEntries(['', 'W', 'A', 'S', 'D', 'WA', 'WD', 'SA', 'SD'].map(k => [k, movement(new Set(k ? [...k].map(ch=>'Key'+ch) : []))]));
   function step(key = '', target, fire = false, dt = .1) {
+    // Keep the battery for an on-board shot, including when chasing another lane.
+    if (tesla && target && fire) {
+      const p=player(), dx=target.x-p.x, dy=target.y-p.y;
+      const angle=Math.atan2(dy,dx)-p.angle;
+      fire=Math.hypot(dx,dy)<=pulse.range && geometry.onBoard(target.x,target.y) &&
+        Math.abs(Math.atan2(Math.sin(angle),Math.cos(angle)))<pulse.coneAngle/2;
+    }
     session.step(dt, {...(typeof key==='string'?keys[key]:key), aimX: target?.x, aimY: target?.y, fire});
     while (session.run.levelOffers) {
       const choices = session.run.levelOffers.filter(c => c.cost <= session.run.scrap);
@@ -72,7 +84,8 @@ function runOpening({arenaId, seed, vehicle, weaponType}) {
       // Clear the practice target, leave the starting niche and use the cross street.
       const target = world().enemies.find(e => e.kind === 'target');
       for (let i = 0; i < 5; i++) step('', target, true);
-      travel({id:'west',x:gate.x+.4,y:gate.y-(flame?1.8:cannon&&arenaId==='courtyard'?6:4)});
+      const offset=tesla?pulseOffset:flame?1.8:cannon&&arenaId==='courtyard'?6:4;
+      travel({id:'west',x:gate.x+.4,y:gate.y-offset});
     } else {
       const gun = Object.values(session.run.weapons).find(g => g.location.kind === 'reserve');
       const hull = world().wrecks.find(o => o.type === 'heavy');
@@ -80,7 +93,8 @@ function runOpening({arenaId, seed, vehicle, weaponType}) {
         if (wreck !== hull) action('workshop', {command: {type: 'scrap-wreck', wreckId: wreck.id}});
       }
       if (wave === 2) {
-        travel({id:'east',x:flame?gate.x+.8:gate.x,y:gate.y-(flame?(vehicle==='wheels'?2:1.5):cannon?6:4)});
+        const offset=tesla?pulseOffset:flame?(vehicle==='wheels'?2:1.5):cannon?6:4;
+        travel({id:'east',x:flame?gate.x+.8:gate.x,y:gate.y-offset});
       } else {
         if (!gun) throw new Error('Second-wave trophy missing');
         action('workshop', {command: hull ?
@@ -90,7 +104,7 @@ function runOpening({arenaId, seed, vehicle, weaponType}) {
         // Cover the approach that the captured turret cannot reach.
         const approach = planWave(session.run).groups.find(g=>g.lane==='north')?'north':'west';
         const post=geometry.spawn(approach);
-        travel({id:approach,x:post.x+(approach==='north'?(flame?-2:2):1),y:post.y+(approach==='north'?(weaponType==='tesla'?4:2):-2)});
+        travel({id:approach,x:post.x+(approach==='north'?(flame?-2:2):1),y:post.y+(approach==='north'?(tesla?pulseOffset:2):-2)});
       }
     }
     for (let i = 0; i < 12; i++) step('', gate);
@@ -99,7 +113,6 @@ function runOpening({arenaId, seed, vehicle, weaponType}) {
     const [first] = planWave(session.run).queue;
     if(wave===3)report.third=first.lane;
     const west = first.lane === 'west', gate = geometry.spawn(first.lane);
-    const inward = west ? 'D' : 'A';
     prepare(wave, gate, west);
     if (player().weaponId !== starter || session.run.vehicle !== vehicle ||
         session.run.weapons[starter].type !== weaponType) throw new Error('Loadout changed');
@@ -117,7 +130,11 @@ function runOpening({arenaId, seed, vehicle, weaponType}) {
         // The slow Tesla cannot afford a wasted pulse while the
         // target is still outside the visible edge.
         const inSight=north && geometry.onBoard(north.x,north.y) && geometry.visible(session.run,player(),north);
-        step(avoid(keys['']),north?{x:north.x,y:Math.max(0,north.y)}:geometry.spawn('north'),flame?!!north:!!inSight);
+        // Strafe across the column during the recharge. Staying still lets
+        // both medium tanks finish aiming before the next battery is ready.
+        const move=tesla && north && geometry.onBoard(north.x,north.y)
+          ? keyboardInput(session,{x:player().y-north.y,y:north.x-player().x}):keys[''];
+        step(avoid(move),north?{x:north.x,y:Math.max(0,north.y)}:geometry.spawn('north'),flame?!!north:!!inSight);
         continue;
       }
       if(wave===3 || (wave===2 && target && target.entryLane!==lane)){
@@ -140,21 +157,18 @@ function runOpening({arenaId, seed, vehicle, weaponType}) {
       let key = '', fire = !!target;
       if (wave === 2) {
         // Let the carrier leave the gate, then circle its slow turret.
-        if (target?.carrier && weaponType === 'tesla') {
-          // Follow a carrier that is about to leave Tesla range behind a wreck.
-          const gap=Math.hypot(target.x-player().x,target.y-player().y);
-          if(gap>5.8)key=inward;
-          else if(gap<4)key='W';
-          const aim = Math.atan2(target.y - player().y, target.x - player().x) - player().angle;
-          fire = Math.abs(Math.atan2(Math.sin(aim), Math.cos(aim))) < .12;
-        } else if (target?.carrier && flame) {
-          // Circle the slow turret after the screen dies. Delay the last
-          // pulse until a chassis can survive, even after an early flank.
-          fire = target.hp > 10 + (target.burn?.ticks || 0) * target.maxHp * .1 || !geometry.inGate(target.x,target.y);
+        if (target?.carrier && (tesla || flame)) {
+          if(tesla) {
+            const aim=Math.atan2(target.y-player().y,target.x-player().x)-player().angle;
+            fire=Math.abs(Math.atan2(Math.sin(aim),Math.cos(aim)))<.12;
+          } else {
+            // Delay the last pulse until a chassis can survive the burn.
+            fire = target.hp > 10 + (target.burn?.ticks || 0) * target.maxHp * .1 || !geometry.inGate(target.x,target.y);
+          }
           if (!target.entry) {
             const p=player(), sign=(west?-1:1)*(vehicle==='wheels'?-1:1);
             const angle=Math.atan2(p.y-target.y,p.x-target.x);
-            const correction=2-Math.hypot(p.y-target.y,p.x-target.x);
+            const correction=(tesla?pulse.range*.6:2)-Math.hypot(p.y-target.y,p.x-target.x);
             const dx=-Math.sin(angle)*sign+correction*Math.cos(angle);
             const dy=Math.cos(angle)*sign+correction*Math.sin(angle);
             key=(dy>.5?'S':dy<-.5?'W':'')+(dx>.5?'D':dx<-.5?'A':'');

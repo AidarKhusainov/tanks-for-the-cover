@@ -102,14 +102,10 @@ function announceRefill(w,emit) {
   if(!w.duration||w.refill||w.waveTime+1e-8>=w.duration)return;
   const item=w.queue.find(q=>q.type!=='sapper');
   if(!item?.refill||item.precededAt==null)return;
-  if(w.waveTime+1e-8<item.precededAt+6 && w.enemies.filter(e=>e.type!=='sapper'&&e.alive).length>=3)return;
+  if(w.enemies.filter(e=>e.type!=='sapper'&&e.alive).length>=3)return;
   item.readyAt=w.waveTime+2;
   if(item.readyAt+1e-8>=w.duration)return;
-  const lanes=[...new Set(w.queue.filter(e=>e.pack===item.pack).map(e=>e.lane))];
-  const arrivals=Object.fromEntries(lanes.map(lane=>{
-    const first=w.queue.find(q=>q.pack===item.pack&&q.lane===lane);
-    return [lane,item.readyAt+(first.at-item.at)];
-  }));
+  const lanes=[item.lane],arrivals={[item.lane]:item.readyAt};
   w.refill={lanes,arrivals,readyAt:item.readyAt,pack:item.pack};
   emit('reserve-ready',{waveTime:w.waveTime,groupId:item.groupId,lane:item.lane,lanes,readyAt:item.readyAt});
 }
@@ -132,8 +128,7 @@ function spawnDue(run, geometry, emit) {
   const w=run.world;
   if(w.duration && w.waveTime+1e-8>=w.duration)return;
   announceRefill(w,emit);
-  // A delayed sixth vehicle must have begun entry on a previous tick,
-  // even when it comes from the opposite gate.
+  // The boss has to wait for all six guards, including the opposite gate.
   const vanguardPending=run.world.queue.some(q=>q.type!=='boss' && q.type!=='sapper' && !q.escort);
   const pending = [];
   for (const item of run.world.queue) {
@@ -161,18 +156,7 @@ function spawnDue(run, geometry, emit) {
     const enemy = { id: item.id, kind: 'enemy', side: 'enemy', type: item.type, weaponType: item.weaponType || spec.weaponType, carrier: !!item.carrier, ...spot, r: spec.r, hp: spec.maxHp, maxHp: spec.maxHp, speed: spec.speed, alive: true, angle: heading, bodyAngle: heading, cooldown: .8, stuckTime: 0 };
     if (!beginEntry(run, enemy, item, geometry, due)) { pending.push(item); continue; }
     if(item.miniHp)Object.assign(enemy,{miniBoss:true,hp:item.miniHp,maxHp:item.miniHp});
-    if(w.refill&&item.pack===w.refill.pack){
-      const pending=w.refill.lanes.filter(lane=>lane!==item.lane);
-      if(!pending.length)w.refill=null;
-      else{
-        w.refill.lanes=pending;
-        // The following gate uses the actual departure, including any delay.
-        for(const lane of pending){
-          const first=w.queue.find(q=>q.pack===item.pack&&q.lane===lane);
-          w.refill.arrivals[lane]=w.waveTime+(first.at-item.at);
-        }
-      }
-    }
+    if(w.refill&&item.pack===w.refill.pack)w.refill=null;
     enemy.entryLane=item.lane;
     enemy.enteredAt=run.world.waveTime;
     enemy.groupId=item.groupId;

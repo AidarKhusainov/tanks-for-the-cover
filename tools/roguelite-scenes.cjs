@@ -8,6 +8,7 @@ const {createWeapon}=require('../experiments/tank-roguelite/src/domain/run/equip
 const {ARENAS}=require('../experiments/tank-roguelite/src/content/arenas.js');
 const {canStart}=require('../experiments/tank-roguelite/src/domain/run/workshop.js');
 const {createProfileStore}=require('../experiments/tank-roguelite/src/adapters/profile-store.js');
+const {playerDamage}=require('../experiments/tank-roguelite/src/domain/battle/vehicles.js');
 const {weaponStats,canReachTarget}=require('../experiments/tank-roguelite/src/domain/battle/weapons.js');
 const {BATTLE,VEHICLES}=require('../experiments/tank-roguelite/src/content/vehicles.js');
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
@@ -87,7 +88,7 @@ function createPolicy(session,{intercept=true,circleBehind=false}={}) {
     }
     // Surviving the next shot takes priority over the boss's open armour.
     if(boss.bossPhase==='pause') {
-      const lethalEscort=targets.find(e=>e!==boss && weaponStats(run,e)?.damage>=player.hp &&
+      const lethalEscort=targets.find(e=>e!==boss && playerDamage(run,weaponStats(run,e)?.damage)>=player.hp-1e-8 &&
         distance(player,e)<=gun.range+FIRE_RANGE_MARGIN && geometry.visible(run,player,e) &&
         canReachTarget(run,player,e,geometry) && canReachTarget(run,e,player,geometry));
       if(lethalEscort)return aim(lethalEscort,false);
@@ -107,7 +108,7 @@ function createPolicy(session,{intercept=true,circleBehind=false}={}) {
     // Follow the marked segment towards its start, then hold during the rush.
     // A damaged hull can still meet the boss at the start of the strip.
     // Once the rush is under way, only trust the live contact prediction.
-    const shortRunUp=player.hp<=BATTLE.boss.tankDamage;
+    const shortRunUp=player.hp<=playerDamage(run,BATTLE.boss.tankDamage)+1e-8;
     const earlyBlock=(shortRunUp || gun.id==='tesla') && boss.bossPhase==='warning' &&
       distance(player,boss)<player.r+boss.r+boss.phaseTime*VEHICLES[run.vehicle].speed.road;
     if(intercept&&marked&&(!shortRunUp||earlyBlock||boss.threat.kind==='player'&&!boss.threat.lethalTank)&&
@@ -215,8 +216,9 @@ function prepare(session,actions,finalMines=false) {
       if(remote)act('workshop',{command:{type:'dismantle',pointId:remote.id}});
       run=session.run;
     }
-    const tesla=reserve().find(w=>w.type==='tesla');
-    if(tesla&&run.weapons[run.world.base.weaponId]?.type!=='tesla') act('workshop',{command:{type:'swap',weaponId:tesla.id,target:{kind:'base'}}});
+    // Cover the approach from HQ. A short Tesla cone cannot answer ranged attackers.
+    const cannon=reserve().find(w=>w.type==='cannon');
+    if(cannon&&run.weapons[run.world.base.weaponId]?.type!=='cannon') act('workshop',{command:{type:'swap',weaponId:cannon.id,target:{kind:'base'}}});
     run=session.run;
     for(const gun of reserve()) {
       const bodies=run.world.wrecks.filter(w=>w.type==='heavy'&&w.hp>0).sort((a,b)=>distance(a,run.world.base)-distance(b,run.world.base));
@@ -494,7 +496,7 @@ function main(args) {
   const diagnostics=['carrier-gate','destroyed-chassis','first-point'].map(name=>runDiagnostic(name)).concat(['cannon','flame','tesla'].map(weaponType=>runDiagnostic('boss',{weaponType})));
   const preparationScenes=['difficult-preparation','second-scout'].map(name=>runDiagnostic(name));
   for(const scene of preparationScenes)saveReport(path.join(directory,`${scene.name}.json`),scene);
-  const report={generatedAt:new Date().toISOString(),policy:'session-input-v6',reproduce:'node tools/roguelite-scenes.cjs',limits:{maxCampaignBattleTime:1200,maxWaveBattleTime:240,maxCampaignWallMilliseconds:600000,maxLoadoutBattleTime:120,maxLoadoutWallMilliseconds:15000},normalRuns,loadoutStarts,openings,planMatrix:matrix,diagnostics,preparationScenes};
+  const report={generatedAt:new Date().toISOString(),policy:'session-input-v7',reproduce:'node tools/roguelite-scenes.cjs',limits:{maxCampaignBattleTime:1200,maxWaveBattleTime:240,maxCampaignWallMilliseconds:600000,maxLoadoutBattleTime:120,maxLoadoutWallMilliseconds:15000},normalRuns,loadoutStarts,openings,planMatrix:matrix,diagnostics,preparationScenes};
   const output=path.resolve(options.out||path.join(directory,'headless-matrix-report.json'));
   saveReport(output,report);
   const failures=[...badPlans,...openings.filter(r=>!r.passed),...normalRuns.filter(r=>r.outcome!=='won'),...loadoutStarts.filter(r=>r.outcome!=='checkpoint'||r.wave<3||r.trophyCount<1),...diagnostics.filter(d=>!diagnosticPassed(d)),...preparationScenes.filter(d=>!diagnosticPassed(d))];

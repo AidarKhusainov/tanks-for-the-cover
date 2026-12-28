@@ -23,7 +23,7 @@ const BATTLE = {
   breachWarningSeconds: .9, breachDamage: 65, breachPauseSeconds: .75,
   retargetSeconds: .22,
   boss: { warningSeconds: 1.55, pauseSeconds: 1.65, chargeSpeed: 8.5, chargeLength: 8, minimumLane: 2.2,
-    tankDamage: 55, structureDamage: 90, runUp: 1.5, turnRate: 4.6, lockSeconds: .65,
+    tankDamage: 55, mineDamage: 20, structureDamage: 90, runUp: 1.5, turnRate: 4.6, lockSeconds: .65,
     frontalDamage: .1, sideDamage: .2, frontPlateHp: 430, plateHp: 180, pauseMultiplier: 2 }
 };
 

@@ -69,7 +69,7 @@ test('all routes have the same base income and the timers truncate the final bat
   const waves=plans(seed),paid=waves.slice(1,15).map(p=>p.duration?6:2+p.queue.filter(e=>e.type==='light').length);
   assert.equal(paid.reduce((a,b)=>a+b),81);
   assert.deepEqual([paid[4],paid[9]],[6,6]);
-  for(const [wave,count,duration,cycle] of [[5,101,90,0],[8,60,90,10],[10,79,105,9],[12,96,120,7]]){
+  for(const [wave,count,duration,cycle] of [[5,54,90,0],[8,60,90,10],[10,79,105,9],[12,96,120,7]]){
    const p=waves[wave];
    if(!p.duration){
     assert.ok([5,10].includes(wave));
@@ -88,9 +88,8 @@ test('all routes have the same base income and the timers truncate the final bat
     assert.equal(q.pack,Math.floor(i/6));
     assert.equal(q.type,cycle&&(i+1)%cycle===0?'medium':'light');
     assert.equal(!!q.refill,i>0&&i%6===0);
-    const split=wave===5?q.pack>0:q.pack>=2&&(wave===8?q.pack%2===0:q.pack%3!==1);
-    if(split&&i%2)assert.ok(![lanes[q.pack],lanes[q.pack-1]].includes(q.lane));
-    else assert.equal(q.lane,lanes[q.pack]);
+    assert.equal(q.lane,lanes[q.pack]);
+    assert.equal(q.groupId,p.groups[q.pack].id);
    }
   }
  }
@@ -105,4 +104,11 @@ test('fresh profiles share the opening while returning profiles can draw any see
  assert.equal(initialSeed(profile,()=>.75),0xc0000000);
  assert.equal(initialSeed(profile,()=>.5),0x80000000);
  assert.equal(initialSeed(profile,()=>696/0x100000000),696);
+});
+
+test('a timed fifth wave leaves the original draws for later attacks intact',()=>{
+ const waves=plans(30);
+ assert.deepEqual(waves[5].branches,{5:'timer',10:'timer'});
+ const gates=waves.slice(6).map(p=>p.groups.map(g=>g.lane[0]+(g.otherLane?g.otherLane[0]:'')).join(''));
+ assert.deepEqual(gates,['nen','new','newnwewnen','wew','wnewenenwnewen','newn','newenwnewnwenewn','nwe','nwenwe','wewne']);
 });

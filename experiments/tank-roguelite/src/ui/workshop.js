@@ -1,5 +1,5 @@
 'use strict';
-const {TESLA_TIMING,workshopModel,weaponLabel,reasonLabel,directionLabel}=require('./model.js');
+const {TESLA_TIMING,workshopModel,weaponLabel,reasonLabel,directionLabel,formatNumber}=require('./model.js');
 const {renderGunline}=require('./gunline.js');
 const {escape,commandButton,button}=require('./dom.js');
 const {descriptions}=require('../content/upgrades.js');
@@ -9,12 +9,12 @@ const {ENEMIES,BATTLE}=require('../content/vehicles.js');
 const {WEAPONS,UPGRADE_EFFECTS}=require('../content/weapons.js');
 const {mineReach,isMineHidden}=require('../domain/battle/defenses.js');
 const {spottedFields}=require('../domain/battle/sapper.js');
-const {BARRICADE_SPEED}=require('../domain/battle/barricades.js');
+const {layerCapacity,BARRICADE_SPEED}=require('../domain/battle/barricades.js');
 const {weaponStats,projectileDamage}=require('../domain/battle/weapons.js');
 const {armorOffer,connectionCost}=require('../domain/run/workshop.js');
 
 const price=cost=>cost?`${cost} ед. лома`:'бесплатно';
-const hp=object=>`${Math.ceil(object.hp)} / ${object.maxHp} HP`;
+const hp=object=>`${formatNumber(object.hp)} / ${object.maxHp} HP`;
 const {icon,badge}=require('./art.js');
 const heading=(title,symbol,tag='')=>`<h3 class="object-title">${badge(symbol)}<span>${escape(title)}</span>${tag}</h3>`;
 const note=message=>`<p class="muted">${escape(message)}</p>`;
@@ -75,6 +75,13 @@ function health(object){
   if(!object.maxHp)return '';
   return `<div class="object-health"><span>Прочность</span><b>${hp(object)}</b>
     <div class="object-meter" aria-hidden="true"><i style="width:${100*object.hp/object.maxHp}%"></i></div></div>`;
+}
+function layers(object){
+  const half=layerCapacity(object);
+  if(!half)return '';
+  if(object.hp<=half)return `Остался один слой. Прочность ${formatNumber(object.hp)} из ${half} HP.`;
+  if(object.hp<object.maxHp)return `Внешний слой ${formatNumber(object.hp-half)} из ${half} HP, внутренний ${half} из ${half} HP.`;
+  return `2 слоя по ${half} HP. Один удар не пробивает оба слоя.`;
 }
 function fortify(view,object){
   const {hp:gain}=armorOffer(object);
@@ -449,6 +456,7 @@ function renderObjectMenu(view,id,selectedWeaponId){
   if(body)return wreckMenu(view,model,body,selectedWeaponId);
   const barricade=run.world.emplacements.find(p=>p.id===id&&p.kind==='barricade');
   if(barricade)return heading('Баррикада','barricade')+health(barricade)+
+    (layers(barricade)?note(layers(barricade)):'')+
     (barricade.sections?.length?note(sectionHint(run)):'')+(run.wave===FINAL_WAVE?note(delay('barricade')):'')+
     (barricade.upgrades?.includes('barrier-slow')?note('Зыбкая земля замедляет врагов на 30% в радиусе двух клеток.'):'')+
     stack(fortify(view,barricade)+remove(view,id,'Убрать баррикаду'));
@@ -465,6 +473,7 @@ function barricadeDetails(result){
   const point=result.state.world.emplacements.at(-1);
   const access=result.access||[];
   summary.push(`Центр — ${point.hp} HP`);
+  if(layers(point))summary.push(layers(point));
   if(point.upgrades?.includes('barrier-slow'))summary.push(BLUEPRINTS['barrier-slow'].description);
   if(!point.sections?.length)summary.push('Места для секций нет.');
   const current=access.find(route=>route.kind==='current');
@@ -516,6 +525,7 @@ function previewText(result,command,run){
     const world=result.state.world;
     const object=command.pointId==='base'?world.base:world.emplacements.find(p=>p.id===command.pointId);
     detail.push(`Прочность после укрепления — ${hp(object)}. Укрепить можно один раз.`);
+    if(layers(object))detail.push(layers(object));
   }
   if(command?.kind==='barricade'){
     const {summary,warning,routes}=barricadeDetails(result);

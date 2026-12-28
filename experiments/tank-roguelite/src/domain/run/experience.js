@@ -5,6 +5,10 @@ const {FINAL_WAVE}=require('../../content/waves.js');
 const {BLUEPRINTS}=require('../../content/economy.js');
 const {descriptions,vehicle,weapons}=require('../../content/upgrades.js');
 
+function levelCost(id){
+ return BLUEPRINTS[id]?0:descriptions[id].cost;
+}
+
 function offers(run){
  let state=run.seed^Math.imul(run.level,0x9e3779b9);
  const roll=()=>mix32(state=(state+0x6D2B79F5)>>>0);
@@ -42,7 +46,7 @@ function offers(run){
   const {title,description}=descriptions[card.id];
   const pump=card.id==='range'&&run.weapons[card.weaponId].type==='flame';
   return {...card,level:run.level,title:pump?'Улучшенный насос':title,description,
-   cost:0,installation:BLUEPRINTS[card.id]?.cost??0};
+   cost:levelCost(card.id),installation:BLUEPRINTS[card.id]?.cost??0};
  });
 }
 
@@ -59,6 +63,8 @@ function awardExperience(run,event){
 function selectUpgrade(run,{level,id,weaponId}){
  const card=run.levelOffers?.find(c=>c.id===id&&c.level===level&&c.weaponId===weaponId);
  if(!card)return {ok:false,reason:'Улучшение недоступно'};
+ const cost=levelCost(id);
+ if(run.scrap<cost)return {ok:false,reason:'Недостаточно лома'};
  const player=run.world.player;
  if(card.kind==='weapon'){
   const gun=run.weapons[weaponId];
@@ -71,10 +77,10 @@ function selectUpgrade(run,{level,id,weaponId}){
   }
  }else{
   run.upgrades.push(id);
-  if(id==='plating'){player.maxHp+=12;if(player.alive)player.hp+=12;}
  }
+ run.scrap-=cost;
  run.levelOffers=null;
  run.paused=false;
- return {ok:true,card};
+ return {ok:true,card:{...card,cost}};
 }
 module.exports={awardExperience,selectUpgrade};

@@ -1,6 +1,7 @@
 'use strict';
 const {UPGRADES}=require('../content/waves.js');
 const {BATTLE}=require('../content/vehicles.js');
+const {playerDamage}=require('../domain/battle/vehicles.js');
 const {ARENAS}=require('../content/arenas.js');
 const {createRun}=require('../domain/run/state.js');
 const {planWave,upgradeOrder,automaticSeed}=require('../domain/run/waves.js');
@@ -100,7 +101,7 @@ function createSession({core,store=createProfileStore(null),seed=1,arenaId='fork
   const lane=attackLanes.get(loss?.source?.mountId)??null;
   const gateName={west:'западных',east:'восточных',north:'северных'};
   const advice=loss?.source?.weaponType==='charge'
-   ?`Таран нанёс ${loss.damage} урона. У штаба было ${Math.ceil(loss.hpBefore)} HP. Рывок остановит танк с запасом больше ${BATTLE.boss.tankDamage} HP. Каждое минное поле останавливает босса один раз.`
+   ?`Таран нанёс ${loss.damage} урона. У штаба было ${Math.ceil(loss.hpBefore)} HP. Рывок остановит танк с запасом больше ${String(playerDamage(run,BATTLE.boss.tankDamage)).replace('.',',')} HP. Каждое минное поле останавливает босса один раз.`
    :gateName[lane]
    ?`Противник вышел из ${gateName[lane]} ворот. При повторе займите позицию у этих ворот до начала волны.`
    :'До начала волны проверьте пути противников на карте и выберите место для перехвата.';
@@ -138,7 +139,7 @@ function createSession({core,store=createProfileStore(null),seed=1,arenaId='fork
    const {world}=run;
    const lost=opening.sites.filter(site=>!world.emplacements.some(p=>p.id===site.id));
    receipts.set(run,{
-    wave:settlement.wave,scrap:run.scrap-opening.scrap,spent:0,payout:settlement.scrap,repair:settlement.repair,
+    wave:settlement.wave,scrap:run.scrap-opening.scrap+opening.spent,spent:opening.spent,payout:settlement.scrap,repair:settlement.repair,
     damage:opening.base-world.base.hp+(settlement.autoRepair||0),autoRepair:settlement.autoRepair||0,healed:world.player.hp-playerHp,revived:dead&&world.player.alive,
     deaths:run.stats.deaths-opening.deaths,kills:run.stats.kills-opening.kills,
     guns:settlement.recovered.map(id=>{
@@ -167,6 +168,9 @@ function createSession({core,store=createProfileStore(null),seed=1,arenaId='fork
    const result=selectUpgrade(run,payload);
    if(result.ok){
     const {level,id,weaponId,cost}=result.card;
+    // A kill on the last tick may already have moved the wave into preparation.
+    const wave=opening||receipts.get(run);
+    if(wave)wave.spent+=cost;
     publish('level-upgrade',{level,id,weaponId,cost});
    }
    return result;
@@ -205,7 +209,7 @@ function createSession({core,store=createProfileStore(null),seed=1,arenaId='fork
   }
   if(type==='start-wave'){
    const allowed=launchStatus(run);if(!allowed.ok)return allowed;
-   opening={scrap:run.scrap,base:run.world.base.hp,kills:run.stats.kills,deaths:run.stats.deaths,
+   opening={scrap:run.scrap,spent:0,base:run.world.base.hp,kills:run.stats.kills,deaths:run.stats.deaths,
     sites:run.world.emplacements.map(({id,kind,weaponId})=>({id,kind,weaponId})),
     barricade:run.world.emplacements.some(p=>p.kind==='barricade'&&p.hp>0&&Array.isArray(p.sections)),
     fields:run.world.mines.length,free:run.freeConnections,atGate:0};

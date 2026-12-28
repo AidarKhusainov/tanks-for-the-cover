@@ -2,7 +2,8 @@
 
 const { WEAPONS, CARRIER_WEAPONS, UPGRADE_EFFECTS } = require('../../content/weapons.js');
 const { ENEMIES, BATTLE, bossPlates } = require('../../content/vehicles.js');
-const { killPlayer, angleDifference } = require('./vehicles.js');
+const { layerDamage } = require('./barricades.js');
+const { killPlayer, playerDamage, angleDifference } = require('./vehicles.js');
 const { impactStatus } = require('./status.js');
 
 const EPS = 1e-8;
@@ -114,11 +115,13 @@ function applyDamage(run, target, damage, source, geometry, emit) {
     target.shieldCooldown = 10;
     return 0;
   }
+  if (target.kind === 'player') damage=playerDamage(run,damage);
+  if (target.kind === 'barricade') damage=layerDamage(target,damage);
   if (target.type === 'boss' && source.side === 'player' && WEAPONS[source.weaponType]) {
     damage=bossDamage(target,damage,source,run.world.time,emit);
   }
   // Fractional hits through armour can leave a rounding remainder at zero HP.
-  if (target.type === 'boss' && Math.abs(target.hp-damage)<EPS) damage=target.hp;
+  if ((target.type === 'boss' || target.kind === 'player') && Math.abs(target.hp-damage)<EPS) damage=target.hp;
   const amount = Math.min(target.hp, damage);
   target.hp = Math.max(0, target.hp - damage);
   if(target.type==='boss'&&!target.minesDropped&&target.hp>0&&target.hp<=900&&target.hp+amount>900)

@@ -136,7 +136,7 @@ test('drive, plating and either guided weapon change player stats once and survi
   killPlayer(run,()=>{});
   steer(run,4,{});
   assert.equal(p.secondaryCooldown,0);
-  assert.equal(p.maxHp,72);
+  assert.equal(p.maxHp,60);
   assert.equal(p.hp,p.maxHp);
 });
 
@@ -209,4 +209,28 @@ test('the second barrel follows the practice aim in preparation after automatic 
   updatePlayer(run,.1,{aimX:p.x+1,aimY:p.y},makeGeometry(),()=>{},{preparation:true});
   assert.equal(p.autoAngle,undefined);
   assert.equal(p.secondaryAngle,p.angle);
+});
+
+test('plating leaves current and maximum HP alone, then reduces incoming damage after the shield', () => {
+  const { selectUpgrade } = require('../experiments/tank-roguelite/src/domain/run/experience.js');
+  const { applyDamage } = require('../experiments/tank-roguelite/src/domain/battle/weapons.js');
+  const run=start('tracks'),p=run.world.player;
+  const card={kind:'vehicle',id:'plating',level:1,cost:0};
+  Object.assign(run,{phase:'battle',paused:true,levelOffers:[card],scrap:20});
+  p.hp=80;
+  assert.ok(selectUpgrade(run,card).ok);
+  assert.deepEqual([p.hp,p.maxHp],[80,90]);
+  run.upgrades.push('shield');
+  const hit=(type,damage,target=p)=>applyDamage(run,target,damage,{side:'enemy',weaponType:type},makeGeometry(),()=>{});
+  assert.equal(hit('cannon',14),0);
+  near(hit('cannon',14),11.9);
+  assert.equal(hit('boss-mine',20),17);
+  assert.equal(hit('charge',55),46.75);
+  near(p.hp,4.35);
+  assert.equal(hit('cannon',14,run.world.base),14);
+  hit('flame',9);
+  assert.equal(p.alive,false);
+  steer(run,4,{});
+  assert.deepEqual([p.hp,p.maxHp],[90,90]);
+  near(hit('charge',55),46.75);
 });

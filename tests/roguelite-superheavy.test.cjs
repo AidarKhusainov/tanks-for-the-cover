@@ -73,11 +73,21 @@ function imminent(hp) {
   w.enemies=[b];
   s.run.weapons.t={id:'t',type:'tesla',upgrades:[],location:{kind:'point',id:'north'}};
   w.emplacements.push({id:'north',kind:'point',side:'player',x,y:baseY-5.645,r:.45,hp:133,
-    weaponId:'t',targetId:'B',retargetTime:0,cooldown:.249,angle:Math.PI/2});
+    weaponId:'t',upgrades:['point-optics'],targetId:'B',retargetTime:0,cooldown:.249,angle:Math.PI/2});
   return s;
 }
 
-test('74 and 90 fall, 91 and a +20 repair survive until Tesla and the HQ finish the boss at 30/60/144 Hz',()=>{
+test('a stock Tesla turret 3.945 cells from the impact cannot finish the boss during its pause',()=>{
+  const s=imminent(91);
+  s.run.world.emplacements[0].upgrades=[];
+  for(let i=0;i<60;i++)s.step(1/60,{});
+  assert.equal(s.run.result,null);
+  assert.equal(s.run.world.base.hp,1);
+  assert.equal(s.run.world.enemies[0].hp,36);
+  assert.ok(!s.drainEvents().some(e=>e.type==='shot'&&e.mountId==='north'));
+});
+
+test('74 and 90 fall, 91 and a +20 repair survive until Tesla with optics and the HQ finish the boss at 30/60/144 Hz',()=>{
   for (const hz of [30,60,144]) for (const hp of [74,90,91,94]) for(const bossHp of [40,44]) {
     const s=imminent(hp);
     s.run.world.enemies[0].hp=bossHp;
@@ -254,4 +264,38 @@ test('armor that only brings HQ to the lethal threshold is not presented as a re
   assert.match(message,/46 HP.*перехват/is);
   assert.match(message,/броня \+45 HP \(таран останется смертельным\)/i);
   assert.doesNotMatch(message,/data-action="defend"[^>]*fortify/i);
+});
+
+test('plating changes both the ram forecast and the actual intercept at the same fractional threshold',()=>{
+  const {battleStatus}=require('../experiments/tank-roguelite/src/ui/level.js');
+  for(const hp of [46.75,47]){
+    const s=imminent(74),w=s.run.world,b=w.enemies[0],{x,y}=w.base;
+    s.run.upgrades.push('plating');
+    w.emplacements=[];
+    Object.assign(w.player,{x,y:y-1.6,hp});
+    Object.assign(b,{bossPhase:'warning',phaseTime:.3,x,y:y-4.4,chargeStart:{x,y:y-4.4},hp:1800});
+    s.step(1/60,{});
+    assert.equal(b.threat.tankDamage,46.75);
+    assert.equal(b.threat.lethalTank,hp===46.75);
+    if(hp===47){
+      assert.match(signalText(s.view()).join(' '),/46,75 HP.*0,25 HP/);
+      assert.match(battleStatus(s.run),/46,75 HP/);
+    }
+    for(let i=0;i<80&&!s.run.result&&b.bossPhase!=='pause';i++)s.step(1/60,{});
+    assert.equal(w.player.alive,hp===47);
+    assert.equal(w.base.hp,hp===47?74:0);
+    if(hp===47) assert.equal(w.player.hp,.25);
+  }
+});
+
+test('a boss ram forecast caps damage at the last HP of the outer layer',()=>{
+  const s=imminent(74),w=s.run.world,b=w.enemies[0],{x,y}=w.base;
+  w.emplacements=[{id:'wall',kind:'barricade',side:'player',x,y:y-1.6,r:.45,hp:231.3,maxHp:380,upgrades:['barrier-armor']}];
+  Object.assign(b,{bossPhase:'warning',phaseTime:.3,x,y:y-4.4,chargeStart:{x,y:y-4.4},hp:1800});
+  s.step(1/60,{});
+  assert.ok(Math.abs(b.threat.damage-41.3)<1e-8);
+  assert.match(signalText(s.view()).join(' '),/Баррикада потеряет 41,3 HP/);
+  for(let i=0;i<80&&b.bossPhase!=='pause';i++)s.step(1/60,{});
+  assert.equal(w.emplacements[0].hp,190);
+  assert.equal(w.base.hp,74);
 });

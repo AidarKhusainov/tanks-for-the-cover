@@ -8,8 +8,8 @@ const {createProfileStore,PROFILE_KEY}=require('../experiments/tank-roguelite/sr
 test('campaign has 15 attacks, three guaranteed trophies and two independent timed forks',()=>{
  const plans=Array.from({length:15},(_,i)=>planWave({id:1,seed:2,wave:i+1,choices:{}}));
  assert.deepEqual(plans.filter(p=>p.queue.some(e=>e.carrier)).map(p=>p.wave),[2,4,9]);
- assert.deepEqual(plans.map(p=>p.queue.filter(e=>!e.escort).length),[4,4,5,6,101,7,8,60,8,8,10,96,9,12,7]);
- assert.deepEqual(plans[4].queue.slice(6,12).map(e=>[e.at,e.lane]),[[10.5,'east'],[11,'north'],[11.8,'east'],[12.3,'north'],[13.1,'east'],[13.6,'north']]);
+ assert.deepEqual(plans.map(p=>p.queue.filter(e=>!e.escort).length),[4,4,5,6,54,7,8,60,8,8,10,96,9,12,7]);
+ assert.deepEqual(plans[4].queue.slice(6,12).map(e=>[e.at,e.lane]),[[10.5,'east'],[12.1,'east'],[13.7,'east'],[15.3,'east'],[16.9,'east'],[18.5,'east']]);
  assert.equal(plans[12].queue[2].miniHp,600);
  assert.equal(plans[14].queue[6].type,'boss');
  assert.equal(planWave({id:1,seed:9,wave:10,choices:{}}).duration,105);

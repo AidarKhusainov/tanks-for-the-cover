@@ -6,6 +6,23 @@ const EPS=1e-9;
 const quarterTurn=rect=>({x:rect.y,y:rect.x,w:rect.h,h:rect.w});
 const reflect=rect=>({...rect,x:-rect.x-rect.w});
 
+// Only total HP is stored. The inner layer stays intact until a separate hit.
+function layerCapacity(object) {
+  return object?.kind==='barricade' && object.upgrades?.includes('barrier-armor') ? object.maxHp/2 : 0;
+}
+
+function layerDamage(object,damage) {
+  const layer=layerCapacity(object);
+  if(!layer)return damage;
+  return Math.min(damage,object.hp>layer?object.hp-layer:object.hp);
+}
+
+function breachHits(object,damage) {
+  const layer=layerCapacity(object);
+  if(!layer || object.hp<=layer)return Math.ceil(object.hp/damage);
+  return Math.ceil((object.hp-layer)/damage)+Math.ceil(layer/damage);
+}
+
 function buildSections(arena,body,{orientation,distribution}) {
   const transform=orientation===90?quarterTurn:rect=>rect;
   const bounds=transform({x:0,y:0,w:arena.width,h:arena.height});
@@ -112,4 +129,4 @@ function slowFraction(sections,r,from,to) {
   return slowIntervals(sections,r,from,to).reduce((sum,[start,end])=>sum+end-start,0);
 }
 
-module.exports={BARRICADE_SPEED,buildSections,activeSections,isSlowedEnemy,slowsAt,slowIntervals,slowFraction,circleInterval};
+module.exports={layerCapacity,layerDamage,breachHits,BARRICADE_SPEED,buildSections,activeSections,isSlowedEnemy,slowsAt,slowIntervals,slowFraction,circleInterval};

@@ -60,7 +60,7 @@ test('Tesla can clear a corpse without enemies and does not jump from it', () =>
 
 test('upgraded Tesla jumps only to new visible enemies and allied tanks shield a shot', () => {
   const run = makeRun(), geometry = makeGeometry(); run.weapons['r1:starter'].type = 'tesla';
-  run.world.enemies = [enemy({ id: 'a', x: 5 }), enemy({ id: 'b', x: 6, y: 3 }), enemy({ id: 'c', x: 7, y: 4 })];
+  run.world.enemies = [enemy({ id: 'a', x: 4 }), enemy({ id: 'b', x: 5, y: 2.8 }), enemy({ id: 'c', x: 6, y: 3.8 })];
   run.weapons['r1:starter'].upgrades.push('chain');
   const hits = []; fire(run, { x: 5, y: 2 }, hits);
   assert.equal(new Set(hits.filter(e => e.type === 'weapon-hit').map(e => e.targetId)).size, 3);
@@ -84,7 +84,7 @@ test('a tank and then its wreck stop the flame cone, while mines never shield fi
 
 test('opening shot follows the weapon and needs quiet time before repeating', () => {
   const run = makeRun(); const weapon = run.weapons['r1:starter']; weapon.type = 'tesla'; weapon.upgrades = ['opening-shot'];
-  run.world.enemies = [enemy({ hp: 200, maxHp: 200 })];
+  run.world.enemies = [enemy({ x:5, hp: 200, maxHp: 200 })];
   fire(run, { x: 6, y: 2 }); const first = 200 - run.world.enemies[0].hp;
   run.world.player.cooldown = 0; run.world.time = 1; fire(run, { x: 6, y: 2 }); const second = 200 - first - run.world.enemies[0].hp;
   assert.ok(first > second);

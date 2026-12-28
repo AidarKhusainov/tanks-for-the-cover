@@ -17,6 +17,10 @@ function entryLine(actor, lane, arena) {
   return {axis,across,sign,edge,lip,halfWidth,gate};
 }
 
+function playerDamage(run, damage) {
+  return run.upgrades?.includes('plating') ? damage * .85 : damage;
+}
+
 function vehicleStats(run) {
   const spec = VEHICLES[run.vehicle];
   const player = run.world.player;
@@ -25,7 +29,6 @@ function vehicleStats(run) {
   return {
     ...spec,
     speed: upgrades.has('drive') ? {road:spec.speed.road*1.12, rough:spec.speed.rough*1.12} : spec.speed,
-    maxHp: spec.maxHp + (upgrades.has('plating') ? 12 : 0),
     acceleration: spec.acceleration * (upgrades.has('acceleration') ? UPGRADE_EFFECTS.acceleration : 1),
     turretTurnRate: spec.turretTurnRate * (upgrades.has('turret') ? UPGRADE_EFFECTS.turret : 1) * (guided ? 1.5 : 1)
   };
@@ -113,4 +116,4 @@ function killPlayer(run, emit) {
   emit('player-death', { x: player.x, y: player.y, respawn: player.respawn });
 }
 
-module.exports = { vehicleStats, updatePlayer, restorePlayer, killPlayer, angleDifference, entryLine };
+module.exports = { playerDamage, vehicleStats, updatePlayer, restorePlayer, killPlayer, angleDifference, entryLine };

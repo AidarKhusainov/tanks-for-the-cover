@@ -1,5 +1,6 @@
 'use strict';
-const {armorHint,directionLabel,weaponLabel}=require('./model.js');
+const {playerDamage}=require('../domain/battle/vehicles.js');
+const {formatNumber,armorHint,directionLabel,weaponLabel}=require('./model.js');
 const {BATTLE,ENEMIES}=require('../content/vehicles.js');
 const {badge}=require('./sprites.js');
 const seconds=t=>(Math.ceil(Math.max(0,t||0)*10)/10).toFixed(1).replace('.',',')+' с';
@@ -13,19 +14,21 @@ function breachWarnings(view){
   });
 }
 const shieldReady=base=>base.upgrades?.includes('base-shield')&&!(base.shieldCooldown>1e-8);
-function gunSignal(lock,{base,player},holdingLane,protectedTank) {
+function gunSignal(lock,run,holdingLane,protectedTank) {
   if(!lock)return '';
-  const damage=ENEMIES.boss.damage;
+  const {base,player}=run.world;
+  const damage=ENEMIES.boss.damage,hit=playerDamage(run,damage);
+  const survives=player.hp>hit+1e-8;
   if(lock.behind==='base'){
     if(shieldReady(base))return lock.intercept?'Щит штаба готов. Можно уйти с линии огня.':'Штаб под огнём. Щит готов принять выстрел.';
     const risk=base.hp<=damage?'Штаб падёт':'Штаб под огнём';
     if(protectedTank)return risk+' без прикрытия. '+(lock.intercept?'Щит танка примет выстрел.':'Прикройте штаб. Щит танка готов.');
-    if(lock.intercept)return risk+' без прикрытия. '+(player.hp>damage?'Ваш танк потеряет '+damage+' HP.':'Ваш танк погибнет от выстрела на '+damage+' HP.');
+    if(lock.intercept)return risk+' без прикрытия. '+(survives?'Ваш танк потеряет '+formatNumber(hit)+' HP.':'Ваш танк погибнет от выстрела на '+formatNumber(hit)+' HP.');
     return risk+'. Выстрел снимет '+damage+' HP.'+
-      (player.alive?(player.hp>damage?' Прикройте штаб на пунктире.':'Прикрытие будет стоить вам танка.'):'');
+      (player.alive?(survives?' Прикройте штаб на пунктире.':'Прикрытие будет стоить вам танка.'):'');
   }
   if(lock.intercept&&protectedTank)return 'Башня целится в вас. Щит танка готов.';
-  if(lock.intercept)return holdingLane?'Башня целится в вас. Выстрел снимет '+damage+' HP.':'Башня целится в вас. Сойдите с пунктира.';
+  if(lock.intercept)return holdingLane?'Башня целится в вас. Выстрел снимет '+formatNumber(hit)+' HP.':'Башня целится в вас. Сойдите с пунктира.';
   if(lock.behind==='enemy')return 'Прицел перекрыт. Сверхтяж выстрелит, когда танк отъедет.';
   if(lock.behind==='point')return 'Сверхтяж целится в турель.';
   return 'Сверхтяж выстрелит по пунктиру.';
@@ -40,12 +43,12 @@ function openArmor(boss,now){
 }
 function bossSignal(boss,run){
   const {world}=run;
-  const tankDamage=boss.threat?.tankDamage??BATTLE.boss.tankDamage;
+  const tankDamage=boss.threat?.tankDamage??playerDamage(run,BATTLE.boss.tankDamage);
   const {player,base}=world;
   if(boss.stun>1e-8)return 'Сверхтяж оглушён ещё '+seconds(boss.stun)+'. '+(boss.bossPhase==='pause'?'Бейте сейчас! Урон ×2.':'Заходите с тыла.');
   if(boss.bossPhase==='pause')return 'Бейте по Сверхтяжу! Урон ×2 ещё '+seconds(boss.phaseTime);
   const protectedTank=player.alive&&run.upgrades?.includes('shield')&&!(player.shieldCooldown>1e-8);
-  const gun=gunSignal(boss.gunLock,world,boss.bossPhase==='warning',protectedTank);
+  const gun=gunSignal(boss.gunLock,run,boss.bossPhase==='warning',protectedTank);
   if(!['warning','charge'].includes(boss.bossPhase))
     return gun||openArmor(boss)||armorHint();
   const t=boss.threat||{};
@@ -55,7 +58,7 @@ function bossSignal(boss,run){
   const loss=t.lethalTank?'Танк погибнет, рывок продолжится. ':'';
   let action;
   if(t.kind==='player'){
-    action=tankDamage?'Перехват стоит '+tankDamage+' HP. Без обстрела останется '+Math.ceil(player.hp-tankDamage)+' HP.':'Перехват без урона. Сверхтяж ещё не разогнался.';
+    action=tankDamage?'Перехват стоит '+formatNumber(tankDamage)+' HP. Без обстрела останется '+formatNumber(player.hp-tankDamage)+' HP.':'Перехват без урона. Сверхтяж ещё не разогнался.';
     if(t.baseBehind && !shieldReady(base) && base.hp<=BATTLE.boss.structureDamage)action+=' Без перехвата штаб падёт.';
   }
   else if(t.kind==='mine')action='Мина на пути остановит рывок. Бейте после подрыва.';
@@ -63,12 +66,12 @@ function bossSignal(boss,run){
   else if(t.kind==='base' && t.damage){
     const danger=base.hp<=t.damage;
     action=danger?'Штаб падёт от удара ('+t.damage+').':'Штаб получит '+t.damage+' урона.';
-    if(!t.lethalTank && player.alive && player.hp>tankDamage)
-      action+=' Встаньте на пути. Перехват стоит до '+tankDamage+' HP.';
-    else if(!t.lethalTank)action+=player.alive?' После разгона танк с '+tankDamage+' HP или меньше погибнет.':'Танк ещё не вернулся.';
+    if(!t.lethalTank && player.alive && player.hp>tankDamage+1e-8)
+      action+=' Встаньте на пути. Перехват стоит до '+formatNumber(tankDamage)+' HP.';
+    else if(!t.lethalTank)action+=player.alive?' После разгона танк с '+formatNumber(tankDamage)+' HP или меньше погибнет.':'Танк ещё не вернулся.';
   }else if(['point','barricade','wreck','base'].includes(t.kind)){
     const name={point:'Турель',barricade:'Баррикада',wreck:'Остов',base:'Штаб'}[t.kind];
-    action=name+(t.damage?' потеряет '+t.damage+' HP.':' остановит Сверхтяжа до разгона.');
+    action=name+(t.damage?' потеряет '+formatNumber(t.damage)+' HP.':' остановит Сверхтяжа до разгона.');
   }else if(['wall','enemy'].includes(t.kind))action='Путь перекрыт. Готовьтесь стрелять после остановки.';
   else action='Уйдите с полосы и бейте сбоку.';
   return prefix+loss+action+(gun?' '+gun:'');

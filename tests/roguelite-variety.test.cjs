@@ -30,14 +30,16 @@ test('nearby keys offer all four chassis parts, and passing a card rotates the o
   }
 });
 
-test('later survival waves alternate columns with flanking attacks on two fronts',()=>{
-  for(const wave of [8,10,12]){
+test('each survival column uses one new gate and maintains its own cadence',()=>{
+  for(const [wave,gap] of [[8,1.4],[10,1.2],[12,1.1]]){
     const plan=planWave({wave,seed:9,id:1});
     const third=plan.queue.slice(12,18);
-    assert.equal(new Set(third.map(q=>q.lane)).size,2);
-    assert.ok(Math.abs(third[1].at-third[0].at-.2)<1e-8);
+    assert.equal(new Set(third.map(q=>q.lane)).size,1);
+    assert.notEqual(third[0].lane,plan.queue[11].lane);
+    assert.ok(Math.abs(third[1].at-third[0].at-gap)<1e-8);
     assert.equal(third[1].duty,'advance');
-    assert.match(plan.warning,/двух/);
+    assert.match(plan.warning,/меньше трёх/);
+    assert.match(plan.warning,/других ворот/);
   }
 });
 
@@ -171,7 +173,7 @@ test('both Spider slots show real trajectories, individual reloads and trials',(
   assert.match(loadout(s.run),/Щит танка.*Чертежи.*Щит штаба/);
 });
 
-test('both gates are telegraphed before the first crossfire in the eighth wave',()=>{
+test('the third column in wave eight has one new telegraphed gate',()=>{
   const s=diagnosticSession(),r=s.run,w=r.world;
   Object.assign(r,{phase:'prep',wave:8});
   assert.ok(s.action('start-wave').ok);
@@ -184,10 +186,12 @@ test('both gates are telegraphed before the first crossfire in the eighth wave',
   }
   const warning=signals.filter(e=>e.type==='reserve-ready')[1];
   const spawns=signals.filter(e=>e.type==='enemy-spawned').slice(12,18);
-  assert.deepEqual(warning.lanes,[expected[0].lane,expected[1].lane]);
+  assert.deepEqual(warning.lanes,[expected[0].lane]);
+  assert.notEqual(warning.lane,signals.find(e=>e.type==='reserve-ready').lane);
   assert.equal(spawns.length,6);
   for(const [i,e] of spawns.entries()){
     assert.equal(e.lane,expected[i].lane);
+    assert.equal(e.lane,warning.lane);
     assert.ok(Math.abs(e.waveTime-expected[i].at)<1e-6);
     assert.ok(e.waveTime-warning.waveTime>=2-1e-6);
   }

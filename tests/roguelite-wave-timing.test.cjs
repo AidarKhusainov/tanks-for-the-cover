@@ -70,42 +70,52 @@ test('boss must wait for west too, even with its own gate free',()=>{
   until(10);assert.equal(entries()[6].enemyType,'boss');
   assert.ok(entries()[6].waveTime>entries()[5].waveTime);
 });
-test('first timed wave splits the refill between two telegraphed gates and alternates roles',()=>{
+test('first timed wave sends the entire refill from one other gate and alternates roles',()=>{
   const {w,s,until,entries}=scene(5,2);
   const clear=()=>{w.enemies=[];};
   until(8.4,clear);
   assert.equal(w.refill,null);
   until(8.5,clear);
-  assert.deepEqual(w.refill.lanes,['east','north']);
+  assert.deepEqual(w.refill.lanes,['east']);
   close(w.refill.readyAt,10.5);
   until(10.4,clear);assert.equal(entries().length,6);
-  until(13.7,clear);
+  until(18.6,clear);
+  assert.equal(entries().length,12);
   for(const [i,e] of entries().slice(6,12).entries()){
-    close(e.waveTime,[10.5,11,11.8,12.3,13.1,13.6][i]);
-    assert.equal(e.lane,i%2?'north':'east');
+    close(e.waveTime,[10.5,12.1,13.7,15.3,16.9,18.5][i]);
+    assert.equal(e.lane,'east');
     assert.equal(e.duty,i%2?'advance':'flank');
   }
-  assert.equal(entries().length,12);
+  assert.deepEqual(w.refill.lanes,['north']);
   assert.equal(s.exportJournal().events.filter(e=>e.type==='reserve-ready').length,2);
 });
-test('a full board waits six seconds and queues just one refill, even with a blocked gate',()=>{
+test('three attackers delay the next group indefinitely, two trigger a single warning, six is the live cap',()=>{
   const {w,s,until,entries}=scene(8);
-  // This fixture must keep all six alive until it deliberately frees a slot.
   w.base.builtin=false;
   const hold=()=>{w.base.hp=w.base.maxHp;};
-  until(13.4,hold);assert.equal(w.refill,null);
-  until(13.5,hold);close(w.refill.readyAt,15.5);
-  until(16,hold);assert.equal(entries().length,6);
-  const g=s.simulation.geometry,free=g.positionFree;
-  g.positionFree=(r,a,...rest)=>!(a.y<2 && w.waveTime<16.99) && free(r,a,...rest);
-  w.enemies.shift();
-  until(17.3,hold);assert.equal(entries().length,7);
-  close(entries()[6].waveTime,17);
-  assert.equal(s.exportJournal().events.filter(e=>e.type==='reserve-ready').length,1);
+  until(7.6,hold);
   assert.equal(w.enemies.length,6);
+  w.enemies.splice(0,3);
+  until(16,hold);
+  assert.equal(w.enemies.length,3);
+  assert.equal(w.refill,null);
+  assert.equal(entries().length,6);
   w.enemies.shift();
-  until(18.45,hold);assert.equal(entries().length,8);
-  close(entries()[7].waveTime,18.4);
+  until(16.1,hold);
+  close(w.refill.readyAt,18+1/60);
+  const g=s.simulation.geometry,free=g.positionFree;
+  g.positionFree=(r,a,...rest)=>!(a.y<2 && w.waveTime<18.99) && free(r,a,...rest);
+  until(19.3,hold);assert.equal(entries().length,7);
+  close(entries()[6].waveTime,19);
+  assert.equal(s.exportJournal().events.filter(e=>e.type==='reserve-ready').length,1);
+  until(25,hold);
+  assert.equal(w.enemies.length,6);
+  assert.equal(entries().length,10);
+  close(entries()[7].waveTime,20.4);
+  w.enemies.shift();
+  until(25.1,hold);
+  assert.equal(entries().length,11);
+  assert.equal(w.enemies.length,6);
 });
 test('the third heavy delays every medium on wave fourteen, even across gates',()=>{
   const {w,s,until,entries}=scene(14);
@@ -330,18 +340,20 @@ test('a late guard behind the player vetoes the warning even if the player could
   }
 });
 
-test('each reserve gate stays marked until its own first vehicle actually enters',()=>{
-  const {w,s,until}=scene(8);
+test('the single reserve gate stays marked until its first vehicle actually enters',()=>{
+  const {w,s,until,entries}=scene(8);
   const g=s.simulation.geometry, free=g.positionFree;
   const clear=()=>{w.enemies=[];};
   until(18.4,clear);
-  assert.deepEqual(w.refill.lanes,['east','west']);
+  assert.deepEqual(w.refill.lanes,['east']);
   close(w.refill.arrivals.east,18.5);
-  close(w.refill.arrivals.west,18.7);
-  g.positionFree=(r,a,...rest)=>!(a.x<2 && w.waveTime<20.99) && free(r,a,...rest);
+  g.positionFree=(r,a,...rest)=>!(a.x>28 && w.waveTime<20.99) && free(r,a,...rest);
   until(20.9,clear);
-  assert.deepEqual(w.refill.lanes,['west']);
-  close(w.refill.arrivals.west,18.7);
+  assert.deepEqual(w.refill.lanes,['east']);
+  close(w.refill.arrivals.east,18.5);
+  assert.equal(entries().length,12);
   until(21.1,clear);
   assert.equal(w.refill,null);
+  assert.equal(entries()[12].lane,'east');
+  close(entries()[12].waveTime,21);
 });

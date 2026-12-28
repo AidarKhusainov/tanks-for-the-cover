@@ -140,6 +140,7 @@ test('napalm burns a new entrant once and expires after three seconds, without t
 
 test('Tesla pierces a column, stuns each victim on its third hit for two seconds and reloads on empty', () => {
   const {run, player, victim, gun, geometry, fire, wait} = setup('tesla');
+  player.x = 3.5; // the second tank is on the new range boundary
   const rear = enemy({id:'also', x:7, speed:0, hp:200, maxHp:200});
   const side = enemy({id:'side', x:5, y:3.5, speed:0});
   run.world.enemies.push(rear, side);
@@ -197,7 +198,7 @@ test('the HQ and player shields absorb one shot independently and recharge only 
 test('a continuous upgraded Tesla stream delays a boss charge but cannot keep the boss stunned', () => {
   const {run, player, victim: boss, wait, events} = setup('tesla', ['battery', 'capacitor']);
   run.wave = 15;
-  Object.assign(player, { x:8, y:12, angle:Math.PI });
+  Object.assign(player, { x:7.4, y:12, angle:Math.PI });
   Object.assign(boss, { type:'boss', x:4, y:12, bodyAngle:0, angle:0, r:.7,
     hp:1800, maxHp:1800, cooldown:1, firedBeforeRam:true });
   const input = { fire:true, aimX:4, aimY:12 };
@@ -307,4 +308,25 @@ test('boss shot warnings distinguish the two shields and hide a false lethal HQ 
   assert.ok(labels.some(l=>l.includes('штаб падёт')));
   player.shieldCooldown=5;
   assert.match(signalText(view)[0],/погибнет/);
+});
+
+test('all friendly Tesla mounts reach 3.5 cells, short of flame, while carriers keep their long pulse', () => {
+  const { run, player, victim, gun, geometry, fire } = setup('tesla');
+  const { WEAPONS } = require('../experiments/tank-roguelite/src/content/weapons.js');
+  assert.equal(WEAPONS.flame.range, 3.8);
+  assert.equal(weaponStats(run, player).range, 3.5);
+  gun.source = {wave:4, enemyId:'carrier'};
+  for (const kind of ['base','point','player']) {
+    assert.equal(weaponStats(run,{kind,weaponId:gun.id}).range, 3.5);
+  }
+  Object.assign(victim,{type:'heavy',weaponType:'tesla',carrier:true,x:player.x+3.501});
+  assert.equal(weaponStats(run,victim).range,6.5);
+  assert.notEqual(aimPreview(run,player,geometry).kind,'enemy');
+  fire();
+  assert.equal(victim.hp,200);
+  player.cooldown=0;
+  victim.x=player.x+3.5;
+  assert.equal(aimPreview(run,player,geometry).kind,'enemy');
+  fire();
+  assert.equal(victim.hp,180);
 });

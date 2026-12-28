@@ -24,10 +24,12 @@ test('the isolated two-barricade approach cannot loop between a flank and a near
   assert.ok(result.chargeContactsWithHq>=2);
 });
 
-test('the isolated mine case buys both real fields and interrupts the boss at each',()=>{
-  const result=bossScene({arenaId:'fork',defense:'mine'});
+for(const [tactic,triggers] of [['hold-lane',2],['engage-boss',4]]) test(`two minefields stop the boss once each during ${tactic}`,()=>{
+  const result=bossScene({arenaId:'fork',defense:'mine',tactic});
   assert.equal(result.reason,null);
   assert.equal(result.defenses.length,2);
-  assert.equal(result.mineTriggers,2);
+  // On the longer approach the boss re-enters the fields and takes damage
+  // again. Only the first contact with each field can interrupt a charge.
+  assert.equal(result.mineTriggers,triggers);
   assert.equal(result.pauseReasons.filter(r=>r==='mine').length,2);
 });

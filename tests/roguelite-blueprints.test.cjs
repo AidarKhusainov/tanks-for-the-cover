@@ -200,3 +200,58 @@ test('withdrawing trophies restores auto-fire at both emplacements and puts only
   assert.deepEqual(reserve.map(w=>w.id),shots.map(shot=>shot[2]));
   assert.deepEqual(shotTypes(),[['base','mg',null],[pointId,'mg',null]]);
 });
+
+test('a reinforced centre loses no more than one layer per hit, even after fortifying and undo',()=>{
+  const {applyDamage}=require('../experiments/tank-roguelite/src/domain/battle/weapons.js');
+  const {renderObjectMenu,barricadePreview}=require('../experiments/tank-roguelite/src/ui/workshop.js');
+  const run=makeRun();
+  run.upgrades=['barrier-armor'];run.scrap=20;
+  const built=build(run,'barricade');
+  const wall=()=>run.world.emplacements[0],id=wall().id;
+  const action={type:'fortify',pointId:id};
+  const preview=()=>command(run,action,geometry,{preview:true});
+  const menu=()=>renderObjectMenu({run,quote:preview},id);
+  const hit=damage=>{
+    run.phase='battle';
+    const amount=applyDamage(run,wall(),damage,{side:'enemy',weaponType:'cannon'},geometry,()=>{});
+    run.phase='prep';
+    return amount;
+  };
+  assert.match(barricadePreview(built),/2 слоя по 190 HP/);
+  assert.match(menu(),/2 слоя по 190 HP/);
+  assert.equal(hit(180),180);
+  assert.match(menu(),/Внешний слой 10 из 190 HP, внутренний 190 из 190 HP/);
+  assert.equal(hit(30),10);
+  assert.equal(wall().hp,190);
+  assert.ok(wall().sections.length);
+  assert.match(menu(),/Остался один слой/);
+  assert.equal(preview().state.world.emplacements[0].maxHp,560);
+  assert.ok(command(run,action,geometry).ok);
+  assert.equal(wall().hp,370);
+  assert.match(menu(),/Внешний слой 90 из 280 HP, внутренний 280 из 280 HP/);
+  assert.ok(undo(run).ok);
+  assert.equal(wall().hp,190);
+  assert.ok(command(run,action,geometry).ok);
+  assert.equal(hit(500),90);
+  assert.equal(wall().hp,280);
+  assert.match(menu(),/Остался один слой.*280 из 280 HP/);
+  assert.equal(hit(500),280);
+  assert.equal(wall(),undefined);
+});
+
+test('heavies account for lost damage at the layer boundary when comparing a breach to a detour',()=>{
+  const {directBreachTarget}=require('../experiments/tank-roguelite/src/domain/battle/targets.js');
+  const run=makeRun(),goal={x:10,y:0,w:2,h:2,id:'hq'};
+  const wall={id:'w',kind:'barricade',x:5,y:0,r:.45,maxHp:380,hp:191,upgrades:[]};
+  const heavy={id:'heavy',type:'heavy',r:.45,x:0,y:0};
+  run.world.emplacements.push(wall);
+  const route={
+    raycast:()=>({kind:'barricade',object:wall}),
+    path:(run,actor,to)=>[{x:to===goal?10.45:4,y:0}]
+  };
+  assert.equal(directBreachTarget(run,heavy,goal,route),wall);
+  wall.upgrades.push('barrier-armor');
+  assert.equal(directBreachTarget(run,heavy,goal,route),null);
+  wall.hp=190;
+  assert.equal(directBreachTarget(run,heavy,goal,route),wall);
+});

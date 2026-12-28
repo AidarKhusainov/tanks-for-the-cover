@@ -45,16 +45,29 @@ test('the bot interrupts a boss pause only for a reachable lethal escort',()=>{
   const input=()=>createPolicy(session).input();
   assert.deepEqual(input(),{x:0,y:0,aimX:escort.x,aimY:escort.y,fire:true});
 
+  player.hp=8;
+  run.upgrades.push('plating');
+  player.angle=-Math.PI/2;
+  assert.deepEqual(input(),{x:0,y:0,aimX:boss.x,aimY:boss.y,fire:true});
+  run.upgrades.pop();
+
   player.hp=weaponStats(run,escort).damage+1;
   player.angle=-Math.PI/2;
   assert.deepEqual(input(),{x:0,y:0,aimX:boss.x,aimY:boss.y,fire:true});
 
   player.hp=1;
-  escort.x=21; // Inside the player's range, outside the escort's range.
+  // A long-range player weapon can reach a light tank that cannot yet shoot back.
+  const gun=run.weapons[player.weaponId];
+  gun.type='cannon';
+  escort.x=21;
   assert.deepEqual(input(),{x:0,y:0,aimX:boss.x,aimY:boss.y,fire:true});
 
   player.angle=0;
-  Object.assign(escort,{type:'heavy',weaponType:'tesla',x:21.5}); // The player's cone reaches the centre, the enemy beam hits the hull.
+  gun.type='tesla';
+  Object.assign(escort,{type:'heavy',weaponType:'tesla',x:21.5});
+  // The carrier can hit the tank, but our shorter pulse cannot reach the carrier.
+  assert.equal(input().aimX,boss.x);
+  escort.x=18.5; // Exactly on the friendly cone's boundary.
   assert.deepEqual(input(),{x:0,y:0,aimX:escort.x,aimY:escort.y,fire:true});
 });
 

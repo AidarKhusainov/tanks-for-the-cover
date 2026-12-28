@@ -112,12 +112,12 @@ test('a field stops the boss once, still deals damage on re-entry and never prom
   assert.equal(b.hp,1050);
 });
 
-test('a fortified Tesla HQ and five fields no longer win the introductory finale with an idle tank',()=>{
+for(const weaponType of ['tesla','cannon'])test(`a fortified ${weaponType} HQ and five fields cannot win the introductory finale with an idle tank`,()=>{
   const s=diagnosticSession(),r=s.run,w=r.world;
   Object.assign(r,{phase:'prep',wave:15,upgradeChosen:true,upgrades:['turret','retarget']});
-  const tesla=createWeapon(r,'tesla',{kind:'base'});
-  tesla.upgrades.push('opening-shot');
-  Object.assign(w.base,{hp:175,maxHp:215,fortified:true,weaponId:tesla.id});
+  const gun=createWeapon(r,weaponType,{kind:'base'});
+  gun.upgrades.push('opening-shot');
+  Object.assign(w.base,{hp:175,maxHp:215,fortified:true,weaponId:gun.id});
   // Rounded positions from a played fork finale, before the first shot.
   w.mines=[[9.41,9.11,3],[22.71,10.76,1],[15.89,3.75,3],[25.24,9.83,3],[24,10.69,3]]
     .map(([x,y,charges],i)=>({id:'mine-'+i,kind:'mine',side:'player',...DEFENSES.mine,x,y,charges}));
@@ -134,9 +134,17 @@ test('a fortified Tesla HQ and five fields no longer win the introductory finale
   const spent=events.filter(e=>e.type==='sapper-cleared'||e.type==='mine-triggered');
   assert.ok(spent.length>0);
   assert.equal(13-w.mines.reduce((n,m)=>n+m.charges,0),spent.length);
-  assert.ok(events.some(e=>e.type==='boss-charge' && e.enemyId===boss.enemyId));
-  assert.equal(pauses.length,2);
-  assert.ok(events.some(e=>e.type==='base-damaged'&&e.source.mountId.includes(':main:')));
+  const charged=events.some(e=>e.type==='boss-charge'&&e.enemyId===boss.enemyId);
+  if(weaponType==='tesla'){
+    // The short cone leaves the escort free to fire before the first ram.
+    assert.ok(events.some(e=>e.type==='base-damaged'&&e.source.mountId.includes(':main:')));
+    assert.equal(charged,false);
+    assert.equal(pauses.length,1);
+  }else{
+    // The longer line of fire buys time to reach a second field and charge.
+    assert.ok(charged);
+    assert.equal(pauses.length,2);
+  }
   assert.equal(pauses.length,new Set(hits.map(e=>e.mineId)).size);
 });
 

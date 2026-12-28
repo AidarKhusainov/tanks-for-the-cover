@@ -3,6 +3,7 @@
 const { WEAPONS } = require('../../content/weapons.js');
 const { BATTLE, ENEMIES } = require('../../content/vehicles.js');
 const { weaponStats, canReachTarget, fireWeapon, applyDamage, instantHits, bossDamage } = require('./weapons.js');
+const { breachHits } = require('./barricades.js');
 const { angleDifference } = require('./vehicles.js');
 
 const { recognised, observe, formationMove, approach, flameFlank, startSprint, driveSprint, offset } = require('./tactics.js');
@@ -118,7 +119,7 @@ function directBreachTarget(run, enemy, goal, geometry) {
   if(!bypass)return path?block:geometry.barricadeObstruction(run,enemy,goal);
   if(!path)return null;
   const length=points=>points.reduce((d,p,i)=>d+distance(i?points[i-1]:enemy,p),0);
-  const hits=Math.ceil(block.hp/BATTLE.breachDamage);
+  const hits=breachHits(block,BATTLE.breachDamage);
   const cost=hits*BATTLE.breachWarningSeconds+(hits-1)*BATTLE.breachPauseSeconds;
   const extra=length(bypass)-length(path)-Math.max(0,distance(block,goal)-radius(goal)-radius(block)-enemy.r);
   // A short swerve beats several hammer blows. Favour a single breach on close calls.

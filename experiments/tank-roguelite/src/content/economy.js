@@ -18,6 +18,6 @@ const BLUEPRINTS=Object.freeze({
   'mine-extra':{title:'Дополнительные мины',description:'У новых минных полей 4 заряда вместо 3.',cost:0},
   'mine-camo':{title:'Маскировка мин',description:'Враг замечает новое минное поле только на последнем заряде.',cost:0},
   'barrier-slow':{title:'Зыбкая земля у баррикады',description:'Враги движутся на 30% медленнее в двух клетках от центра новых баррикад.',cost:0,speed:.7,radius:2},
-  'barrier-armor':{title:'Укреплённая баррикада',description:'Центр новой баррикады вдвое прочнее.',cost:0}
+  'barrier-armor':{title:'Укреплённая баррикада',description:'У новой баррикады 2 слоя по 190 HP. Один удар не пробивает оба слоя.',cost:0}
 });
 module.exports={ECONOMY,DEFENSES,ARMOR,BLUEPRINTS};

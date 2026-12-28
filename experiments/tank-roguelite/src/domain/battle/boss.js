@@ -3,7 +3,8 @@
 const { BATTLE, ENEMIES } = require('../../content/vehicles.js');
 const { DEFENSES } = require('../../content/economy.js');
 const { applyDamage, fireWeapon, weaponStats, canReachTarget } = require('./weapons.js');
-const { angleDifference } = require('./vehicles.js');
+const { layerDamage } = require('./barricades.js');
+const { angleDifference, playerDamage } = require('./vehicles.js');
 const { driveWithBarricades } = require('./barricade-movement.js');
 const { baseAim, decisiveShot, decisiveHit, threateningPoint, blockingObject } = require('./targets.js');
 const { observe, visibleMines } = require('./tactics.js');
@@ -70,13 +71,13 @@ function forecast(run,boss,geometry) {
   // Launch eligibility and contact damage are separate. A friendly hull
   // behind the player can still move away during the warning.
   const blockedByAlly=boss.bossPhase==='warning' && beyond.hit?.kind==='enemy';
-  const tankDamage=tankFirst?impactOnTank(boss,current.end):spec.tankDamage;
-  const lethalTank=tankFirst && player.hp<=tankDamage;
+  const tankDamage=playerDamage(run,tankFirst?impactOnTank(boss,current.end):spec.tankDamage);
+  const lethalTank=tankFirst && player.hp<=tankDamage+1e-8;
   const {end,hit}=lethalTank?beyond:current;
   const full=point=>distance(boss.chargeStart,point)>=spec.runUp;
   return {kind:mined(end)?'mine':hit?.kind||'lane-end', end, lethalTank, tankDamage, blockedByAlly,
     baseBehind:tankFirst && beyond.hit===run.world.base && !mined(beyond.end) && full(beyond.end),
-    damage:full(end)?spec.structureDamage:0};
+    damage:full(end)?layerDamage(hit,spec.structureDamage):0};
 }
 
 function pauseBoss(boss, reason, emit) {
@@ -192,9 +193,9 @@ function aimGun(run,boss,dt,geometry,emit) {
     .find(o=>o.id===boss.siegeTarget && canReachTarget(run,boss,o,geometry));
   const aim=baseAim(run,boss,geometry,vehicle);
   const gun=weaponStats(run,boss);
-  const finish=decisiveShot(run,boss,aim,geometry,gun);
-  // A single distraction per approach. Take a snapshot of the target
-  // before warning, then commit to the HQ route even if the player returns.
+  const finish=!visible && decisiveShot(run,boss,aim,geometry,gun);
+  // Only the first distraction can redirect the hull or hold it for a turn.
+  // Subsequent shots still prefer a visible player as the hull advances.
   const bait=!disabled&&visible&&!boss.firedBeforeRam&&!boss.gunLock;
   if(bait && boss.bossPhase==='move' && boss.cooldown>0 && !(boss.retry>0) &&
      !(run.world.time<boss.nextRam) && distance(boss,player)>=spec.runUp+boss.r+player.r){
@@ -232,7 +233,7 @@ function aimGun(run,boss,dt,geometry,emit) {
       return true;
     }
   }
-  const target=suppress?player:finish?direct:siege || turret || direct;
+  const target=visible?player:finish?direct:siege || turret || direct;
   if (disabled) boss.gunLock=null;
   const sight=boss.gunLock||target||base;
   const aligned=turn(boss,'angle',bearing(boss,sight),vehicle.turretTurnRate*dt);
@@ -306,9 +307,10 @@ function plan(run,boss,geometry,emit) {
     const goal=direct.hit===base?'ram':'breach';
     return beginWarning(run,boss,point(boss,bearing(boss,base),Math.min(spec.chargeLength,distance(boss,base))),goal,geometry,emit);
   }
-  if (close && (boss.stage===3 || boss.intent==='corner' || boss.siegeTarget) && canReachTarget(run,boss,base,geometry)) {
-    // At a bend there may be no straight run-up even after reversing.
-    // Stay exposed and fire normal, interceptable shells into the opening.
+  if (close && (boss.stage===3 || boss.intent==='corner' || boss.siegeTarget) &&
+      canReachTarget(run,boss,base,geometry) && !canReachTarget(run,boss,player,geometry)) {
+    // Only settle for a stationary siege if the gun can actually target HQ.
+    // With the turret distracted, back out for another run-up if possible.
     boss.siegeTarget=base.id;
     boss.retry=.45;
     return;
@@ -460,7 +462,7 @@ function stepBossMines(run,from,dt,geometry,emit) {
     const f=from?Math.min(1,Math.max(0,(w.time-m.armAt)/dt)):0;
     const start=f?{x:p.x+(from.x-p.x)*f,y:p.y+(from.y-p.y)*f}:p;
     if(segmentDistance(start,p,m)>m.r)return true;
-    applyDamage(run,p,20,{ownerId:m.owner,mountId:m.owner,side:'enemy',weaponType:'boss-mine'},geometry,emit);
+    applyDamage(run,p,spec.mineDamage,{ownerId:m.owner,mountId:m.owner,side:'enemy',weaponType:'boss-mine'},geometry,emit);
     return false;
   });
 }
